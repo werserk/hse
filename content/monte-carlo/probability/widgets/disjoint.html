@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.7: disjoint ≠ independent, a ✓/✗ comparison. Left is a scheme, right is to scale. kit/fig.css. -->
+<div class="f-cmp" style="--w:220px" id="cmp"></div>
+<script>
+const pA=.5,pB=.4; // right panel: A = left column, B = top row
+const f=x=>String(+x.toFixed(3)).replace('.',',');
+const W=220,H=150;
+const left=`<svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+ <rect class="f-frame" x="4" y="4" width="${W-8}" height="${H-8}"/><text class="f-m f-up f-lb" x="${W-12}" y="22" text-anchor="end">Ω</text>
+ <circle class="f-a f-given" cx="66" cy="78" r="44"/><circle class="f-a f-edge" cx="66" cy="78" r="44"/>
+ <circle class="f-b f-given" cx="160" cy="78" r="38"/><circle class="f-b f-edge" cx="160" cy="78" r="38"/>
+ <text class="f-m f-a" x="66" y="83" text-anchor="middle">A</text><text class="f-m f-b" x="160" y="83" text-anchor="middle">B</text></svg>`;
+const S=120,X=40,Y=18,a=pA*S,b=pB*S;
+const right=`<svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+ <rect class="f-a f-given" x="${X}" y="${Y}" width="${a}" height="${S}"/><rect class="f-b f-given" x="${X+a}" y="${Y}" width="${S-a}" height="${b}"/>
+ <rect class="f-hi f-res" x="${X}" y="${Y}" width="${a}" height="${b}"/>
+ <path class="f-guide" d="M${X+a} ${Y}V${Y+S}M${X} ${Y+b}H${X+S}"/><rect class="f-axis" x="${X}" y="${Y}" width="${S}" height="${S}"/>
+ <text class="f-st f-num" x="${X+a/2}" y="${Y+b/2+4}" text-anchor="middle"><tspan class="f-m">A</tspan><tspan class="f-m f-up">∩</tspan><tspan class="f-m">B</tspan>: ${f(pA*pB)}</text>
+ <text class="f-m f-a" x="${X+a/2}" y="${Y+b+(S-b)/2+5}" text-anchor="middle">A</text><text class="f-m f-b" x="${X+a+(S-a)/2}" y="${Y+b/2+5}" text-anchor="middle">B</text>
+ <text class="f-sm f-num" x="${X+a/2}" y="${Y+S+14}" text-anchor="middle">${f(pA)}</text><text class="f-sm f-num" x="${X+S+6}" y="${Y+b/2+4}">${f(pB)}</text>
+ <text class="f-sm f-num" x="${X+S+6}" y="${Y+b+(S-b)/2+4}">${f(1-pB)}</text></svg>`;
+document.getElementById('cmp').innerHTML=
+ `<div class="bad"><div class="f-ttl">Несовместные</div>${left}<p class="f-v"><b>✗ умножать нельзя</b><br>P(A∩B) = 0, а P(A)·P(B) &gt; 0. Если случилось A, то B уже невозможно: события зависимы.</p></div>`+
+ `<div class="ok"><div class="f-ttl">Независимые</div>${right}<p class="f-v"><b>✓ умножать можно</b><br>B занимает долю ${f(pB)} и внутри A, и вне его: P(A∩B) = ${f(pA)} · ${f(pB)} = ${f(pA*pB)}.</p></div>`;
+</script>

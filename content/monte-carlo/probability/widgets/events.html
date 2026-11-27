@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.1: events as regions of Ω. Scheme (areas not to scale). Roles and text classes: kit/fig.css. -->
+<div id="fig"></div>
+<script>
+// four panels: which region is the result of the operation
+const P=[
+ {k:'inter',m:'A ∩ B',w:'«и»: оба события'},
+ {k:'union',m:'A ∪ B',w:'«или»: хотя бы одно'},
+ {k:'comp', m:'Ā',    w:'«не A»: всё вне A'},
+ {k:'disj', m:'A ∩ B = ∅',w:'несовместны'}];
+const W=128,G=16,H=92,r=30;
+let defs='',s='';
+P.forEach((p,i)=>{
+ const ox=i*(W+G),cy=H/2,ax=ox+48,bx=p.k==='disj'?ox+98:ox+80,rb=p.k==='disj'?20:r;
+ const A=`<circle cx="${ax}" cy="${cy}" r="${r}"/>`,B=`<circle cx="${bx}" cy="${cy}" r="${rb}"/>`;
+ defs+=`<clipPath id="cA${i}">${A}</clipPath>`;
+ if(p.k==='inter')s+=`<circle class="f-hi f-res" cx="${bx}" cy="${cy}" r="${rb}" clip-path="url(#cA${i})"/>`;
+ if(p.k==='union')s+=`<path class="f-hi f-res" d="M${ax-r} ${cy}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 -${2*r} 0z"/><circle class="f-hi f-res" cx="${bx}" cy="${cy}" r="${rb}" clip-path="url(#nA${i})"/>`,defs+=`<clipPath id="nA${i}"><path d="M${ox} 0h${W}v${H}h-${W}z M${ax-r} ${cy}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 -${2*r} 0z" clip-rule="evenodd"/></clipPath>`;
+ if(p.k==='comp')s+=`<path class="f-hi f-res" fill-rule="evenodd" d="M${ox} 0h${W}v${H}h-${W}z M${ax-r} ${cy}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 -${2*r} 0z"/>`;
+ s+=`<rect class="f-frame" x="${ox}" y="0" width="${W}" height="${H}"/>`;
+ s+=`<circle class="f-a f-edge" cx="${ax}" cy="${cy}" r="${r}"/>`;
+ if(p.k!=='comp')s+=`<circle class="f-b f-edge" cx="${bx}" cy="${cy}" r="${rb}"/>`;
+ s+=`<text class="f-m f-a" x="${ax-r+4}" y="${cy-r+6}" text-anchor="end">A</text>`;
+ if(p.k!=='comp')s+=`<text class="f-m f-b" x="${bx+rb-4}" y="${cy-rb+(p.k==='disj'?-2:6)}">B</text>`;
+ s+=`<text class="f-m f-up f-lb" x="${ox+W-6}" y="${H-6}" text-anchor="end">Ω</text>`;
+ s+=`<text class="f-m" x="${ox+W/2}" y="${H+22}" text-anchor="middle">${p.m.replace(/[∩∪∅=]/g,c=>`<tspan class="f-up">${c}</tspan>`)}</text>`;
+ s+=`<text class="f-lb" x="${ox+W/2}" y="${H+40}" text-anchor="middle">${p.w}</text>`;
+});
+const TW=4*W+3*G,TH=H+46;
+document.getElementById('fig').innerHTML=`<svg class="f" width="${TW}" height="${TH}" viewBox="0 0 ${TW} ${TH}"><defs>${defs}</defs>${s}</svg>`;
+</script>

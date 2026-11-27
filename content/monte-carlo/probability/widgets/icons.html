@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.6: rare cause as an icon array of N people (natural frequencies), then only the «+» row. kit/fig.css. -->
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<script>
+const N=2000,prev=.01,sens=.9,fpr=.05; // Example 1.7
+const sick=Math.round(N*prev),sp=Math.round(sick*sens),hp=Math.round((N-sick)*fpr),pos=sp+hp;
+const f=(x,d=2)=>String(+x.toFixed(d)).replace('.',',');
+// order: sick «+», sick «−», healthy «+», healthy «−»; blocks of 10×10 so that counts can be read off
+const kinds=[];for(let i=0;i<N;i++)kinds.push(i<sp?'f-a f-obs':i<sick?'f-a f-given':i<sick+hp?'f-b f-obs':'f-b f-given');
+const c=7,blk=10*c,g=8,cols=5,rows=Math.ceil(N/100/cols),W=cols*blk+(cols-1)*g;
+let s='';
+kinds.forEach((k,i)=>{const b=Math.floor(i/100),r=i%100;
+ s+=`<rect class="${k}" x="${(b%cols)*(blk+g)+(r%10)*c}" y="${Math.floor(b/cols)*(blk+g)+Math.floor(r/10)*c}" width="${c-1.4}" height="${c-1.4}" rx="1"/>`;});
+const by=rows*blk+(rows-1)*g+36,a=sp/pos*W,HT=by+30;
+s+=`<text class="f-sm" x="0" y="${by-8}">только «+»: ${pos} человек</text>`;
+s+=`<rect class="f-a f-obs" x="0" y="${by}" width="${a}" height="26"/><rect class="f-b f-obs" x="${a}" y="${by}" width="${W-a}" height="26"/>`;
+s+=`<text class="f-inv f-num" x="${a/2}" y="${by+17}" text-anchor="middle">${sp}</text><text class="f-inv f-num" x="${a+(W-a)/2}" y="${by+17}" text-anchor="middle">${hp}</text>`;
+s+=`<rect class="f-ans" x="0" y="${by}" width="${a}" height="26"/>`;
+document.getElementById('fig').innerHTML=`<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
+const sw=cls=>`<svg class="f" width="10" height="10" style="display:inline-block;vertical-align:-1px"><rect class="${cls}" width="10" height="10" rx="1"/></svg>`;
+document.getElementById('side').innerHTML=`Квадрат 10×10 — 100 человек, всего ${N}.<br>${sw('f-a f-obs')} больной, «+» · ${sw('f-a f-given')} больной, «−»<br>${sw('f-b f-obs')} здоровый, «+» · ${sw('f-b f-given')} здоровый, «−»<br><br>Больных ${sick}, «+» у ${sp}. Здоровых ${N-sick}, «+» у ${hp}.<br><br>Положительных ${pos}, больных среди них ${sp}: <b>P(болен | +) = ${sp}/${pos} ≈ ${f(sp/pos)}</b>. Ложных «+» больше, чем верных, потому что здоровых в ${f((N-sick)/sick,1)} раз больше.`;
+</script>
