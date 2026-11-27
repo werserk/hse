@@ -1,0 +1,76 @@
+/* Figure style «Роли» (owner, 2026-11-28): one meaning, one token, in every konspekt figure and widget.
+   build.py inlines this file into each widget after theme.css; a widget's own <style> comes later and wins.
+   Every class is prefixed f-, so the widgets written before this file render unchanged.
+   New widgets use these classes and define no colours, line weights or text sizes of their own.
+   Reference: skill konspekt-chapter, references/figures.md § Style. */
+:root {
+  --fig-a: var(--chart-2);      /* event A · hypothesis 1 · population A */
+  --fig-b: var(--chart-4);      /* event B · hypothesis 2 · population B */
+  --fig-c: var(--chart-5);      /* a third hypothesis, only when there is one */
+  --fig-hi: var(--brand);       /* what the reader is asked for: the result of an operation, the answer */
+  --fig-ok: var(--success);     /* ✓, always with the glyph */
+  --fig-bad: var(--destructive);/* ✗, always with the glyph */
+  --fig-frame: var(--border);   /* Ω, panel frames, grid */
+}
+/* SVG shapes: a role class sets --c, a level class fills or strokes with it.
+   <rect class="f-a f-given">  <circle class="f-b f-edge">  <rect class="f-hi f-res">  <rect class="f-ans"> */
+.f-a { --c: var(--fig-a); } .f-b { --c: var(--fig-b); } .f-c { --c: var(--fig-c); } .f-hi { --c: var(--fig-hi); }
+.f-ink { --c: var(--foreground); }
+.f-given { fill: color-mix(in srgb, var(--c) 24%, transparent); }   /* given data, a region */
+.f-res { fill: color-mix(in srgb, var(--c) 45%, transparent); }     /* result of an operation (large region) */
+.f-obs { fill: var(--c); }                                          /* observed or derived value: solid */
+.f-edge { fill: none; stroke: var(--c); stroke-width: 1.5px; }      /* outline of an event */
+.f-frame { fill: none; stroke: var(--fig-frame); stroke-width: 1px; } /* Ω, panel frame */
+.f-axis { fill: none; stroke: var(--foreground); stroke-width: 1px; } /* a to-scale square, ticks */
+.f-guide { fill: none; stroke: var(--muted-foreground); stroke-width: 1px; stroke-dasharray: 3 3; }
+.f-ans { fill: none; stroke: var(--fig-hi); stroke-width: 2.5px; }  /* the answer: outline only */
+/* SVG text: put class="f" on the <svg>; labels then need no attributes besides x, y, text-anchor. */
+svg.f { display: block; max-width: 100%; height: auto; overflow: visible; }
+svg.f text { font: 12px var(--font-sans); fill: var(--foreground); }
+svg.f .f-lb { fill: var(--muted-foreground); }                      /* label, caption inside the figure */
+svg.f .f-sm { font-size: 11px; fill: var(--muted-foreground); }     /* secondary: scale, inset note; never smaller */
+svg.f .f-st { font-weight: 600; }                                   /* the value the figure is about */
+svg.f .f-num { font-variant-numeric: tabular-nums; }
+svg.f .f-inv { fill: var(--background); font-weight: 600; }         /* text on a solid (.f-obs) fill */
+svg.f .f-m { font: italic 15px var(--font-serif); }                 /* a math letter: A, B, P, D, H — like KaTeX */
+svg.f .f-up { font-style: normal; }                                 /* upright math: Ω, digits, operators */
+svg.f text.f-a, svg.f text.f-b, svg.f text.f-hi { fill: var(--c); } /* a label in its role colour */
+/* Layout: figure left, notes right; stacked when the frame is narrower than 560 px. */
+.f-g { display: grid; grid-template-columns: auto 1fr; column-gap: 28px; align-items: start; }
+.f-side { min-width: 0; border-left: 2px solid var(--border); padding-left: 14px; font-size: 13px; line-height: 1.55; color: var(--muted-foreground); }
+.f-side b { color: var(--foreground); }
+.f-ttl { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--foreground); }
+@media (max-width: 560px) { .f-g { grid-template-columns: minmax(0, 1fr); } .f-side { border-left: 0; border-top: 2px solid var(--border); padding: 8px 0 0; margin-top: 10px; } }
+/* Stepper: «◀ назад» «дальше ▶» «шаг k из N» + a numbered list (assets/stepper.html in the skill).
+   <div class="f-top"><button>◀ назад</button><button>дальше ▶</button><span class="cnt">шаг 1 из 3</span></div>
+   <div class="f-step on"><span class="n">1</span><span><span class="tt">Title</span><span class="d">Text</span></span></div>
+   The current step is marked in the text colour, never in red: red in a figure means «asked for». */
+.f-top { display: flex; align-items: center; gap: 6px; margin: 0 0 14px; }
+.f-top button { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground); font: 13px var(--font-sans); cursor: pointer; }
+.f-top button:disabled { opacity: .35; cursor: default; }
+.f-top .cnt { margin-left: 6px; font-size: 12px; color: var(--muted-foreground); }
+.f-step { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; padding: 9px 6px 9px 0; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.5; color: var(--subtle-foreground); cursor: pointer; }
+.f-step:first-child { border-top: 0; padding-top: 0; }
+.f-step .n { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--border); border-radius: 50%; font-size: 11px; }
+.f-step .tt { display: block; font-weight: 600; }
+.f-step .d { display: none; }
+.f-step.done { color: var(--muted-foreground); }
+.f-step.on { color: var(--foreground); }
+.f-step.on .d { display: block; }
+.f-step.on .n { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
+/* Slider: label · range · value, with a tick under each allowed value.
+   <div class="f-sl">Доля больных <span class="trk"><input type="range"><span class="ticks"><span style="--i:0">0,1</span>…</span></span><b class="val">1%</b></div>
+   --i is the tick's index, --n the number of steps (max − min). */
+.f-sl { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--muted-foreground); }
+.f-sl:has(.ticks) { padding-bottom: 16px; }
+.f-sl .trk { position: relative; width: 230px; }
+.f-sl input { display: block; width: 100%; margin: 0; accent-color: var(--foreground); }
+.f-sl .ticks span { position: absolute; top: 100%; left: calc(8px + (100% - 16px) * var(--i) / var(--n)); transform: translateX(-50%); padding-top: 2px; font: 10px var(--font-mono); color: var(--subtle-foreground); }
+.f-sl .val { min-width: 52px; font: 600 13px var(--font-mono); color: var(--foreground); }
+/* Comparison ✓/✗: two panels with the same layout; the verdict has a coloured rule and the glyph.
+   <div class="f-cmp"><div class="bad"><div class="f-ttl">…</div><svg class="f">…</svg><p class="f-v"><b>✗ зависимы</b><br>…</p></div><div class="ok">…</div></div> */
+.f-cmp { display: grid; grid-template-columns: repeat(2, minmax(0, var(--w, 200px))); gap: 32px; } /* --w: panel width */
+.f-cmp > .ok { --c: var(--fig-ok); } .f-cmp > .bad { --c: var(--fig-bad); }
+.f-v { margin: 6px 0 0; padding-top: 6px; border-top: 2px solid var(--c); font-size: 13px; line-height: 1.45; color: var(--muted-foreground); }
+.f-v b { color: var(--c); font-weight: 600; }
+@media (max-width: 380px) { .f-cmp { grid-template-columns: minmax(0, 1fr); } }

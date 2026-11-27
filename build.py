@@ -28,10 +28,14 @@ def site_cfg():
 # ---------- deck packer ----------
 
 WIDGET_HEAD = """<!doctype html><html data-style="{style}"><head><meta charset="utf-8"><base target="_blank">
-<style>{theme}
+<style>{theme}{fig}
 body{{margin:0;background:transparent;color:var(--foreground);font:14px/1.45 var(--font-sans);zoom:{zoom};accent-color:var(--brand)}}
 @media(max-width:560px){{.g{{grid-template-columns:minmax(0,1fr)!important}}.side{{border-left:0!important;border-top:2px solid var(--border);padding:8px 0 0!important;margin-top:10px}}}}</style></head><body>"""
-WIDGET_TAIL = """<script>(()=>{const r=()=>parent.postMessage({type:'widget-height',h:Math.ceil(document.documentElement.scrollHeight)},'*');
+# Height = the content's own box plus anything positioned below it. documentElement.scrollHeight never drops below
+# the frame's current height, so a widget shorter than the default 150 px frame could not shrink it.
+WIDGET_TAIL = """<script>(()=>{const H=()=>{let h=document.documentElement.getBoundingClientRect().height;
+for(const e of document.body.querySelectorAll('*')){const p=getComputedStyle(e).position;if(p==='absolute'||p==='fixed')h=Math.max(h,e.getBoundingClientRect().bottom+scrollY)}return Math.round(h)};
+const r=()=>parent.postMessage({type:'widget-height',h:H()},'*');
 new ResizeObserver(r).observe(document.documentElement);addEventListener('load',r);addEventListener('resize',()=>{r();requestAnimationFrame(r);setTimeout(r,120)});document.fonts&&document.fonts.ready.then(r);r();setTimeout(r,150);})();</script>{keys}</body></html>"""
 # On slides a focused widget hands the deck's keys over, so a clicker keeps working after a click on a slider.
 WIDGET_KEYS = """<script>(()=>{const nav=['PageDown','PageUp','ArrowRight','ArrowLeft','ArrowDown','ArrowUp',' ','Home','End','f','F','а','А','s','S','ы','Ы','o','O','щ','Щ','Escape'];
@@ -41,7 +45,7 @@ if(!nav.includes(e.key)||(typing&&!e.key.startsWith('Page')))return;e.preventDef
 
 def pack_widget(path, style, zoom, keys=True):
     src = re.sub(r"(?is)^\s*<!doctype[^>]*>", "", read(path))
-    return WIDGET_HEAD.format(style=style, theme=read(KIT / "theme.css"), zoom=zoom) + src + WIDGET_TAIL.replace("{keys}", WIDGET_KEYS if keys else "")
+    return WIDGET_HEAD.format(style=style, theme=read(KIT / "theme.css"), fig=read(KIT / "fig.css"), zoom=zoom) + src + WIDGET_TAIL.replace("{keys}", WIDGET_KEYS if keys else "")
 
 
 class _Q:

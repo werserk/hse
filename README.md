@@ -81,6 +81,8 @@ Old links `/<course>/<case>/#anchor` (konspekt sections) forward to `notes/#anch
 `notes.md` is Markdown with HTML allowed:
 - `##`/`###` build the contents on the left;
 - `<iframe class="widget" data-src="widgets/x.html">` embeds a widget (arrow keys stay in the widget);
+  the build inlines `kit/theme.css` and `kit/fig.css` into it, so a widget uses the figure roles and `f-` classes of
+  `kit/fig.css` (style «Роли») instead of its own colours, line weights and text sizes;
 - `<figure class="right" markdown>` floats a figure beside the text;
 - `<details class="answer" markdown>` hides an answer.
 - `<div class="blk def|thm|ex|rem" id="thm-memoryless" markdown>` is a numbered block (definition · statement ·
