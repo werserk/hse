@@ -141,7 +141,7 @@ A(2\mid1)=\min\Big\{1,\frac{q(1\mid2)\,\Pi(2)}{q(2\mid1)\,\Pi(1)}\Big\}=\min\Big
 A(1\mid2)=\min\Big\{1,\frac{1\cdot2}{\tfrac12\cdot3}\Big\}=1 .
 $$
 
-Аналогично $A(3\mid2)=1$ и $A(2\mid3)=\min\{1,\tfrac{\frac12\cdot3}{1\cdot5}\}=\tfrac3{10}$. Без множителя вышло бы $A(2\mid1)=1$, и баланс на ребре $1\leftrightarrow2$ нарушился бы: $\pi_1\cdot1=0{,}2$ против $\pi_2\cdot\tfrac12=0{,}15$. С ним матрица $P=\begin{pmatrix}\tfrac14&\tfrac34&0\\[2pt]\tfrac12&0&\tfrac12\\[2pt]0&\tfrac3{10}&\tfrac7{10}\end{pmatrix}$ и $\pi_1\cdot\tfrac34=\pi_2\cdot\tfrac12=0{,}15$, $\pi_3\cdot\tfrac3{10}=\pi_2\cdot\tfrac12=0{,}15$: стационарное снова $(0{,}2;\,0{,}3;\,0{,}5)$.
+Аналогично $A(3\mid2)=1$ и $A(2\mid3)=\min\{1,\tfrac{\frac12\cdot3}{1\cdot5}\}=\tfrac3{10}$. Без множителя вышло бы $A(2\mid1)=1$, и баланс на ребре $1\leftrightarrow2$ нарушился бы: $\pi_1\cdot1=0{,}2$ против $\pi_2\cdot\tfrac12\cdot\tfrac23=0{,}1$. С ним матрица $P=\begin{pmatrix}\tfrac14&\tfrac34&0\\[2pt]\tfrac12&0&\tfrac12\\[2pt]0&\tfrac3{10}&\tfrac7{10}\end{pmatrix}$ и $\pi_1\cdot\tfrac34=\pi_2\cdot\tfrac12=0{,}15$, $\pi_3\cdot\tfrac3{10}=\pi_2\cdot\tfrac12=0{,}15$: стационарное снова $(0{,}2;\,0{,}3;\,0{,}5)$.
 
 **Сравнение с выбором с отказами** главы 6:
 
