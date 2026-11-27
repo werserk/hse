@@ -472,6 +472,12 @@ def mark_beta(root):
         f.write_text(doc, encoding="utf-8")
 
 
+def entry_number_key(e):
+    """Numbered cases first, ascending by number (int or string, "9" < "10"); the rest after."""
+    m = re.match(r"\s*(\d+)", str(e.get("number", "")))
+    return (0, int(m[1])) if m else (1, 0)
+
+
 def load_content():
     courses = []
     for cdir in sorted(p for p in CONTENT.iterdir() if (p / "course.json").exists()):
@@ -485,7 +491,8 @@ def load_content():
             if e.get("status") != "planned":
                 e["href"] = e["url"] if e.get("type") == "link" else f"{e['base']}/{c['slug']}/{edir.name}/"
             c["entries"].append(e)
-        c["entries"].sort(key=lambda e: e.get("date", ""), reverse=True)
+        c["entries"].sort(key=lambda e: e.get("date", ""), reverse=True)  # unnumbered: newest first
+        c["entries"].sort(key=entry_number_key)  # stable: numbered first, ascending; the rest keep date order
         courses.append(c)
     courses.sort(key=lambda c: (c.get("order", 99), c["slug"]))
     return courses
