@@ -83,6 +83,11 @@ Old links `/<course>/<case>/#anchor` (konspekt sections) forward to `notes/#anch
 - `<iframe class="widget" data-src="widgets/x.html">` embeds a widget (arrow keys stay in the widget);
 - `<figure class="right" markdown>` floats a figure beside the text;
 - `<details class="answer" markdown>` hides an answer.
+- `<div class="blk def|thm|ex|rem" id="thm-memoryless" markdown>` is a numbered block (definition · statement ·
+  example · remark). It opens with its label in bold: `**Теорема 2.2** (отсутствие памяти).` The numbers are written
+  by hand, one counter per `##` section. Link to a block as `[теореме 2.2](#thm-memoryless)`.
+  `<details class="proof" markdown><summary>Доказательство</summary>…∎</details>` folds a proof inside it.
+  Markdown inside HTML is parsed only when every enclosing HTML block has `markdown`.
 - `$…$` / `$$…$$` are formulas, rendered to HTML+MathML at build time by the vendored KaTeX 0.19.1 (`kit/katex/`,
   run with `node`). The page inlines the KaTeX CSS; the fonts are served once per site from `/assets/katex/fonts/`
   (an absolute URL, so a downloaded copy uses them too; without network it falls back to local fonts).

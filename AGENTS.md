@@ -42,6 +42,8 @@ Optional fields add materials: `"video"` (file or YouTube/Rutube link), `"code"`
    explanations, figures and widgets, and it is not a transcript of the slides or of the speaker's words.
    - `##` and `###` headings build the contents.
    - Cite sources.
+   - Definitions, statements and examples go in numbered blocks, and proofs are folded (README § Konspekt).
+     A `## Термины` table closes the body and links each term to its definition.
    - Put widgets where interaction explains better than prose.
    - Formulas: `$…$` inline, `$$…$$` display, KaTeX syntax. They render at build time (needs `node`; the build
      fails on a TeX error and names the formula). A literal dollar outside code is `\$`.
@@ -77,7 +79,7 @@ Optional fields add materials: `"video"` (file or YouTube/Rutube link), `"code"`
   usually one lecture or one paper. Cut along the course's own structure, never along assessments or homework.
 - 3–6 chapters, each building on the previous; about 15–50 KB of konspekt. More than 7 loosely related chapters is
   several cases; under ~10 KB, merge into a neighbour.
-- A case reads alone: question and prerequisites (links), chapters, traps and limits, sources. A derivation lives in
+- A case reads alone: question and prerequisites (links), chapters, traps and limits, terms, sources. A derivation lives in
   one case; others recap in a paragraph and link.
 - One readable body per case: the konspekt inline on the case page, or a short info page for a hub. Decks, PDFs,
   widgets and links are supporting materials in the row, never a second body. No PDF-only cases.

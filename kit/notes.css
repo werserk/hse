@@ -24,6 +24,14 @@
 .nt-body table { border-collapse: collapse; margin: 0 0 16px; font: 15px/1.45 var(--font-sans); }
 .nt-body td, .nt-body th { border-bottom: 1px solid var(--border); padding: 6px 14px 6px 0; text-align: left; }
 .nt-body th { color: var(--muted-foreground); font-weight: 500; }
+/* Numbered blocks: <div class="blk def|thm|ex|rem" markdown>; the first bold run is the label «Теорема 2.2». */
+.nt-body .blk { display: flow-root; margin: 20px 0; padding: 8px 0 8px 16px; border-left: 3px solid var(--c); }
+.nt-body .blk.def { --c: var(--brand); } .nt-body .blk.thm { --c: var(--chart-2); } .nt-body .blk.ex, .nt-body .blk.rem { --c: var(--subtle-foreground); }
+.nt-body .blk > :last-child { margin-bottom: 0; }
+.nt-body .blk > p:first-child > strong:first-child { font: 700 .8em var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--c); }
+details.proof { margin: 6px 0 0; font-size: .95em; }
+details.proof > summary { cursor: pointer; list-style: none; font: 600 14px var(--font-sans); color: var(--muted-foreground); }
+details.proof > summary::before { content: "▸ "; } details.proof[open] > summary::before { content: "▾ "; }
 details.answer { display: flow-root; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); font-size: .95em; }
 details.answer summary { cursor: pointer; font: 600 14px var(--font-sans); color: var(--muted-foreground); }
 @media (max-width: 900px) { .nt-body figure.right { float: none; width: auto; margin: 24px 0; } }
