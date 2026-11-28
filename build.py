@@ -305,7 +305,7 @@ def overview_main(e, p, dest, toc, widgets, text=""):
         info["pdf"] = "Печатная версия · " + file_size(pdf)
     if p["doc"]: info["doc"] = "Документ · " + Path(p["doc"]).suffix.lstrip(".").upper()
     if p["code"]: info["code"] = "Внешний репозиторий" if p["code"]["ext"] else "Исходники · " + plural(len([x for x in p["code"]["dir"].rglob("*") if x.is_file()]), ("файл", "файла", "файлов"))
-    if p["video"]: info["video"] = {"file": "Видеофайл", "embed": "Запись, встроенная на страницу", "link": "Ссылка на видео"}[p["video"]["kind"]]
+    if p["video"]: info["video"] = {"file": "Видеофайл", "embed": "Запись, встроенная на страницу", "link": "Ссылка на видео", "list": plural(len(p["video"]["items"]), ("видео", "видео", "видео")) if p["video"]["kind"] == "list" else ""}[p["video"]["kind"]]
     mats = [f for f in e["formats"] if f["key"] != "overview"]
     tiles = "".join(f'<a class="mt{" main" if i == 0 else ""}" href="{"#konspekt" if f["key"] == "notes" else esc(tab_href(f, ""))}"{" target=_blank rel=noopener" if f["ext"] or f.get("blank") else ""}><b>{esc(f["label"])}{" ↗" if f["ext"] or f.get("blank") else ""}</b>'
                     f'<span>{esc(info.get(f["key"], ""))}</span></a>' for i, f in enumerate(mats))
@@ -406,10 +406,23 @@ def case_code(e):
 
 
 def case_video(e):
-    """{"kind": file|embed|link, "src"|"href", "href", "ext"}: a file in the case, a YouTube or Rutube link (embedded),
-    a direct video URL, or any other link (opened in a new tab)."""
+    """{"kind": file|embed|link|list, "src"|"href"|"items", "href", "ext"}: a file in the case, a YouTube or Rutube link
+    (embedded), a direct video URL, or any other link (opened in a new tab). A list of {"title", "file"} is
+    played in order on one page (kind "list", items are one-clip dicts with a "title"; external links are not allowed)."""
     d, v = e["dir"], e.get("video")
     if not v: return None
+    if isinstance(v, list):
+        items = []
+        for it in v:
+            if not (isinstance(it, dict) and it.get("title") and it.get("file")): sys.exit(f"{d}: video list items need \"title\" and \"file\"")
+            one = _video_one(d, it["file"])
+            if one["kind"] == "link": sys.exit(f"{d}: video list item is not a playable file or embed: {it['file']}")
+            items.append(dict(one, title=it["title"]))
+        return {"kind": "list", "items": items, "href": "video/index.html", "ext": False}
+    return _video_one(d, v)
+
+
+def _video_one(d, v):
     if not URL.match(v):
         if not (d / v).is_file(): sys.exit(f"{d}: video not found: {v}")
         return {"kind": "file", "src": v, "href": "video/index.html", "ext": False}
@@ -573,13 +586,16 @@ addEventListener('hashchange',show);show();})();</script>"""
 
 
 def video_page(e, c, p, dest, style, cover):
-    """video/index.html: a player for a video file, or an embed of a YouTube/Rutube link."""
+    """video/index.html: a player for a video file, or an embed of a YouTube/Rutube link; a list shows its clips in order."""
+    def player(v, title):
+        src = v["src"] if URL.match(v["src"]) else "../" + urllib.parse.quote(v["src"])
+        return (f'<video controls preload="metadata" src="{esc(src)}"></video>' if v["kind"] == "file" else
+                f'<iframe src="{esc(v["src"])}" title="{esc(title)}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>')
     v = p["video"]
-    src = v["src"] if URL.match(v["src"]) else "../" + urllib.parse.quote(v["src"])
-    player = (f'<video controls preload="metadata" src="{esc(src)}"></video>' if v["kind"] == "file" else
-              f'<iframe src="{esc(v["src"])}" title="{esc(e["title"])}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>')
+    body = (f'<div class="cs-video">{player(v, e["title"])}</div>' if v["kind"] != "list" else
+            "".join(f'<div class="cs-video"><h2>{esc(i["title"])}</h2>{player(i, i["title"])}</div>' for i in v["items"]))
     (dest / "video").mkdir(exist_ok=True)
-    (dest / "video" / "index.html").write_text(case_page(e, c, "video", f'<div class="cs-video">{player}</div>', style, cover, "../"), encoding="utf-8")
+    (dest / "video" / "index.html").write_text(case_page(e, c, "video", body, style, cover, "../"), encoding="utf-8")
 
 
 def build_entry(cfg, c, e, dest, style, pdf):
@@ -591,7 +607,7 @@ def build_entry(cfg, c, e, dest, style, pdf):
     p = inspect_case(e, pdf)
     e["formats"], e["files"] = p["formats"], p["files"]
     code_dir = {p["code"]["name"]} if p["code"] and "dir" in p["code"] else set()
-    deck_skip = code_dir | ({p["video"]["src"]} if p["video"] and p["video"]["kind"] == "file" and not URL.match(p["video"]["src"]) else set())
+    deck_skip = code_dir | {x["src"] for x in (p["video"]["items"] if p["video"] and p["video"]["kind"] == "list" else [p["video"]] if p["video"] else []) if x["kind"] == "file" and not URL.match(x["src"])}
     copy_media(d, dest, code_dir)
     for f in set(p["files"].values()) | ({p["doc"]} if p["doc"] else set()): shutil.copy(d / f, dest)
     up = [(label, f"../{f}", True) for label, f in p["files"].items()]

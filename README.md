@@ -70,7 +70,7 @@ Old links `/<course>/<case>/#anchor` (konspekt sections) forward to `notes/#anch
 | `notes` | konspekt file name if it is not `notes.md` |
 | `file` | a PDF or PPTX shown at `doc/` |
 | `downloads` | `{"Label": "file.pdf"}`; other `*.pdf` in the folder are listed too |
-| `video` | a file in the folder, a direct `.mp4`/`.webm` URL, a YouTube or Rutube link (embedded), any other URL (opens in a new tab) |
+| `video` | a file in the folder, a direct `.mp4`/`.webm` URL, a YouTube or Rutube link (embedded), any other URL (opens in a new tab); or a list `[{"title": "Урок 1", "file": "lesson-1.mp4"}, …]` of such files/embeds: one «Видео» tile, the `video/` page plays the clips in order, each under its title |
 | `code` | `https://…` link, or the name of a folder in the case (default `code/`; each file shown, big or binary ones for download) |
 | `links` | `{"Label": "https://…"}`: extra links under the card |
 | `type`, `url` | `"type": "link", "url": …`: the card is an external link; nothing is built |

@@ -56,3 +56,5 @@ body.cs .cs-wrap { padding-bottom: 100px; }
 /* ?bare (card previews): just the reading column */
 .bare .cs-wrap > .cs-top, .bare .cs-wrap > .cs-head, .bare .cs-wrap > .cs-tabs, .bare .nt-toc { display: none; }
 .bare .cs-body.has-side { display: block; }
+.cs-video + .cs-video { margin-top: 2rem; }
+.cs-video > h2 { margin: 0 0 .6rem; font-size: 1.15rem; }
