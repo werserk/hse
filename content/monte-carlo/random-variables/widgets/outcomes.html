@@ -1,8 +1,9 @@
 <!doctype html><meta charset="utf-8">
 <!-- §1 figures on the eight outcomes of three contacts (p = 0.2). One file, mode from the iframe's data-mode.
-     Euler view (one fixed picture: frame Ω, circle A «first infected», circle B «exactly one»; letters only, numbers in the notes):
-       omega · events · ops · disjoint · subset · cond · indep.
-     Tile view, only where counting needs single outcomes: outcomes · partition · boole · bayes. kit/fig.css. -->
+     Euler view (one fixed picture: frame Ω, circle A «first infected», circle B «exactly one»; letters only, numbers in the notes;
+       areas are not to scale, the captions say so): omega · events · ops · disjoint · diff · subset · cond · indep.
+     Tile view, only where counting needs single outcomes: outcomes · partition · bayes.
+     Time axis of the continuous example (4 cases a day): point · pieces. Six-piece scheme with its own letters: scheme. kit/fig.css. -->
 <div id="root"></div>
 <script>
 const mode=(window.frameElement&&window.frameElement.dataset.mode)||'outcomes';
@@ -39,7 +40,7 @@ if(mode=='outcomes'){
  const legend=`<circle class="f-ink f-obs" cx="6" cy="${H+12}" r="5"/><text class="f-lb" x="16" y="${H+16}">заразился</text>`+
   `<circle class="f-ink f-edge" cx="96" cy="${H+12}" r="5"/><text class="f-lb" x="106" y="${H+16}">нет</text>`;
  root.innerHTML=`<div class="f-g"><div>${svg(4*CW,H+24,panel(0,()=>({}),legend))}</div><div class="f-side">`+
- `Плитка — один <b>исход</b>: кружки — три контакта по порядку. Под плиткой — доля опытов, которые кончаются этим исходом.<br><br>`+
+ `Плитка — один <b>исход</b>: кружки — три контакта по порядку. Под плиткой — доля повторений опыта, которые кончаются этим исходом.<br><br>`+
  `<b>Откуда ${f(p*q*q)}.</b> Представим 1000 повторений. Первый заражается примерно в ${f(1000*p,0)} из них. Из этих ${f(1000*p,0)} второй не заражается в доле ${f(q,1)}: остаётся ${f(1000*p*q,0)}. Из них третий не заражается в доле ${f(q,1)}: ${f(1000*p*q*q,0)} из 1000, то есть ${f(p*q*q)}.<br><br>`+
  `Все восемь долей вместе: <b>${f(sumW(()=>true))}</b>.</div></div>`;
 }
@@ -52,7 +53,7 @@ if(mode=='partition'){
   ex+=`<text class="f-sm f-num" x="${x+TW/2}" y="${H+38}" text-anchor="middle">${f(pc)}</text>`;
   ex+=`<text class="f-a f-num f-st" x="${x+TW/2}" y="${H+56}" text-anchor="middle">${f(pa)}</text>`;
  });
- ex+=`<text class="f-lb" x="${4*CW-6}" y="${H+38}">вес столбца</text><text class="f-a" x="${4*CW-6}" y="${H+56}">кусок A</text>`;
+ ex+=`<text class="f-lb" x="${4*CW-6}" y="${H+38}">P столбца</text><text class="f-a" x="${4*CW-6}" y="${H+56}">кусок A</text>`;
  const pa=sumW(A);
  root.innerHTML=`<div class="f-g"><div>${svg(4*CW+76,H+64,panel(0,o=>({cls:A(o)?['f-a f-given']:[]}),ex))}</div><div class="f-side">`+
  `Столбцы — четыре куска: «заражено ровно 0», «ровно 1», «ровно 2», «ровно 3». Они не пересекаются и вместе дают все восемь исходов.<br><br>`+
@@ -60,21 +61,22 @@ if(mode=='partition'){
  `${[0,1,2,3].map(c=>f(sumW(o=>o.c==c&&A(o)))).join(' + ')} = <b>${f(pa)}</b>.</div></div>`;
 }
 
-
 // ---- Euler view: the same picture everywhere (frame Ω, circles A and B, letters only); only the shading changes ----
 const EW=360,EH=220,CA={x:140,y:112,r:80},CB={x:226,y:112,r:74};
 let uid=0;
-// opt: {A,B: false hides the circle; shade: 'A'|'B'|'AB'|'and'|'or'|'notA'|'onlyB'; bl, bc: label and role class of circle B; extra: svg}
+// opt: {A,B: false hides the circle; shade: 'A'|'B'|'AB'|'and'|'or'|'notA'|'onlyB'|'BnotA+AB'|'A+BnotA'; bl, bc: label and role class of circle B; extra: svg}
 function euler(opt){
  const k=++uid,bc=opt.bc||'f-b',ca=`<circle cx="${CA.x}" cy="${CA.y}" r="${CA.r}"`,cb=`<circle cx="${CB.x}" cy="${CB.y}" r="${CB.r}"`;
  const hole=c=>`M${c.x-c.r},${c.y}a${c.r},${c.r} 0 1,0 ${2*c.r},0a${c.r},${c.r} 0 1,0 ${-2*c.r},0Z`;
- let s=`<defs><clipPath id="ca${k}">${ca}/></clipPath></defs>`;
+ let s=`<defs><clipPath id="ca${k}">${ca}/></clipPath><mask id="na${k}"><rect x="-4" y="-4" width="${EW+8}" height="${EH+8}" fill="#fff"/>${ca} fill="#000"/></mask></defs>`;
  const sh=opt.shade;
  if(sh=='A')s+=`${ca} class="f-a f-given"/>`;
  if(sh=='B')s+=`${cb} class="${bc} f-given"/>`;
  if(sh=='AB')s+=`${ca} class="f-a f-given"/>${cb} class="${bc} f-given"/>`;
  if(sh=='and')s+=`${cb} class="f-hi f-res" clip-path="url(#ca${k})"/>`;
  if(sh=='or')s+=`<g opacity=".45">${ca} class="f-hi f-obs"/>${cb} class="f-hi f-obs"/></g>`;
+ if(sh=='BnotA+AB')s+=`${cb} class="${bc} f-given" clip-path="url(#ca${k})"/>${cb} class="f-hi f-res" mask="url(#na${k})"/>`;
+ if(sh=='A+BnotA')s+=`${ca} class="f-a f-given"/>${cb} class="f-hi f-res" mask="url(#na${k})"/>`;
  if(sh=='notA')s+=`<path class="f-hi f-res" fill-rule="evenodd" d="M0,0H${EW}V${EH}H0Z${hole(CA)}"/>`;
  if(sh=='onlyB')s+=`<path style="fill:var(--background);opacity:.75" fill-rule="evenodd" d="M0,0H${EW}V${EH}H0Z${hole(CB)}"/>${cb} class="f-hi f-res" clip-path="url(#ca${k})"/>`;
  s+=`<rect class="f-frame" x="0" y="0" width="${EW}" height="${EH}" rx="10"/><text class="f-m f-up" x="${EW-24}" y="26">Ω</text>`;
@@ -102,23 +104,29 @@ if(mode=='omega'){
 
 if(mode=='events'){
  root.innerHTML=side(esvg(euler({})),
- `<b style="color:var(--fig-a)">A</b> — «заразился первый»: четыре исхода, P(A) = <b>${f(pA)}</b>.<br><br>`+
- `<b style="color:var(--fig-b)">B</b> — «заразился ровно один»: три исхода, P(B) = <b>${f(pB)}</b>.<br><br>`+
- `Общая часть кругов — исход «первый заразился, остальные нет», он входит в оба.`);
+ `<b style="color:var(--fig-a)">A</b> — «заразился первый»: четыре плитки рис. 1.1 с закрашенным первым кружком.<br><br>`+
+ `<b style="color:var(--fig-b)">B</b> — «заразился ровно один»: три плитки столбца «заражено 1».<br><br>`+
+ `Общая часть кругов — исход «первый заразился, остальные нет», он входит в оба.<br><br>Размер круга не равен вероятности: круги нарисованы схемой.`);
 }
 
 if(mode=='ops'){
  root.innerHTML=erow([
   {t:'A ∩ B: «A и B»',shade:'and',n1:'общая часть кругов',n2:`P = ${f(mAB)}`,c2:'f-hi'},
   {t:'A ∪ B: «A или B»',shade:'or',n1:'оба круга целиком',n2:`P = ${f(mA+mAB+mB)}`,c2:'f-hi'},
-  {t:'Aᶜ: «не A»',shade:'notA',B:false,n1:'всё вне круга A',n2:`P = 1 − ${f(pA)} = ${f(1-pA)}`,c2:'f-hi'}]);
+  {t:'Aᶜ: «не A»',shade:'notA',B:false,n1:'всё вне круга A',n2:`P = ${O.filter(o=>!A(o)).map(o=>f(o.w)).join('+')} = ${f(1-pA)}`,c2:'f-hi'}]);
 }
 
 if(mode=='disjoint'){
- const N=`<circle class="f-a f-given" cx="44" cy="176" r="26"/><circle class="f-a f-edge" style="stroke-width:2" cx="44" cy="176" r="26"/><text class="f-a" x="76" y="204">никто</text>`;
+ const N=`<circle class="f-c f-given" cx="44" cy="176" r="26"/><circle class="f-c f-edge" style="stroke-width:2" cx="44" cy="176" r="26"/><text class="f-c" style="fill:var(--c)" x="76" y="204">никто</text>`;
  root.innerHTML=erow([
-  {t:'Несовместны: складываем',A:false,shade:'B',extra:N,n1:'круги «никто» и B не пересекаются',n2:`${f(sumW(o=>o.j==0))} + ${f(pB)} = ${f(sumW(o=>o.j==0)+pB)}`},
+  {t:'Нет общих исходов: складываем',A:false,shade:'B',extra:N,n1:'круги «никто» и B не пересекаются',n2:`${f(sumW(o=>o.j==0))} + ${f(pB)} = ${f(sumW(o=>o.j==0)+pB)}`},
   {t:'Пересекаются: так нельзя',shade:'and',n1:'P(A) + P(B) берёт общую часть дважды',n2:`${f(pA)} + ${f(pB)} = ${f(pA+pB)} ≠ ${f(mA+mAB+mB)}`,c2:'f-hi'}]);
+}
+
+if(mode=='diff'){
+ root.innerHTML=erow([
+  {t:'B = общая часть и кусок вне A',shade:'BnotA+AB',n1:'общая часть (бежевая) и B ∩ Aᶜ (красный)',n2:`P(B ∩ Aᶜ) = ${f(pB)} − ${f(mAB)} = ${f(mB)}`,c2:'f-hi'},
+  {t:'A ∪ B = A и кусок B вне A',shade:'A+BnotA',n1:'круг A (синий) и B ∩ Aᶜ (красный)',n2:`P(A ∪ B) = ${f(pA)} + ${f(mB)} = ${f(pA+mB)}`,c2:'f-hi'}]);
 }
 
 if(mode=='subset'){
@@ -137,32 +145,10 @@ if(mode=='cond'){
 if(mode=='indep'){
  const A2=o=>o.s[1]=='+',pAA=sumW(o=>A(o)&&A2(o)),p2=sumW(A2);
  root.innerHTML=erow([
-  {t:'Все исходы',shade:'A',bl:'A₂',bc:'f-c',n1:'доля A во всём Ω',n2:`${f(pA)} / 1 = ${f(pA)}`},
-  {t:'Узнали: случилось A₂',shade:'onlyB',bl:'A₂',bc:'f-c',n1:'доля общей части внутри круга A₂',n2:`${f(pAA)} / ${f(p2)} = ${f(pAA/p2)} — та же`,c2:'f-hi'}]);
+  {t:'Все исходы',shade:'A',bl:'D',bc:'f-c',n1:'P(A) из всей вероятности Ω',n2:`${f(pA)} / 1 = ${f(pA)}`},
+  {t:'Узнали: случилось D',shade:'onlyB',bl:'D',bc:'f-c',n1:'общая часть из вероятности D',n2:`${f(pAA)} / ${f(p2)} = ${f(pAA/p2)} — то же`,c2:'f-hi'}]);
 }
 
-// several titled panels side by side, scaled to the column; P = [{t, st, n1, n2}]
-function row(P){
- const W=4*CW,G=36;let s='';
- P.forEach((q,i)=>{const x=i*(W+G);s+=panel(x,q.st)+
-  `<text x="${x}" y="${H+22}" style="font-weight:600">${q.t}</text>`+
-  (q.n1?`<text class="f-lb" x="${x}" y="${H+40}">${q.n1}</text>`:'')+
-  (q.n2?`<text class="${q.c2||'f-lb'}" x="${x}" y="${H+58}">${q.n2}</text>`:'')});
- const w=P.length*(W+G)-G,h=H+66;
- return `<svg class="f" width="100%" style="max-width:${w}px" viewBox="-4 0 ${w+8} ${h}">${s}</svg>`;
-}
-const E=(c,on)=>on?[c]:[];
-
-
-
-
-
-if(mode=='boole'){
- const st=o=>({cls:E('f-hi f-res',o.j>0),w:o.j?`${f(o.w)} ×${o.j}`:f(o.w)});
- const tot=O.reduce((a,o)=>a+o.j*o.w,0);
- root.innerHTML=`<div class="f-g"><div>${svg(4*CW,H,panel(0,st))}</div><div class="f-side">`+
- `Красное — объединение «хотя бы один заразился», ${f(sumW(o=>o.j>0))}.<br><br>Сумма P(A₁) + P(A₂) + P(A₃) = ${f(tot)}: каждая плитка вошла столько раз, сколько в ней заражённых (×1, ×2, ×3). Поэтому сумма больше.</div></div>`;
-}
 
 if(mode=='bayes'){
  const pa=sumW(A);
@@ -170,7 +156,58 @@ if(mode=='bayes'){
  let ex='';[1,2,3].forEach(c=>ex+=`<text class="f-a f-num f-st" x="${c*CW+TW/2}" y="${H+18}" text-anchor="middle">${f(sumW(o=>o.c==c&&A(o))/pa,2)}</text>`);
  ex+=`<text class="f-lb" x="0" y="${H+18}">сумма столбца:</text>`;
  root.innerHTML=`<div class="f-g"><div>${svg(4*CW,H+26,panel(0,st,ex))}</div><div class="f-side">`+
- `Узнали: случилось <b>A</b>, первый заразился. Остались четыре синие плитки; их доли поделены на P(A) = ${f(pa)}.<br><br>Сумма по столбцу — вероятность, что всего заражено 1, 2 или 3: ${[1,2,3].map(c=>f(sumW(o=>o.c==c&&A(o))/pa,2)).join(', ')}.</div></div>`;
+ `Узнали: случилось <b>A</b>, первый заразился. Остались четыре синие плитки; их вероятности поделены на P(A) = ${f(pa)}.<br><br>Сумма по столбцу — вероятность, что всего заражено 1, 2 или 3: ${[1,2,3].map(c=>f(sumW(o=>o.c==c&&A(o))/pa,2)).join(', ')}.</div></div>`;
 }
 
+
+// ---- time axis of the continuous example: one moment, then a countable cut of an hour ----
+const AX={x0:16,x1:536,y:96};
+const ax=(ticks)=>`<line class="f-axis" x1="${AX.x0}" y1="${AX.y}" x2="${AX.x1}" y2="${AX.y}"/>`+
+ ticks.map(([x,l])=>`<line class="f-axis" x1="${x}" y1="${AX.y}" x2="${x}" y2="${AX.y+5}"/><text class="f-sm f-num" x="${x}" y="${AX.y+19}" text-anchor="middle">${l}</text>`).join('');
+if(mode=='point'){
+ const hx=(AX.x1-AX.x0)/6,m=AX.x0+3*hx;let b='';
+ for(let k=0;k<6;k++){const w=1.5*hx/2**k,y=10+k*12;
+  b+=`<rect class="f-a f-given" x="${m-w}" y="${y}" width="${2*w}" height="8" rx="2"/><rect class="f-a f-edge" x="${m-w}" y="${y}" width="${2*w}" height="8" rx="2"/>`;}
+ b+=`<line class="f-guide" x1="${m}" y1="6" x2="${m}" y2="${AX.y}"/><circle class="f-hi f-obs" cx="${m}" cy="${AX.y}" r="4.5"/>`;
+ const t=[0,1,2,3,4,5,6].map(h=>[AX.x0+h*hx,h==3?'3 ч':String(h)]);t[6][1]='6 ч';
+ root.innerHTML=`<div>${svg(552,AX.y+26,b+ax(t))}<div class="f-side" style="margin-top:10px">`+
+ `Красная точка — момент «ровно через 3 часа». Каждая синяя полоса — интервал вокруг него, следующая вдвое короче предыдущей; момент лежит во всех.<br>`+
+ `Чем короче интервал, тем реже в него попадает следующий случай, а у момента доля не больше, чем у любого из интервалов.</div></div>`;
+}
+if(mode=='pieces'){
+ const L=AX.x1-AX.x0;let b='',a=0,t=[[AX.x0,'0']];
+ const lab=['½','¾','⅞'];
+ for(let k=0;k<10;k++){const w=L/2**(k+1),x=AX.x0+a*L;
+  b+=`<rect class="f-a ${k%2?'f-res':'f-given'}" x="${x}" y="40" width="${w}" height="40"/>`;
+  if(k<3)t.push([x+w,lab[k]]);
+  a+=1/2**(k+1);}
+ b+=`<rect class="f-a f-edge" x="${AX.x0}" y="40" width="${L}" height="40"/>`;
+ t.push([AX.x1,'1 ч']);
+ b+=`<text class="f-lb" x="${AX.x0+L/4}" y="30" text-anchor="middle">первый кусок</text><text class="f-lb" x="${AX.x0+L*5/8}" y="30" text-anchor="middle">второй</text><text class="f-lb" x="${AX.x0+L*13/16}" y="30" text-anchor="middle">третий</text><text class="f-lb" x="${AX.x1}" y="30" text-anchor="end">…</text>`;
+ root.innerHTML=`<div>${svg(552,AX.y+26,b+ax(t))}<div class="f-side" style="margin-top:10px">`+
+ `Час «от 0 до 1 ч» разрезан на куски: «от 0 до ½ ч», «от ½ до ¾ ч», «от ¾ до ⅞ ч» и так далее, каждый следующий вдвое короче. Куски не пересекаются, их бесконечно много, и вместе они дают весь час.<br>`+
+ `Нарисованы первые десять; остальные у правого края уже тоньше линии.</div></div>`;
+}
+
+// ---- six-piece scheme with its own letters (E, H1..H3); numbers are piece probabilities ----
+if(mode=='scheme'){
+ const m={h1:.1,e0:.3,eh2:.12,h2:.04,h3:.1,rest:.34},g=v=>f(v,2);
+ const W=380,Hh=250,sub=(L,i,cls,x,y,anc='middle')=>`<text class="${cls} f-m" style="fill:var(--c)" x="${x}" y="${y}" text-anchor="${anc}">${L}<tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan></text>`;
+ const n=(v,x,y)=>`<text class="f-num" x="${x}" y="${y}" text-anchor="middle">${g(v)}</text>`;
+ let b=`<rect class="f-frame" x="0" y="0" width="${W}" height="${Hh}" rx="10"/><text class="f-m f-up" x="${W-24}" y="26">Ω</text>`;
+ b+=`<ellipse class="f-a f-given" cx="140" cy="130" rx="104" ry="86"/><ellipse class="f-a f-edge" style="stroke-width:2" cx="140" cy="130" rx="104" ry="86"/>`;
+ [[92,122,32],[238,146,42],[310,70,30]].forEach(([x,y,r])=>b+=`<circle class="f-b f-given" cx="${x}" cy="${y}" r="${r}"/><circle class="f-b f-edge" style="stroke-width:2" cx="${x}" cy="${y}" r="${r}"/>`);
+ b+=`<text class="f-a f-m" style="fill:var(--c)" x="40" y="62">E</text>`;
+ b+=sub('H',1,'f-b',92,108)+n(m.h1,92,134);
+ b+=n(m.e0,150,190);
+ b+=sub('H',2,'f-b',284,120,'start')+n(m.eh2,219,151)+n(m.h2,261,151);
+ b+=sub('H',3,'f-b',310,62)+n(m.h3,310,86);
+ b+=n(m.rest,330,228);
+ const PE=m.h1+m.e0+m.eh2,sum=Object.values(m).reduce((a,v)=>a+v,0);
+ root.innerHTML=side(`<svg class="f" width="${W+4}" height="${Hh+4}" viewBox="-2 -2 ${W+4} ${Hh+4}">${b}</svg>`,
+ `Число в куске — его вероятность; все шесть вместе: <b>${g(sum)}</b>.<br><br>`+
+ `<b style="color:var(--fig-a)">E</b> — овал: три куска внутри, P(E) = ${g(m.h1)} + ${g(m.e0)} + ${g(m.eh2)} = <b>${g(PE)}</b>.<br><br>`+
+ `<b style="color:var(--fig-b)">H₁</b> целиком внутри E, <b style="color:var(--fig-b)">H₂</b> пересекает E, <b style="color:var(--fig-b)">H₃</b> с E не пересекается.<br><br>`+
+ `Вне всех трёх кругов лежат кусок E (${g(m.e0)}) и остаток Ω (${g(m.rest)}).`);
+}
 </script>
