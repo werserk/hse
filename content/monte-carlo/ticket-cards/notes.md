@@ -175,63 +175,2191 @@ $E\big((X-b)^2\big)=\mathrm{Var}(X)+(\mu-b)^2$, поэтому средний к
 
 ## Билет 2
 
-<div class="tq stub"><span class="tq-id">2.1</span><span class="tq-t">Распределения и их связи</span><span class="tq-c"><a class="tk-ch" href="../distributions/" title="Распределения: семейство и связи">гл. 2</a></span></div>
+<details class="tq has-card" id="q-2-1" open markdown="1"><summary><span class="tq-id">2.1</span><span class="tq-t">Распределения и их связи</span></summary>
 
-<div class="tq stub"><span class="tq-id">2.2</span><span class="tq-t">Байес: априорное, апостериорное, правдоподобие, evidence, предсказательные, фактор Байеса</span><span class="tq-c"><a class="tk-ch" href="../bayesian-inference/" title="Байесовский вывод: основы и сопряжённость">гл. 6</a></span></div>
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Распределения СВ и их связь друг с другом: Бернулли, биномиальное (Bin), мультиномиальное, геометрическое, отрицательное биномиальное (NB), экспоненциальное, Пуассона, гамма, нормальное.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>8 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Схема Бернулли: распределения Бернулли и биномиальное</span></summary>
+
+**Схема Бернулли** — независимые испытания с одной и той же вероятностью успеха $p$. Одно испытание — $\text{Bern}(p)$: $P(X=1)=p$, $P(X=0)=1-p$, $E(X)=p$, $\mathrm{Var}(X)=p(1-p)$.
+
+Число успехов в $n$ испытаниях $Y=X_1+\dots+X_n$ — $\text{Bin}(n,p)$ ($\binom nk$ — число способов выбрать, в каких $k$ испытаниях успех):
+
+$$
+P(Y=k)=\binom nk p^k(1-p)^{n-k},\quad E(Y)=np,\quad \mathrm{Var}(Y)=np(1-p).
+$$
+
+Пример на весь ответ: контакт заражается с вероятностью $0{,}2$. Среди пяти контактов ровно двое заразятся с вероятностью $\binom52\cdot0{,}2^2\cdot0{,}8^3=0{,}2048$.
+
+<p class="hn-ref"><a href="../distributions/#def-bin">опр. 1.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Геометрическое и отрицательное биномиальное</span></summary>
+
+Те же испытания, другой вопрос: сколько **неуспехов** до первого успеха — $\text{Geom}(p)$, до $r$-го успеха — $\text{NB}(r,p)$.
+
+$$
+\begin{gathered}\text{Geom}(p)\colon\ P(Y=k)=p(1-p)^k,\\ \text{NB}(r,p)\colon\ P(Y=k)=\binom{k+r-1}{r-1}p^r(1-p)^k,\qquad k=0,1,2,\dots\end{gathered}
+$$
+
+В $\text{NB}$ последнее из $k+r$ испытаний — $r$-й успех, остальные $r-1$ успехов стоят на любых местах раньше. $\text{Geom}(0{,}2)$: $E=\frac{1-p}p=4$, $\mathrm{Var}=\frac{1-p}{p^2}=20$. $\text{NB}(1,p)=\text{Geom}(p)$.
+
+<p class="hn-ref"><a href="../distributions/#thm-nb-pmf">теор. 1.11 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Мультиномиальное распределение</span></summary>
+
+Те же независимые испытания, но исходов $m$, а не два: исход $j$ — с вероятностью $p_j$, $p_1+\dots+p_m=1$. Набор счётчиков $(X_1,\dots,X_m)\sim\text{Mult}(n;\,p_1,\dots,p_m)$:
+
+$$
+P(X_1=k_1,\dots,X_m=k_m)=\frac{n!}{k_1!\cdots k_m!}\,p_1^{k_1}\cdots p_m^{k_m},\qquad k_1+\dots+k_m=n.
+$$
+
+Каждый счётчик $X_j\sim\text{Bin}(n,p_j)$, а $\mathrm{Cov}(X_i,X_j)=-np_ip_j$: счётчики делят общее число испытаний. При $m=2$ получается $\text{Bin}(n,p_1)$. Пример: десять случаев, три степени тяжести с вероятностями $0{,}7;\,0{,}2;\,0{,}1$; набор $(7,2,1)$ имеет вероятность $\frac{10!}{7!\,2!\,1!}\cdot0{,}7^7\cdot0{,}2^2\cdot0{,}1=360\cdot0{,}7^7\cdot0{,}2^2\cdot0{,}1\approx0{,}119$.
+
+<p class="hn-ref"><a href="../distributions/#def-mult">опр. 2.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Поток событий: Пуассона, экспоненциальное, гамма</span></summary>
+
+Поток с постоянной интенсивностью $\lambda$ (события не наступают одновременно, на непересекающихся промежутках независимы, интенсивность не меняется) даёт три распределения:
+
+- число событий за время $t$, $N_t\sim\text{Pois}(\lambda t)$: $P(N_t=k)=\frac{(\lambda t)^ke^{-\lambda t}}{k!}$, $E=\mathrm{Var}=\lambda t$;
+- время до следующего события, $T\sim\text{Exp}(\lambda)$: $P(T>t)=P(\text{нет событий})=e^{-\lambda t}$, плотность $\lambda e^{-\lambda t}$, $E=\frac1\lambda$, нет памяти;
+- время до $r$-го события, $Z_r\sim\text{Gamma}(r,\tfrac1\lambda)$: сумма $r$ независимых $\text{Exp}(\lambda)$, $E=\frac r\lambda$, $\mathrm{Var}=\frac r{\lambda^2}$ (второй параметр $\theta=\frac1\lambda$ — масштаб).
+
+Они связаны: $P(Z_r\le t)=P(N_t\ge r)$ — $r$-е событие наступило к $t$ ровно тогда, когда к $t$ событий не меньше $r$. Пример: $\lambda=4$ в день, $P(Z_3\le\tfrac12)=1-5e^{-2}\approx0{,}323$.
+
+<p class="hn-ref"><a href="../distributions/#thm-gamma-pois">теор. 3.11 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Нормальное распределение</span></summary>
+
+Колоколообразная кривая с центром $\mu$ и шириной $\sigma$: $\mathcal N(\mu,\sigma^2)$ — плотность $\frac1{\sqrt{2\pi}\sigma}e^{-(y-\mu)^2/(2\sigma^2)}$, $E=\mu$, $\mathrm{Var}=\sigma^2$. Стандартизация: если $Y\sim\mathcal N(\mu,\sigma^2)$, то $\frac{Y-\mu}\sigma\sim\mathcal N(0,1)$, поэтому $P(Y\le y)=\Phi\big(\frac{y-\mu}\sigma\big)$, где $\Phi$ — функция распределения $\mathcal N(0,1)$. В пределах $1,2,3$ стандартных отклонений от среднего — $0{,}683;\ 0{,}954;\ 0{,}997$ вероятности.
+
+<p class="hn-ref"><a href="../distributions/#def-normal">опр. 4.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Связи: суммы независимых и частные случаи</span></summary>
+
+Сумма независимых величин:
+
+- $n$ величин $\text{Bern}(p)$ — $\text{Bin}(n,p)$;
+- $r$ величин $\text{Geom}(p)$ — $\text{NB}(r,p)$ (серии неуспехов между успехами независимы);
+- $r$ величин $\text{Exp}(\lambda)$ — $\text{Gamma}(r,\tfrac1\lambda)$;
+- $\text{Pois}(\lambda_1)+\text{Pois}(\lambda_2)=\text{Pois}(\lambda_1+\lambda_2)$.
+
+Частные случаи: $\text{Bin}(1,p)=\text{Bern}(p)$, $\text{Gamma}(1,\theta)=\text{Exp}(1/\theta)$. Дискретное и непрерывное соответствуют друг другу: $\text{Geom}\leftrightarrow\text{Exp}$, $\text{NB}\leftrightarrow\text{Gamma}$ — это те же вопросы к схеме Бернулли и к потоку.
+
+<p class="hn-ref"><a href="../distributions/#thm-nb-sum">теор. 1.12 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Пределы</span></summary>
+
+- $\text{Bin}(n,p_n)\to\text{Pois}(\lambda)$ при $np_n\to\lambda$ (закон редких событий).
+- $\text{NB}\big(r,\tfrac r{r+\lambda}\big)\to\text{Pois}(\lambda)$ при $r\to\infty$ (среднее $\lambda$ фиксировано).
+- Центральная предельная теорема: сумма многих независимых слагаемых приближённо нормальна, поэтому $\text{Bin}(n,p)\approx\mathcal N\big(np,np(1-p)\big)$, $\text{Pois}(\lambda)\approx\mathcal N(\lambda,\lambda)$, $\text{Gamma}(r,\theta)\approx\mathcal N(r\theta,r\theta^2)$ при больших параметрах.
+
+<p class="hn-ref"><a href="../distributions/#thm-pois-limit">теор. 3.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">8</span><span class="hn-t">Случайная интенсивность: Пуассона и гамма дают NB</span></summary>
+
+Пусть интенсивность не фиксирована, а сама случайна: при данном $\Lambda$ величина $X$ пуассоновская, $X\mid\Lambda\sim\text{Pois}(\Lambda)$, а $\Lambda\sim\text{Gamma}(\alpha,\theta)$. Тогда $X\sim\text{NB}\big(\alpha,\tfrac1{1+\theta}\big)$. При $\alpha=1$ ($\Lambda$ показательна) получается $\text{Geom}$.
+
+Пример: $\Lambda\sim\text{Gamma}(2,2)$ даёт $\text{NB}(2,\tfrac13)$, среднее $4$, дисперсия $12$, а у $\text{Pois}(4)$ дисперсия $4$. Случайность интенсивности даёт **овердисперсию** — дисперсию больше среднего.
+
+<p class="hn-ref"><a href="../distributions/#thm-pois-gamma">теор. 5.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>6 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Дисперсия против среднего</span></summary>
+
+У $\text{Bin}$ дисперсия меньше среднего: $E\cdot(1-p)$. У $\text{Pois}$ равна среднему. У $\text{NB}$ больше: $\mathrm{Var}=E+E^2/\alpha$ для пуассоновской величины с гамма-интенсивностью, у $\text{NB}(r,p)$ это $E/p$. Поэтому счётчики с овердисперсией моделируют $\text{NB}$.
+
+<p class="hn-ref"><a href="../distributions/#thm-nb-mixture-moments">теор. 5.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Отсутствие памяти</span></summary>
+
+$P(T>s+t\mid T>s)=P(T>t)$ для $\text{Exp}(\lambda)$: оставшееся ожидание распределено так же, как с нуля. У дискретного аналога, $\text{Geom}$, то же свойство: после $m$ неуспехов подряд ещё $j$ неуспехов бывает с вероятностью $(1-p)^j$.
+
+<p class="hn-ref"><a href="../distributions/#thm-exp-memoryless">теор. 3.8 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Две записи геометрического</span></summary>
+
+Геометрическим называют и число неуспехов до первого успеха ($k=0,1,\dots$, $E=\frac{1-p}p$), и номер испытания с первым успехом ($k=1,2,\dots$, $E=\frac1p$). Дисперсия одна и та же; сначала выясняют, о какой величине речь.
+
+<p class="hn-ref"><a href="../distributions/#def-geom">опр. 1.8 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Параметры показательного и гамма-распределений</span></summary>
+
+$\text{Exp}(\lambda)$ задают интенсивностью $\lambda$ (среднее $1/\lambda$) или средним. $\text{Gamma}(\alpha,\theta)$ — форма $\alpha$ и масштаб $\theta=1/\lambda$; среднее $\alpha\theta$, дисперсия $\alpha\theta^2$, коэффициент вариации $1/\sqrt\alpha$. При нецелом $\alpha$ вместо $(r-1)!$ стоит $\Gamma(\alpha)$.
+
+<p class="hn-ref"><a href="../distributions/#def-gamma">опр. 3.13 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Прореживание</span></summary>
+
+Если $Y\sim\text{Pois}(\lambda)$ и каждое событие учитывается с вероятностью $p$ независимо, учтённых $\text{Pois}(p\lambda)$: ряд с неполным учётом — тоже пуассоновский.
+
+<p class="hn-ref"><a href="../distributions/#thm-thinning">теор. 5.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Нормальное: линейные комбинации</span></summary>
+
+Для совместно нормальных величин любая линейная комбинация нормальна, а $\rho=0$ равносильно независимости; для произвольной пары некоррелированность независимости не даёт.
+
+<p class="hn-ref"><a href="../distributions/#thm-normal2">теор. 4.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
+
+<details class="tq has-card" id="q-2-2" open markdown="1"><summary><span class="tq-id">2.2</span><span class="tq-t">Байес: априорное, апостериорное, правдоподобие, evidence, предсказательные, фактор Байеса</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Байесовские модели: априорное, апостериорное распределения, функция правдоподобия, полная вероятность (evidence). Предсказательные распределения, фактор Байеса.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>8 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Определение априорного распределения</span></summary>
+
+Неизвестный параметр $\theta$ считают случайной величиной; его распределение **до данных** — **априорное**, плотность $p(\theta)$. Это степень доверия к значениям $\theta$, а не частота.
+
+Пример на весь ответ: вероятность «головы» $\theta$ у канцелярской кнопки, $p(\theta)=6\theta(1-\theta)$, то есть $\text{Beta}(2,2)$ — «скорее около $\tfrac12$, но возможно любое значение». Здесь $\text{Beta}(a,b)$ — распределение с плотностью, пропорциональной $\theta^{a-1}(1-\theta)^{b-1}$. Данные $D_{10}$: 10 бросков, 3 «головы» и 7 «хвостов».
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-prior">опр. 2.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Определение функции правдоподобия</span></summary>
+
+**Правдоподобие** — вероятность $P(D\mid\theta)$ получить наблюдённые данные, рассматриваемая как функция $\theta$ при фиксированных $D$. Для кнопки $D_{10}$ — конкретная последовательность бросков, и $P(D_{10}\mid\theta)=\theta^3(1-\theta)^7$.
+
+Это не плотность по $\theta$: интеграл по $\theta$ не обязан быть равным 1 (здесь он равен $\tfrac1{1320}$). Максимум — в $\theta=0{,}3$: оценка максимального правдоподобия.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-likelihood">опр. 2.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Апостериорное распределение и формула Байеса</span></summary>
+
+**Апостериорное** распределение — распределение $\theta$ при наблюдённых данных, плотность $p(\theta\mid D)$.
+
+$$
+p(\theta\mid D)=\frac{P(D\mid\theta)\,p(\theta)}{P(D)},\qquad p(\theta\mid D)\propto P(D\mid\theta)\,p(\theta).
+$$
+
+Это формула Байеса $P(A\mid B)=\frac{P(B\mid A)P(A)}{P(B)}$, где роль события играет значение $\theta$, а знак $\propto$ значит «пропорционально, с множителем без $\theta$». Знаменатель $P(D)=\int P(D\mid\theta)\,p(\theta)\,d\theta$ — краевое правдоподобие. Форму задаёт числитель, знаменатель только нормирует площадь до 1. Для кнопки числитель $6\theta^4(1-\theta)^8$ — это $\text{Beta}(5,9)$ с точностью до множителя.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-bayes-param">теор. 2.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Полная вероятность данных (evidence)</span></summary>
+
+**Краевое правдоподобие**, оно же evidence, — вероятность данных при неизвестном $\theta$:
+
+$$
+P(D)=\int P(D\mid\theta)\,p(\theta)\,d\theta .
+$$
+
+Это формула полной вероятности по непрерывному параметру: средняя вероятность данных по априорному распределению. Для кнопки $P(D_{10})=6\int_0^1\theta^4(1-\theta)^8\,d\theta=\tfrac2{2145}\approx9{,}3\cdot10^{-4}$. «Краевое» — потому что $\theta$ проинтегрирован.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-posterior">опр. 2.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Априорное предсказательное распределение</span></summary>
+
+Распределение новых данных $D'$, вычисленное до наблюдений:
+
+$$
+P(D')=\int P(D'\mid\theta)\,p(\theta)\,d\theta=E\big(P(D'\mid\theta)\big).
+$$
+
+Evidence $P(D)$ — его значение в данных, которые фактически наблюдены. Пример: при $\text{Beta}(2,2)$ число «голов» в 10 новых бросках имеет среднее $5$ и дисперсию $7$; при известном $\theta=\tfrac12$ дисперсия была бы только $2{,}5$: неопределённость $\theta$ добавляет разброс.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-prior-pred">опр. 5.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Апостериорное предсказательное распределение</span></summary>
+
+Распределение новых данных $D'$ при наблюдённых $D$, $P(D'\mid D)$. Если при известном $\theta$ новые данные не зависят от старых,
+
+$$
+P(D'\mid D)=\int P(D'\mid\theta)\,p(\theta\mid D)\,d\theta .
+$$
+
+Идея: то же усреднение, но вес даёт апостериорная плотность. Пример: после $D_{10}$ апостериорное $\text{Beta}(5,9)$, и 11-й бросок даёт «голову» с вероятностью $E(\theta\mid D_{10})=\tfrac5{14}\approx0{,}357$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-post-pred">теор. 5.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Вероятности моделей и evidence модели</span></summary>
+
+**Байесовская модель** — правдоподобие вместе с априорным распределением параметра; номер модели $\xi$. У каждой модели свой параметр $\theta_\xi$. Краевое правдоподобие модели $P(D\mid\xi)=\int P(D\mid\theta_\xi,\xi)\,p(\theta_\xi\mid\xi)\,d\theta_\xi$. Полная вероятность данных и апостериорная вероятность модели:
+
+$$
+\begin{gathered}P(D)=\sum_j P(D\mid\xi=j)\,P(\xi=j),\\ P(\xi=i\mid D)=\frac{P(D\mid\xi=i)\,P(\xi=i)}{P(D)}.\end{gathered}
+$$
+
+Пример: $\xi=1$ — кнопка симметрична, $\theta=\tfrac12$, $P(D_{10}\mid\xi=1)=2^{-10}$; $\xi=2$ — для простоты равномерное $\theta\sim\text{Beta}(1,1)$, $P(D_{10}\mid\xi=2)=\tfrac1{1320}$. При равных априорных $P(\xi=1\mid D_{10})=\tfrac{1320}{1320+1024}\approx0{,}56$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-model-post">утв. 6.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">8</span><span class="hn-t">Фактор Байеса</span></summary>
+
+В определении лектора ($\log$ — натуральный логарифм $\ln$) — логарифм отношения апостериорных вероятностей двух моделей; $P(D)$ сокращается:
+
+$$
+\mathrm{BF}_{i,j}=\log\frac{P(\xi=i\mid D)}{P(\xi=j\mid D)}=\log\frac{P(D\mid\xi=i)\,P(\xi=i)}{P(D\mid\xi=j)\,P(\xi=j)} .
+$$
+
+При равных априорных вероятностях моделей это разность логарифмов evidence. $\mathrm{BF}_{i,j}>0$ — модель $i$ вероятнее модели $j$. Для кнопки $\mathrm{BF}_{1,2}=\ln\tfrac{1320}{1024}\approx0{,}25$: данные слабо говорят за симметричную кнопку.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-bf">опр. 6.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>5 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Фактор Байеса в учебниках</span></summary>
+
+Обычно так называют $K_{ij}=\frac{P(D\mid\xi=i)}{P(D\mid\xi=j)}$ — без логарифма и без априорных вероятностей; апостериорные шансы равны $K_{ij}$, умноженному на априорные. Фактор лектора равен $\log K_{ij}+\log\frac{P(\xi=i)}{P(\xi=j)}$ и совпадает с $\log K_{ij}$ только при равных $P(\xi)$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#rem-bf">зам. 6.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Фактор Байеса чувствителен к априорному</span></summary>
+
+Evidence гибкой модели зависит от её априорного: с $\text{Beta}(2,2)$ вместо $\text{Beta}(1,1)$ для $D_{10}$ получается $\mathrm{BF}_{1,2}=\ln\tfrac{2145}{2048}\approx0{,}05$, а не $0{,}25$. Среднее апостериорного $\theta$ после данных от такой замены сдвигается мало: $\tfrac5{14}\approx0{,}357$ вместо $\tfrac13$ при $\text{Beta}(1,1)$ (правило Лапласа).
+
+<p class="hn-ref"><a href="../bayesian-inference/#ex-models">пр. 6.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Evidence штрафует лишнюю гибкость</span></summary>
+
+Каждая модель делит единицу вероятности между всеми возможными данными. Гибкая модель ($\theta\sim\text{Beta}(1,1)$) распределяет её поровну между числами «голов» от 0 до 10, по $\tfrac1{11}$, а модель $\theta=\tfrac12$ отдаёт $0{,}89$ значениям «от 3 до 7 голов». Для серии с одной «головой» из 10 $\mathrm{BF}_{1,2}\approx-2{,}23$: гибкая модель выигрывает.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-model">опр. 6.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Байесовская оценка и MAP</span></summary>
+
+Байесовская оценка — апостериорное среднее $E(\theta\mid D)$; апостериорная мода (MAP) — точка максимума апостериорной плотности. После $D_{10}$ мода равна $\tfrac13$, а оценка максимального правдоподобия — $0{,}3$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-bayes-est">опр. 5.7 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Подстановка среднего вместо параметра</span></summary>
+
+Подставлять $E(\theta\mid D)$ вместо $\theta$ в $P(D'\mid\theta)$ можно, только если $P(D'\mid\theta)$ линейна по $\theta$. Для «двух голов подряд» верно $E(\theta^2\mid D_{10})=\tfrac17\approx0{,}143$, а подстановка даёт $\big(\tfrac5{14}\big)^2\approx0{,}128$; разность — апостериорная дисперсия.
+
+<p class="hn-ref"><a href="../bayesian-inference/#cor-next">след. 5.5 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 3
 
-<div class="tq stub"><span class="tq-id">3.1</span><span class="tq-t">Пуассон как предел биномиального и NB</span><span class="tq-c"><a class="tk-ch" href="../distributions/" title="Распределения: семейство и связи">гл. 2</a></span></div>
+<details class="tq has-card" id="q-3-1" open markdown="1"><summary><span class="tq-id">3.1</span><span class="tq-t">Пуассон как предел биномиального и NB</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Распределение Пуассона, как предельный случай NB или Bin.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Распределение Пуассона</span></summary>
+
+Распределение числа событий потока за единицу времени, $\lambda$ — интенсивность. $Y\sim\text{Pois}(\lambda)$, $\lambda>0$: значения $0,1,2,\dots$ и
+
+$$
+P(Y=k)=\frac{\lambda^ke^{-\lambda}}{k!},\qquad E(Y)=\mathrm{Var}(Y)=\lambda .
+$$
+
+Сумма вероятностей равна $e^{-\lambda}e^{\lambda}=1$ (ряд экспоненты). Пример на весь ответ: в районе в среднем 4 новых случая в день, $\lambda=4$, $P(Y=0)=e^{-4}\approx0{,}018$.
+
+<p class="hn-ref"><a href="../distributions/#def-pois">опр. 3.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Теорема Пуассона: Bin стремится к Pois</span></summary>
+
+Пусть $Y_n\sim\text{Bin}(n,p_n)$ и $np_n\to\lambda$. Тогда при каждом $k$
+
+$$
+P(Y_n=k)\to\frac{\lambda^ke^{-\lambda}}{k!}.
+$$
+
+Смысл: много независимых испытаний с редким успехом, а среднее $np_n$ держится около $\lambda$. Пример: $2000$ жителей, каждый заболевает за день с вероятностью $0{,}002$ — $\text{Bin}(2000;\,0{,}002)$ почти не отличается от $\text{Pois}(4)$: $P(Y=4)=0{,}1956$ против $0{,}1954$.
+
+<p class="hn-ref"><a href="../distributions/#thm-pois-limit">теор. 3.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Доказательство для Bin: четыре множителя</span></summary>
+
+Фиксируем $k$; $p_n\to0$. Запишем $\binom nk=\frac{n(n-1)\cdots(n-k+1)}{k!}$ и разложим вероятность:
+
+$$
+\binom nkp_n^k(1-p_n)^{n-k}=\frac{(np_n)^k}{k!}\cdot\frac{n(n-1)\cdots(n-k+1)}{n^k}\cdot(1-p_n)^{n}\cdot(1-p_n)^{-k}.
+$$
+
+Пределы: $\frac{\lambda^k}{k!}$; $1$ ($k$ сомножителей $\frac{n-j}n\to1$); $e^{-\lambda}$ (так как $n\ln(1-p_n)\to-\lambda$); $1$. Произведение — $\frac{\lambda^ke^{-\lambda}}{k!}$.
+
+<p class="hn-ref"><a href="../distributions/#thm-pois-limit">теор. 3.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Теорема: NB стремится к Pois</span></summary>
+
+$\text{NB}(r,p)$ — число неуспехов до $r$-го успеха в испытаниях Бернулли: $P(Y=k)=\binom{k+r-1}{r-1}p^r(1-p)^k$. Среднее $\frac{r(1-p)}p$. Устремить $r\to\infty$ при фиксированном $p$ нельзя: среднее уйдёт в бесконечность. Поэтому фиксируют среднее $\lambda$ и подбирают $p=\frac r{r+\lambda}$.
+
+**Теорема.** Если $Y_r\sim\text{NB}\big(r,\tfrac r{r+\lambda}\big)$, то при каждом $k$ $P(Y_r=k)\to\frac{\lambda^ke^{-\lambda}}{k!}$ при $r\to\infty$.
+
+Среднее при любом $r$ равно $\lambda$.
+
+<p class="hn-ref"><a href="../distributions/#thm-nb-limit">теор. 7.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Доказательство для NB: тот же приём</span></summary>
+
+Подставим $p=\frac r{r+\lambda}$ в $\binom{k+r-1}{r-1}p^r(1-p)^k$; здесь $\binom{k+r-1}{r-1}=\frac{r(r+1)\cdots(r+k-1)}{k!}$, $p^r=\frac1{(1+\lambda/r)^r}$, $(1-p)^k=\frac{\lambda^k}{(r+\lambda)^k}$. Получается:
+
+$$
+\frac{\lambda^k}{k!}\cdot\frac{r(r+1)\cdots(r+k-1)}{(r+\lambda)^k}\cdot\frac1{(1+\lambda/r)^r}.
+$$
+
+Второй множитель — $k$ сомножителей $\frac{r+j}{r+\lambda}\to1$; третий стремится к $e^{-\lambda}$ — тот же замечательный предел $(1+x/r)^r\to e^x$.
+
+<p class="hn-ref"><a href="../distributions/#thm-nb-limit">теор. 7.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Смысл предела NB: исчезает разброс интенсивности</span></summary>
+
+Другой взгляд на $\text{NB}(r,p)$: интенсивность не постоянна, а случайна. При данном $\Lambda$ величина пуассоновская, $X\mid\Lambda\sim\text{Pois}(\Lambda)$, а $\Lambda\sim\text{Gamma}(r,\theta)$ (форма $r$, масштаб $\theta$, среднее $r\theta$, дисперсия $r\theta^2$), $p=\frac1{1+\theta}$. При $p=\frac r{r+\lambda}$ получается $\theta=\frac\lambda r$: среднее интенсивности $\lambda$, а дисперсия $r\theta^2=\frac{\lambda^2}r\to0$. Интенсивность перестаёт меняться, и смесь становится обычным $\text{Pois}(\lambda)$.
+
+<p class="hn-ref"><a href="../distributions/#thm-pois-gamma">теор. 5.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Сравнение двух пределов</span></summary>
+
+- **Bin:** растёт $n$, среднее $np_n\to\lambda$; дисперсия $\lambda(1-\lambda/n)$ — подходит к $\lambda$ снизу; смысл — много испытаний с редким успехом.
+- **NB:** растёт $r$, среднее $\lambda$ фиксировано; дисперсия $\lambda(1+\lambda/r)$ — подходит к $\lambda$ сверху; смысл — разброс интенсивности исчезает.
+
+$\text{Pois}$ — граница между недодисперсией ($\text{Bin}$: дисперсия меньше среднего) и овердисперсией ($\text{NB}$: больше): у неё дисперсия равна среднему.
+
+<p class="hn-ref"><a href="../distributions/#thm-nb-limit">теор. 7.1 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>5 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Скорость сходимости</span></summary>
+
+Расстояние полной вариации $\mathrm{TV}=\frac12\sum_k|P_1(k)-P_2(k)|$ — наибольшая разница вероятностей одного события. $\text{Bin}(n,4/n)$ против $\text{Pois}(4)$: $n=5$ — $0{,}395$; $n=24$ — $0{,}046$; $n=100$ — $0{,}010$. $\text{NB}\big(r,\tfrac r{r+4}\big)$: $r=1$ — $0{,}385$; $r=5$ — $0{,}143$; $r=20$ — $0{,}045$; $r=100$ — около $0{,}01$.
+
+<p class="hn-ref"><a href="../distributions/#thm-pois-limit">теор. 3.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Поток событий и три предположения</span></summary>
+
+Распределение Пуассона получается из потока при трёх предположениях: события не наступают одновременно (ординарность), числа событий на непересекающихся промежутках независимы (нет последействия), интенсивность постоянна. Число событий за время $t$ — $\text{Pois}(\lambda t)$. Для заразной болезни предположения выполняются приближённо, и число случаев обычно овердисперсно.
+
+<p class="hn-ref"><a href="../distributions/#def-pois">опр. 3.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Сумма независимых пуассоновских</span></summary>
+
+$\text{Pois}(\lambda_1)+\text{Pois}(\lambda_2)=\text{Pois}(\lambda_1+\lambda_2)$: сумма $k$ раскладывается по $j+(k-j)$, и по формуле бинома получается $\frac{(\lambda_1+\lambda_2)^ke^{-(\lambda_1+\lambda_2)}}{k!}$.
+
+<p class="hn-ref"><a href="../distributions/#thm-pois-sum">теор. 3.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Большое $\lambda$: нормальное приближение</span></summary>
+
+При большом $\lambda$ $\text{Pois}(\lambda)\approx\mathcal N(\lambda,\lambda)$ — сумма $\lambda$ независимых $\text{Pois}(1)$. Для $\text{Pois}(25)$: $P(Y\le20)\approx0{,}185$ точно и $\Phi(-0{,}9)\approx0{,}184$ с поправкой на непрерывность. При малом среднем приближение плохое: $\text{Pois}(4)$ скошено вправо.
+
+<p class="hn-ref"><a href="../distributions/#thm-clt">теор. 4.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Овердисперсия $\text{NB}$ и $1/r$</span></summary>
+
+Дисперсия $\lambda+\frac1r\lambda^2$: добавка к пуассоновской $\lambda$ — это $\frac1r\lambda^2$, поэтому $\frac1r$ служит мерой лишнего разброса.
+
+<p class="hn-ref"><a href="../distributions/#thm-nb-mixture-moments">теор. 5.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 <div class="tq stub"><span class="tq-id">3.2</span><span class="tq-t">Importance sampling и дисперсия его оценки</span><span class="tq-c"><a class="tk-ch" href="../monte-carlo-methods/" title="Методы Монте-Карло: IS и выбор с отказами">гл. 14</a></span></div>
 
 ## Билет 4
 
-<div class="tq stub"><span class="tq-id">4.1</span><span class="tq-t">NB для коррекции обрезки ряда справа</span><span class="tq-c"><a class="tk-ch" href="../covid-models/" title="Модели COVID-19: задержки, обрезка ряда и Rₜ">гл. 5</a></span></div>
+<details class="tq has-card" id="q-4-1" open markdown="1"><summary><span class="tq-id">4.1</span><span class="tq-t">NB для коррекции обрезки ряда справа</span></summary>
 
-<div class="tq stub"><span class="tq-id">4.2</span><span class="tq-t">Байесовская оценка вероятности в схеме Бернулли</span><span class="tq-c"><a class="tk-ch" href="../bayesian-inference/" title="Байесовский вывод: основы и сопряжённость">гл. 6</a> <a class="tk-ch" href="../bayes-conjugate/" title="Байес для параметра: Beta и Gamma">гл. 7</a></span></div>
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Применение NB для коррекции обрезки временного ряда справа.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>6 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Обрезка ряда справа</span></summary>
+
+Сегодня день $t$. Случай с появлением симптомов вчера почти наверняка ещё не зарегистрирован: задержка регистрации в среднем $7{,}1$ дня (гамма-распределение). Поэтому в ряде зарегистрированных случаев $O$ по дню появления симптомов последние значения занижены, и растущая эпидемия выглядит затухающей.
+
+Случай с симптомами в день $t-k$ зарегистрирован к дню $t$, если задержка не больше $k$ дней: $p_k=F(k)$, где $F$ — функция распределения задержки регистрации. Здесь $p_5=0{,}263$, $p_3=0{,}053$, $p_0=0$.
+
+<p class="hn-ref"><a href="../covid-models/#def-truncation">опр. 2.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Модель регистрации</span></summary>
+
+В день $t-k$ симптомы появились у неизвестного числа $N$ человек; каждый независимо зарегистрирован к дню $t$ с вероятностью $p_k$. При данном $N$ число зарегистрированных $O\sim\text{Bin}(N,p_k)$, а $Y=N-O$ — число ещё не зарегистрированных. Нужно обратное: по $O$ найти распределение $Y$.
+
+<p class="hn-ref"><a href="../covid-models/#def-report-model">опр. 2.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Обратная задача: формула Байеса</span></summary>
+
+Известно $O$, неизвестно $N=O+y$. Для каждого возможного $y$ вероятность увидеть ровно $O$ зарегистрированных — $P(O\mid N=O+y)=\binom{O+y}Op^O(1-p)^y$ (здесь $p=p_k$). О $N$ заранее ничего не известно, поэтому все значения $N$ считают равновозможными, и вероятность $y$ при данном $O$ пропорциональна этому выражению; множитель $p^O$ от $y$ не зависит:
+
+$$
+P(Y=y\mid O)\ \propto\ \binom{O+y}O(1-p)^y .
+$$
+
+Пример: $O=2$, $p=\tfrac12$. Правдоподобия при $y=0,1,2,3$: $\tfrac14,\tfrac38,\tfrac38,\tfrac5{16}$; их сумма по всем $y$ равна $2$, поэтому апостериорные вероятности вдвое меньше: $0{,}125;\ 0{,}1875;\ 0{,}1875;\ 0{,}156$.
+
+<p class="hn-ref"><a href="../covid-models/#ex-toy-posterior">пр. 2.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Результат: $Y\mid O\sim\text{NB}(O+1,\,p)$</span></summary>
+
+Функция вероятности $\text{NB}(r,p)$ — $\binom{y+r-1}{r-1}p^r(1-p)^y$. При $r=O+1$ она отличается от выражения выше только множителем $p^{O+1}$, а её сумма по $y$ равна $1$; значит, это и есть нормировка:
+
+$$
+Y_{t-k}\mid O_{t-k}\sim\text{NB}\big(O_{t-k}+1,\ p_k\big),\quad P(Y=y\mid O)=\binom{y+O}{O}p_k^{\,O+1}(1-p_k)^y .
+$$
+
+Пример выше — $\text{NB}(3,\tfrac12)$. Почему $O+1$: коэффициент $\binom{y+O}{O}$ — это $\binom{y+r-1}{r-1}$ при $r-1=O$, то есть $r=O+1$; нормировка — ряд $\sum_y\binom{y+O}O(1-p)^y=p^{-(O+1)}$.
+
+<p class="hn-ref"><a href="../covid-models/#thm-truncation-nb">теор. 2.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Оценка числа случаев и её разброс</span></summary>
+
+Среднее и дисперсия $\text{NB}(O+1,p)$ дают
+
+$$
+\begin{gathered}E(Y\mid O)=\frac{(O+1)(1-p)}p,\qquad \mathrm{Var}(Y\mid O)=\frac{(O+1)(1-p)}{p^2},\\ \hat N=O+E(Y\mid O)=\frac{O+1-p}p .\end{gathered}
+$$
+
+Наивно число случаев оценивают как $O/p$; оно меньше на $\frac{1-p}p$: при $O=0$ даёт нуль, а $\hat N=\frac{1-p}p>0$. Из распределения получают и интервал: истинное $N=O+Y$ лежит в 90%-м интервале с вероятностью $0{,}9$ — это промежуток между 5%- и 95%-квантилями.
+
+<p class="hn-ref"><a href="../covid-models/#cor-truncation-mean">след. 2.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Пример: условный город, сегодня день 30</span></summary>
+
+День 25 ($k=5$, $p_5=0{,}263$): $O=85$, $\hat N\approx326$, интервал примерно $[278;\,377]$ накрывает истинное $N=347$. День 27 ($k=3$, $p=0{,}053$): $O=26$, $\hat N\approx509$, интервал $[363;\,676]$ шире, истинное $484$. День 28 ($p_k\approx0{,}01$, $O=10$): оценка почти вдвое выше истинного $544$, интервал его не накрывает; поэтому дни с $p_k<0{,}05$ не оценивают.
+
+<p class="hn-ref"><a href="../covid-models/#ex-truncation-city">пр. 2.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>5 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Предельные случаи</span></summary>
+
+$k$ велико, $p_k\to1$: $E(Y\mid O)\to0$, ряд полон. $k$ мало: относительный разброс $\frac1{\sqrt{(O+1)(1-p_k)}}\approx\frac1{\sqrt{O+1}}$ велик, так как $O$ мало. $k=0$: $p_0=0$, ни одного случая сегодняшнего дня в статистике ещё нет — оценить нельзя.
+
+<p class="hn-ref"><a href="../covid-models/#cor-truncation-mean">след. 2.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Допущение независимых одинаковых задержек</span></summary>
+
+Модель считает задержки разных случаев независимыми и одинаково распределёнными во все дни. Если лаборатории перегружены и задержки растут, истинная доля зарегистрированных меньше $p_k$, и поправка занижает число случаев.
+
+<p class="hn-ref"><a href="../covid-models/#ex-truncation-city">пр. 2.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Откуда $p_k$</span></summary>
+
+$p_k$ берут из распределения задержки регистрации (оценено для Москвы): гамма-распределение со средним $7{,}1$ дня, $\mathrm{CV}=0{,}427$, формой $5{,}48$ и масштабом $1{,}30$. Задержки инкубации и до смерти устроены так же, с другими параметрами.
+
+<p class="hn-ref"><a href="../covid-models/#def-delays">опр. 1.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">NB: число неуспехов до $r$-го успеха</span></summary>
+
+$\text{NB}(r,p)$ — число неуспехов до $r$-го успеха в схеме Бернулли: $P(Y=k)=\binom{k+r-1}{r-1}p^r(1-p)^k$, $E=\frac{r(1-p)}p$, $\mathrm{Var}=\frac{r(1-p)}{p^2}$. Дисперсия больше среднего — разброс незарегистрированных больше пуассоновского.
+
+<p class="hn-ref"><a href="../distributions/#thm-nb-pmf">теор. 1.11 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">NB как смесь</span></summary>
+
+Пуассоновская величина со случайной гамма-интенсивностью — тоже NB. Эта связь объясняет и овердисперсию смертей в модели Flaxman, где число смертей за день имеет $\text{NB}$ со средним $d$ и дисперсией $d+\frac{d^2}\psi$.
+
+<p class="hn-ref"><a href="../distributions/#thm-pois-gamma">теор. 5.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
+
+<details class="tq has-card" id="q-4-2" open markdown="1"><summary><span class="tq-id">4.2</span><span class="tq-t">Байесовская оценка вероятности в схеме Бернулли</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Байесовская оценка для вероятности события в Бернулиевской серии испытаний.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Модель: правдоподобие серии Бернулли</span></summary>
+
+Неизвестная вероятность события $\theta$; при известном $\theta$ испытания независимы, и серия с $n_h$ успехами и $n_t$ неуспехами ($n=n_h+n_t$) имеет вероятность
+
+$$
+P(D_n\mid\theta)=\theta^{n_h}(1-\theta)^{n_t}.
+$$
+
+Пример на весь ответ: кнопку бросили 10 раз, «голова» выпала 3 раза, $n_h=3$, $n_t=7$. Частота «голов» $0{,}3$ — оценка максимального правдоподобия (точка максимума правдоподобия); $\alpha_h$ и $\alpha_t$ ниже — параметры при «голове» и «хвосте».
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-likelihood">опр. 2.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Априорное: бета-распределение</span></summary>
+
+Для $\theta\in[0,1]$ берут $\text{Beta}(\alpha_h,\alpha_t)$ с плотностью $\dfrac{\theta^{\alpha_h-1}(1-\theta)^{\alpha_t-1}}{B(\alpha_h,\alpha_t)}$; $B$ — нормировочный множитель (площадь равна 1), а $\alpha_h,\alpha_t$ — воображаемые «головы» и «хвосты» до опыта. Среднее получается как $\frac{B(\alpha_h+1,\alpha_t)}{B(\alpha_h,\alpha_t)}$, а дисперсия — аналогично через второй момент; при $\alpha_0=\alpha_h+\alpha_t$:
+
+$$
+E(\theta)=\frac{\alpha_h}{\alpha_0},\qquad \mathrm{Var}(\theta)=\frac{\alpha_h\alpha_t}{\alpha_0^2(\alpha_0+1)} .
+$$
+
+Пример: $\text{Beta}(2,2)$ — среднее $0{,}5$, дисперсия $0{,}05$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-beta-moments">утв. 3.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Теорема об апостериорном</span></summary>
+
+Если $\theta\sim\text{Beta}(\alpha_h,\alpha_t)$, то
+
+$$
+\theta\mid D_n\sim\text{Beta}(\alpha_h+n_h,\ \alpha_t+n_t).
+$$
+
+Идея доказательства: по формуле Байеса апостериорная плотность пропорциональна $\theta^{n_h}(1-\theta)^{n_t}\cdot\theta^{\alpha_h-1}(1-\theta)^{\alpha_t-1}=\theta^{\alpha_h+n_h-1}(1-\theta)^{\alpha_t+n_t-1}$ — ядро бета-плотности; с точностью до множителя это плотность $\text{Beta}(\alpha_h+n_h,\alpha_t+n_t)$, а множитель находится из условия «площадь равна 1». Апостериорное остаётся бета-распределением: бета сопряжено к схеме Бернулли. Пример: $\text{Beta}(2,2)$ и $(3,7)$ дают $\text{Beta}(5,9)$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-beta-post">теор. 4.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Байесовская оценка вероятности</span></summary>
+
+**Байесовская оценка** — по определению среднее апостериорного распределения, $E(\theta\mid D)$; оно минимизирует средний квадрат ошибки. Для $\text{Beta}(\alpha_h+n_h,\ \alpha_t+n_t)$:
+
+$$
+\hat\theta=\frac{\alpha_h+n_h}{\alpha_0+n} .
+$$
+
+Она же — вероятность успеха в следующем испытании: при известном $\theta$ она равна $\theta$, а $\theta$ неизвестно, поэтому берут среднее по апостериорному: $P(\text{успех}\mid D)=E(\theta\mid D)$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-bayes-est">опр. 5.7 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Оценка как взвешенное среднее</span></summary>
+
+Оценка — смесь двух мнений: априорного среднего с весом, пропорциональным числу воображаемых испытаний $\alpha_0$, и частоты с весом, пропорциональным числу настоящих $n$.
+
+$$
+\frac{\alpha_h+n_h}{\alpha_0+n}=\frac{\alpha_0}{\alpha_0+n}\cdot\frac{\alpha_h}{\alpha_0}+\frac n{\alpha_0+n}\cdot\frac{n_h}n .
+$$
+
+Оценка лежит между априорным средним и частотой; при $n=\alpha_0$ вес априорного и вес данных равны. При $n\to\infty$ вес априорного стремится к 0, и оценка к частоте.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-weighted">утв. 8.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Пример: кнопка</span></summary>
+
+$\text{Beta}(2,2)$ и $D_{10}$: апостериорное $\text{Beta}(5,9)$, байесовская оценка
+
+$$
+\hat\theta=\frac{2+3}{4+10}=\frac5{14}\approx0{,}357,\qquad \frac4{14}\cdot0{,}5+\frac{10}{14}\cdot0{,}3=\frac5{14}.
+$$
+
+Для сравнения: частота $0{,}3$, мода апостериорного (максимум плотности, MAP) $\tfrac13$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#ex-next">пр. 5.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Равномерное априорное: правило Лапласа</span></summary>
+
+При равномерном $\text{Beta}(1,1)$ (все $\theta$ равноправны) оценка равна $\dfrac{n_h+1}{n+2}$ — к каждому счётчику прибавлена единица. В отличие от частоты, она не равна 0 или 1: после трёх неуспехов подряд даёт $\tfrac15$ вместо $0$. Для $D_{10}$ получается $\tfrac4{12}=\tfrac13$ — это совпадает с модой выше не случайно: мода $\text{Beta}(n_h+2,\ n_t+2)$ равна $\frac{n_h+1}{n+2}$ при любых данных.
+
+<p class="hn-ref"><a href="../bayesian-inference/#cor-laplace">след. 5.8 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Оценка по моде и оценка по среднему</span></summary>
+
+Апостериорная мода (MAP) для $\text{Beta}(a,b)$ при $a,b>1$ равна $\frac{a-1}{a+b-2}$ — максимум правдоподобия с регуляризатором. Байесовская оценка — среднее, а не мода; для схемы Бернулли именно среднее даёт прогноз следующего испытания.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-bayes-est">опр. 5.7 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Как выбрать гиперпараметры</span></summary>
+
+Либо среднее $m$ и силу $\alpha_0$: $\text{Beta}(m\alpha_0,\ (1-m)\alpha_0)$; либо среднее $m$ и дисперсию $v$: $\alpha_0=\frac{m(1-m)}v-1$. Для кнопки $m=0{,}5$, $v=0{,}05$ дают $\alpha_0=4$, то есть $\text{Beta}(2,2)$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-moment-match">утв. 8.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Общий параметр делает испытания зависимыми</span></summary>
+
+При известном $\theta$ испытания независимы, при неизвестном — нет: вероятность серии из $n$ испытаний с $s$ успехами есть среднее $E\big(\theta^{s}(1-\theta)^{n-s}\big)$ по $\theta$, а не произведение средних. Для $\theta\sim\text{Beta}(2,8)$ (вероятность заразить контакт): второй контакт заражён после заражённого первого с вероятностью $\tfrac3{11}\approx0{,}27$, а без этого сведения — с $0{,}2$.
+
+<p class="hn-ref"><a href="../bayes-conjugate/#thm-series">утв. 1.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Прогноз нескольких испытаний</span></summary>
+
+Вероятность события, нелинейного по $\theta$, — среднее по апостериорному распределению, а не значение в оценке. Обзвонили 10 контактов, 3 заражены; $\theta\sim\text{Beta}(2,8)$ даёт апостериорное $\text{Beta}(5,15)$. «Хотя бы двое из трёх следующих»: при известном $\theta$ вероятность $3\theta^2-2\theta^3$, её среднее по апостериорному — $\tfrac{13}{77}\approx0{,}169$; подстановка $\theta=0{,}25$ даёт $\tfrac5{32}\approx0{,}156$.
+
+<p class="hn-ref"><a href="../bayes-conjugate/#ex-two-of-three">пр. 2.1 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 5
 
-<div class="tq stub"><span class="tq-id">5.1</span><span class="tq-t">Модель SIR</span><span class="tq-c"><a class="tk-ch" href="../sir-epidemics/" title="Эпидемические модели: SIR и R₀">гл. 4</a></span></div>
+<details class="tq has-card" id="q-5-1" open markdown="1"><summary><span class="tq-id">5.1</span><span class="tq-t">Модель SIR</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Компартментная (SIR) модель эпидемического процесса.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>6 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Три группы и допущения</span></summary>
+
+Население из $N$ человек делится на **компартменты**: $S$ — восприимчивые (ещё не болели), $I$ — заразные (болеют и передают), $R$ — выбывшие (переболели; больше не заражают и не заражаются). Путь человека один: $S\to I\to R$. Числа в группах — $S(t)$, $I(t)$, $R(t)$; население **перемешано**: собеседник — случайный житель.
+
+Пример на весь ответ: район из $2000$ жителей, один заразный и $1999$ восприимчивых; заразный за день общается в среднем с $10$ людьми, заражает восприимчивого собеседника с вероятностью $0{,}05$ и болеет в среднем $5$ дней.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-sir">опр. 1.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Откуда берутся уравнения</span></summary>
+
+Скорости выводят из поведения одного человека. Заразный встречает в среднем $n$ людей в единицу времени; доля $\frac SN$ из них восприимчива, и каждого такого он заражает с вероятностью $\beta$. Значит, один заразный создаёт $n\frac SN\beta$ заражений в единицу времени, все $I$ — $\frac nN\beta SI$. Время болезни — $\text{Exp}(\gamma)$ (среднее $1/\gamma$), поэтому выбывает $\gamma I$.
+
+$$
+\frac{dS}{dt}=-\frac nN\beta SI,\qquad \frac{dI}{dt}=\frac nN\beta SI-\gamma I,\qquad \frac{dR}{dt}=\gamma I,
+$$
+
+$S(0)=S_0$, $I(0)=I_0$, $R(0)=0$. Сумма правых частей равна нулю: $S+I+R=N$. В районе $\gamma=1/5=0{,}2$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-sir-eq">опр. 1.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Порог эпидемии и базовое репродуктивное число</span></summary>
+
+Базовое репродуктивное число $r_0$ (его обозначают и $R_0$) — среднее число людей, которых заражает один заразный за всё время болезни, когда почти все восприимчивы: контакты в день × вероятность передачи × доля восприимчивых × дней болезни, $r_0=\frac{n\beta S_0}{N\gamma}$. В районе $10\cdot0{,}05\cdot\frac{1999}{2000}\cdot5\approx2{,}5$.
+
+**Пороговая теорема.** Растёт ли эпидемия, решает $r_0$ против единицы: $\frac{dI}{dt}=\gamma I\big(r_0\frac S{S_0}-1\big)$. В начале $S=S_0$: заразных становится больше при $r_0>1$ и меньше при $r_0<1$. Поколения заражённых при $r_0=2{,}5$: $1;\,2{,}5;\,6{,}25;\,15{,}6$; при $r_0=0{,}8$: $1;\,0{,}8;\,0{,}64;\,0{,}51$ — цепочки затухают.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-threshold">теор. 2.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Начальный экспоненциальный рост</span></summary>
+
+Пока $S\approx S_0$, прирост заразных пропорционален их числу — рост экспоненциальный: $I'=cI$, $c=\gamma(r_0-1)$, и
+
+$$
+I(t)\approx I_0\,e^{\gamma(r_0-1)t}.
+$$
+
+В районе скорость роста $0{,}2\cdot1{,}5=0{,}3$ в день, число заразных удваивается за $\frac{\ln2}{0{,}3}\approx2{,}3$ дня.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-early-growth">теор. 2.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Пик числа заразных и эффективное $r_t$</span></summary>
+
+Эффективное репродуктивное число $r_t=r_0\frac{S(t)}{S_0}$ — то же, что $r_0$, но для текущей доли восприимчивых. Тогда $\frac{dI}{dt}=\gamma(r_t-1)I$: $I$ растёт, пока $r_t>1$, и достигает максимума, когда $r_t=1$, то есть $S=\frac{S_0}{r_0}$. Восприимчивых становится меньше, поэтому $r_t$ убывает и проходит через $1$ один раз.
+
+В районе: пик $467$ заразных на $26{,}7$-й день, когда осталось $800$ восприимчивых из $2000$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-peak">теор. 4.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Конечный размер эпидемии</span></summary>
+
+Делим уравнение для $S$ на уравнение для $R$ — время исчезает: $\frac{dS}{dR}=-\frac{r_0}{S_0}S$, откуда $S=S_0\exp\!\big(-\frac{r_0}{S_0}R\big)$. В конце вспышки заразных нет, поэтому $S=N-R_\infty$, где $R_\infty$ — число переболевших; при $S_0\approx N$ и $z=\frac{R_\infty}N$ (доля переболевших):
+
+$$
+R_\infty=N-S_0\exp\Big(-\frac{r_0}{S_0}R_\infty\Big),\qquad z=1-e^{-r_0z},\quad z=\frac{R_\infty}N .
+$$
+
+Ненулевой корень на $(0,1)$ есть тогда и только тогда, когда $r_0>1$; он единственный. В районе $z=0{,}893$: переболели $1785$, не заразились $215$. Вспышка кончается потому, что кончились заразные, а не восприимчивые.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-final-size">теор. 3.1 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>5 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Стадный иммунитет</span></summary>
+
+Порог $\text{HIT}=1-\frac1{r_0}$ — доля иммунных, при которой $r_t=1$ с самого начала. В районе $0{,}6$ (то есть $1200$ жителей). К концу вспышки переболевших больше порога: в районе $89\%$ против $60\%$ — после пика остаются заразные, и они продолжают заражать (перелёт за порог).
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-hit">опр. 4.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Что SIR предполагает о болезни</span></summary>
+
+Латентного периода нет, а заразный период — $\text{Exp}(\gamma)$, поэтому интервал между заражениями — тоже $\text{Exp}(\gamma)$ со средним $1/\gamma$. Население перемешано, параметры $n$, $\beta$, $\gamma$ постоянны, модель следит за средними числами, а не за случайными обрывами цепочек.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-sir-kernel">утв. 6.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Если есть латентный период</span></summary>
+
+У реальных болезней между заражением и заразностью есть латентный период, а инкубация может быть длиннее его (COVID-19: заразны ещё до симптомов). Тогда в схему добавляют группу «заражены, но ещё не заразны» (модель SEIR); это расширение SIR.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-periods">опр. 5.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Меры меняют $r_t$</span></summary>
+
+Карантин уменьшает $n$, маски и изоляция — $\beta$; $r_t$ падает скачком, задолго до истощения восприимчивых. Ступенчатое $r_t$ — основа модели Flaxman.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-rt">опр. 4.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Выбывшие и умершие</span></summary>
+
+Выбывшие включают умерших: и те и другие никого не заражают, поэтому уравнения для $S$ и $I$ от этого не меняются.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-sir-eq">опр. 1.2 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 <div class="tq stub"><span class="tq-id">5.2</span><span class="tq-t">Адаптивный параметрический IS</span><span class="tq-c"><a class="tk-ch" href="../monte-carlo-methods/" title="Методы Монте-Карло: IS и выбор с отказами">гл. 14</a></span></div>
 
 ## Билет 6
 
-<div class="tq stub"><span class="tq-id">6.1</span><span class="tq-t">R₀ и Rₜ</span><span class="tq-c"><a class="tk-ch" href="../sir-epidemics/" title="Эпидемические модели: SIR и R₀">гл. 4</a></span></div>
+<details class="tq has-card" id="q-6-1" open markdown="1"><summary><span class="tq-id">6.1</span><span class="tq-t">R₀ и Rₜ</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Базовое репродуктивное число $R_0$. Эффективное репродуктивное число $R_t$, зависимость от времени.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>6 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Базовое репродуктивное число</span></summary>
+
+$r_0$ (обозначают и $R_0$) — среднее число людей, которых заражает один заразный за всё время болезни, когда почти все вокруг восприимчивы. В модели SIR
+
+$$
+r_0=\frac{n\beta S_0}{N\gamma}=\underbrace{n}_{\text{контактов в день}}\cdot\underbrace{\beta}_{\text{передача}}\cdot\underbrace{\frac{S_0}N}_{\text{доля восприимчивых}}\cdot\underbrace{\frac1\gamma}_{\text{дней болезни}}.
+$$
+
+Пример на весь ответ: район из $2000$ жителей, $10$ контактов в день, $\beta=0{,}05$, болезнь $5$ дней: $r_0=10\cdot0{,}05\cdot\frac{1999}{2000}\cdot5\approx2{,}5$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-r0">опр. 2.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Порог $r_0=1$</span></summary>
+
+Решает сравнение $r_0$ с единицей: если каждый заразный в среднем заменяется больше чем одним новым, заразных становится больше. Из уравнений SIR $\frac{dI}{dt}=\gamma I\big(r_0\frac S{S_0}-1\big)$; в начале ($S=S_0$) число заразных растёт при $r_0>1$ и убывает при $r_0<1$. При $r_0=1$ каждый заразный лишь заменяет себя. Средние числа случаев в поколениях при $r_0=2{,}5$: $1;\,2{,}5;\,6{,}25;\,15{,}6$; при $r_0=0{,}8$: $1;\,0{,}8;\,0{,}64;\,0{,}51$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-threshold">теор. 2.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Эффективное репродуктивное число</span></summary>
+
+$r_t$ (обозначают и $R_t$) — среднее число людей, которых заразит один заразный, если доля восприимчивых останется такой, как в момент $t$. В SIR
+
+$$
+r_t=\frac{n\beta S(t)}{N\gamma}=r_0\frac{S(t)}{S_0}\approx r_0\,s(t),\qquad s(t)=\frac{S(t)}N .
+$$
+
+Приближённое равенство верно при $S_0\approx N$. При $t=0$ $r_t=r_0$. В районе на $26{,}7$-й день $s=0{,}4$ и $r_t=10\cdot0{,}05\cdot0{,}4\cdot5=1$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-rt">опр. 4.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Зависимость от времени в SIR</span></summary>
+
+$\frac{dI}{dt}=\gamma(r_t-1)I$. Восприимчивых становится только меньше, поэтому $r_t$ строго убывает и проходит через $1$ один раз: в этот момент у $I$ максимум, $S=\frac{S_0}{r_0}$. В районе $r_t$ убывает с $2{,}5$ до $1$ в день пика ($26{,}7$-й) и до $0{,}27$ к $60$-му дню.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-peak">теор. 4.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Меры и поведение: ступенчатое $r_t$</span></summary>
+
+Кроме истощения восприимчивых, $r_t$ меняют меры: карантин уменьшает число контактов $n$, маски и изоляция — вероятность передачи $\beta$. Тогда $r_t$ падает скачком. В модели Flaxman $r_t$ региона $m$ — стартовое значение, умноженное на эффекты действующих мер $\ell$:
+
+$$
+r_{t,m}=r_{0,m}\exp\Big(-\sum_\ell\beta_\ell\,\mathbb 1[\text{мера }\ell\text{ действует}]\Big),
+$$
+
+здесь $\beta_\ell$ — сила меры $\ell$ (не вероятность передачи), $\mathbb 1[\cdot]$ равна $1$, пока мера действует, и $0$ иначе; $e^{-\beta_\ell}$ — множитель, на который мера умножает $r_t$. Условный город: $r_0=3{,}4$; первые меры дают $2{,}0$ (множитель $0{,}59$), вторые $0{,}65$ (ещё в $0{,}33$ раза).
+
+<p class="hn-ref"><a href="../covid-models/#def-rt-steps">опр. 4.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Оценка $r_t$ по заболеваемости</span></summary>
+
+$r_t$ не наблюдают, его оценивают. Число новых заражений в день $t$ (обозначим $I_t$, как число заразных в SIR, но это поток заражений): $I_t\sim\text{Pois}(r_t\Lambda_t)$, где инфекционный потенциал $\Lambda_t=\sum_sg_sI_{t-s}$ — прошлые заражения с весами $g_s$ (доля заражений, приходящаяся на $s$ суток после заражения источника — суточные веса интервала воспроизводства). Если в окне $r_t=r$ постоянно, оценка максимального правдоподобия — отношение всех новых заражений к всему потенциалу; её стандартная ошибка (приближённо, при большом числе заражений) — справа:
+
+$$
+\hat r=\frac{\sum_tI_t}{\sum_t\Lambda_t},\qquad \mathrm{SE}=\sqrt{\frac{\hat r}{\sum_t\Lambda_t}} .
+$$
+
+Пример: $24$ заражения при $\sum_t\Lambda_t=9{,}83$ дают $\hat r=2{,}44$, $\mathrm{SE}=0{,}50$. Сдвигая окно по дням, получают ряд $\hat r_t$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-rt-mle">теор. 7.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>5 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Порог стадного иммунитета</span></summary>
+
+Если доля иммунных до вспышки $h$, то $r_t=r_0(1-h)$ в начале. Вспышка не начинается при $h\ge\text{HIT}=1-\frac1{r_0}$: для $r_0=2{,}5$ это $0{,}6$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-hit">опр. 4.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">$r_0$ и интервал воспроизводства</span></summary>
+
+Интенсивность заразных контактов $K(\tau)$ разлагается на «сколько» и «когда»: $K(\tau)=r_0\,g(\tau)$, где $r_0=\int_0^\infty K(\tau)d\tau$, а $g$ — плотность интервала воспроизводства. Одной скорости роста для $r_0$ мало, нужен ещё интервал воспроизводства (модель Park).
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-r0-kernel">теор. 6.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Интервал воспроизводства и серийный интервал</span></summary>
+
+Интервал воспроизводства — время от заражения первого до заражения второго, серийный — от симптомов у первого до симптомов у второго. Моделям нужен первый, а наблюдают второй; средние у них совпадают, если инкубационные периоды одинаково распределены.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-intervals">опр. 5.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">После скачка $r_t$ ряд ещё два дня растёт</span></summary>
+
+В условном городе в день $34$ $r_t$ падает с $2{,}0$ до $0{,}65$: заражения сразу снижаются с $1621$ до $589$, но ещё два дня растут (до $666$), потому что $\Lambda_t$ растёт. Меньше $1$ означает, что каждое следующее поколение меньше предыдущего.
+
+<p class="hn-ref"><a href="../covid-models/#ex-step-hump">пр. 4.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">$r_t$ по смертности</span></summary>
+
+Модель Flaxman восстанавливает ступенчатое $r_t$ по ежедневной смертности: смерти регистрируются полнее, чем случаи. Меры видны в смертях лишь через три недели — до смерти в среднем $23{,}9$ дня после заражения.
+
+<p class="hn-ref"><a href="../covid-models/#def-expected-deaths">опр. 4.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 <div class="tq stub"><span class="tq-id">6.2</span><span class="tq-t">Выбор с отказами, идея MCMC, Метрополис–Гастингс</span><span class="tq-c"><a class="tk-ch" href="../monte-carlo-methods/" title="Методы Монте-Карло: IS и выбор с отказами">гл. 14</a> <a class="tk-ch" href="../mcmc/" title="MCMC: Метрополис–Гастингс и Гиббс">гл. 15</a></span></div>
 
 ## Билет 7
 
-<div class="tq stub"><span class="tq-id">7.1</span><span class="tq-t">Модель Park 2019: R₀ по росту заболеваемости</span><span class="tq-c"><a class="tk-ch" href="../sir-epidemics/" title="Эпидемические модели: SIR и R₀">гл. 4</a></span></div>
+<details class="tq has-card" id="q-7-1" open markdown="1"><summary><span class="tq-id">7.1</span><span class="tq-t">Модель Park 2019: R₀ по росту заболеваемости</span></summary>
 
-<div class="tq stub"><span class="tq-id">7.2</span><span class="tq-t">Априорные и сопряжённые: Beta, Дирихле</span><span class="tq-c"><a class="tk-ch" href="../bayesian-inference/" title="Байесовский вывод: основы и сопряжённость">гл. 6</a></span></div>
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Модель Park2019 – оценка $R_0$ по динамике роста заболеваемости.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Задача: от скорости роста к $r_0$</span></summary>
+
+В начале эпидемии заболеваемость растёт экспоненциально, и скорость роста — наклон прямой в логарифмическом масштабе — оценить легко. Но одной скорости мало: $r_0$ — множитель **за одно поколение**, а скорость — показатель экспоненты **за один день**. Пусть заражения растут как $e^{t/C}$ ($C$ — время роста в $e$ раз, $1/C$ — скорость роста). **Интервал воспроизводства** $G$ — время между заражением заразившего и заражением заражённого. Если он ровно $G$ дней, то $r_0=e^{G/C}$. При скорости $0{,}15$ в день: $G=4$ даёт $r_0=1{,}82$, $G=8$ даёт $3{,}32$. Нужно знать распределение интервала воспроизводства.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-early-growth">теор. 2.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Уравнение восстановления</span></summary>
+
+Заболеваемость $J(t)$ (новые заражения в единицу времени) складывается из заражений, которые дают заразившиеся раньше. Заразившиеся в момент $t-\tau$ дают заражения с интенсивностью $K(\tau)=r_0g(\tau)$, где $g$ — плотность интервала воспроизводства:
+
+$$
+J(t)=r_t\int_0^tg(\tau)\,J(t-\tau)\,d\tau,\qquad r_t=r_0s(t).
+$$
+
+Здесь $s(t)$ — доля восприимчивых, а $g(\tau)$ — какая доля заражений приходится на возраст $\tau$ после заражения источника. В начале $s(t)\approx1$, поэтому $r_t\approx r_0$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-renewal">опр. 7.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Уравнение Эйлера–Лотки</span></summary>
+
+Пусть в начале $J(t)=J(0)e^{t/C}$. Усредняем «дисконт» $e^{-\tau/C}$ по интервалу воспроизводства — так скорость роста связывается с $r_0$. Подставим в уравнение восстановления и сократим на $J(0)e^{t/C}$:
+
+$$
+\frac1{r_0}=\int_0^\infty g(\tau)\,e^{-\tau/C}\,d\tau=E\big(e^{-T/C}\big),
+$$
+
+где $T$ — интервал воспроизводства.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-euler-lotka">теор. 8.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Гамма-интервал через среднее и квадрат коэффициента вариации</span></summary>
+
+Park берёт $T\sim\text{Gamma}(\alpha,\theta)$ и параметризует его средним $G$ и $k=\frac{\mathrm{Var}(T)}{E^2(T)}$ — квадратом относительного разброса (коэффициента вариации). У $\text{Gamma}(\alpha,\theta)$ форма $\alpha$, масштаб $\theta$, среднее $\alpha\theta$, дисперсия $\alpha\theta^2$, плотность $\frac{\tau^{\alpha-1}e^{-\tau/\theta}}{\Gamma(\alpha)\theta^\alpha}$:
+
+$$
+\alpha=\frac1k,\qquad\theta=Gk .
+$$
+
+Тогда $\alpha\theta=G$ и $k=\frac1\alpha$. При $k=1$ интервал показательный; чем меньше $k$, тем он ближе к фиксированному $G$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-gamma-gk">опр. 8.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Формула Park</span></summary>
+
+При гамма-интервале
+
+$$
+r_0=(1+k\rho)^{1/k},\qquad\rho=\frac GC,
+$$
+
+где $\rho$ — средний интервал, измеренный во временах роста в $e$ раз. Вывод: (1) в интеграле Эйлера–Лотки экспоненты складываются, $e^{-\tau/\theta}e^{-\tau/C}=e^{-\tau/\theta'}$, $\theta'=\frac\theta{1+\theta/C}$; (2) $\int_0^\infty\tau^{\alpha-1}e^{-\tau/\theta'}d\tau=\Gamma(\alpha)\theta'^{\alpha}$; (3) поэтому $\frac1{r_0}=\big(\theta'/\theta\big)^{\alpha}=\big(1+\frac\theta C\big)^{-\alpha}=(1+k\rho)^{-1/k}$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-park">теор. 8.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Частные случаи</span></summary>
+
+- $k\to0$ (интервал ровно $G$): $r_0=e^\rho$.
+- $k=1$ (показательный интервал): $r_0=1+\rho$. При $G=\frac1\gamma$ это скорость роста SIR $\gamma(r_0-1)$: SIR — частный случай модели Park. В районе: скорость $0{,}3$, $G=5$, $\rho=1{,}5$, $r_0=2{,}5$.
+- $\rho\ll1$: $r_0\approx1+\rho$ при любом $k$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-park-cases">утв. 8.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Пример: Италия, март 2020</span></summary>
+
+Логарифм числа случаев рос с наклоном $0{,}1475$ в день (удвоение за $4{,}7$ дня). Интервал воспроизводства COVID-19: гамма со средним $6{,}5$ дня и формой $2{,}6$, то есть $k=\frac1{2{,}6}=0{,}385$.
+
+$$
+\rho=6{,}5\cdot0{,}1475=0{,}959,\qquad r_0=(1+0{,}385\cdot0{,}959)^{2{,}6}=2{,}26 .
+$$
+
+С показательным интервалом получилось бы $1{,}96$, с фиксированным — $2{,}61$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#ex-italy">пр. 8.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Больший разброс интервала — меньшее $r_0$</span></summary>
+
+При том же $\rho$ величина $(1+k\rho)^{1/k}$ убывает по $k$: $1+\rho\le r_0\le e^\rho$ при $0<k\le1$. Широкое распределение содержит короткие интервалы, и они дают тот же рост меньшим числом заражений на одного заразного. Верхняя граница — неравенство Йенсена для выпуклой $e^{-\tau/C}$.
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-park-order">утв. 8.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Чувствительность оценки</span></summary>
+
+Если наклон ошибочен на $\pm0{,}01$, $r_0$ меняется от $2{,}16$ до $2{,}37$. Неопределённость формы $g$ сдвигает оценку сильнее: $1{,}96$, $2{,}26$ или $2{,}61$ при одном наклоне.
+
+<p class="hn-ref"><a href="../sir-epidemics/#ex-italy">пр. 8.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Условия применимости</span></summary>
+
+Формула верна в ранней фазе, когда почти все восприимчивы ($s\approx1$) и прошло несколько поколений. Её выводят для непрерывного времени; при суточных весах интервал округляется до конца суток и $r_0$ выходит чуть больше (при росте $0{,}15$ в день и том же интервале $2{,}46$ против $2{,}29$ по формуле Park).
+
+<p class="hn-ref"><a href="../sir-epidemics/#thm-euler-lotka">теор. 8.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Нужен интервал воспроизводства, а не серийный</span></summary>
+
+Модель использует интервал между заражениями. Наблюдают серийный интервал (между симптомами); его среднее совпадает со средним интервала воспроизводства, а дисперсия при независимых слагаемых больше: $\mathrm{Var}(T_{\text{сер}})=\mathrm{Var}(T_{\text{ген}})+2\mathrm{Var}(U)$, где $U$ — инкубационный период.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-intervals">опр. 5.2 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
+
+<details class="tq has-card" id="q-7-2" open markdown="1"><summary><span class="tq-id">7.2</span><span class="tq-t">Априорные и сопряжённые: Beta, Дирихле</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Априорные распределения. Сопряженные априорные распределения. Бета распределение, распределение Дирихле.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>8 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Что такое априорное распределение</span></summary>
+
+Параметр модели $\theta$ (например, вероятность «головы» у кнопки) — случайная величина, а **априорное распределение** $p(\theta)$ — её распределение до данных. Вместе с правдоподобием $P(D\mid\theta)$ (вероятностью данных при данном $\theta$) оно задаёт апостериорное: $p(\theta\mid D)\propto P(D\mid\theta)\,p(\theta)$, где $\propto$ — «пропорционально, с множителем без $\theta$».
+
+Параметры априорного — **гиперпараметры**. Их выбирают из знаний до опыта: среднее и «силу» знания (число воображаемых наблюдений), среднее и дисперсию, или воображаемую серию наблюдений. **Информативное** априорное несёт реальное знание о $\theta$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-prior">опр. 2.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Информативное, неинформативное, несобственное</span></summary>
+
+**Неинформативное** — почти не влияющее на апостериорное; строгого определения нет. Примеры: $\text{Beta}(1,1)$ (равномерное на $[0,1]$), $p(\theta)\propto1$ на всей прямой.
+
+**Несобственное** — функция $p(\theta)\ge0$ с бесконечным интегралом, например $p(\theta)\propto1$ на прямой. Формулу Байеса с ним применяют, если апостериорное интегрируемо. При большом числе наблюдений апостериорное от априорного почти не зависит, если оно не обнуляет возможные значения $\theta$.
+
+<p class="hn-ref"><a href="../normal-models/#def-improper">опр. 2.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Определение сопряжённого априорного</span></summary>
+
+Семейство априорных распределений **сопряжено** к правдоподобию, если при любом априорном из семейства и любых данных апостериорное принадлежит тому же семейству.
+
+Выгода: обновление — арифметика над гиперпараметрами, без интегралов. Например, в схеме Бернулли правдоподобие как функция $\theta$ — произведение степеней $\theta$ и $1-\theta$, и бета-плотность устроена так же; при умножении показатели степеней складываются.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-conjugate">опр. 4.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Бета-распределение</span></summary>
+
+$\theta\sim\text{Beta}(\alpha,\beta)$ при $\alpha,\beta>0$ (в обозначениях кнопки $\alpha=\alpha_h$, $\beta=\alpha_t$), если
+
+$$
+p(\theta)=\frac{\theta^{\alpha-1}(1-\theta)^{\beta-1}}{B(\alpha,\beta)},\quad 0<\theta<1,\qquad B(\alpha,\beta)=\frac{\Gamma(\alpha)\Gamma(\beta)}{\Gamma(\alpha+\beta)} .
+$$
+
+Бета-функция — нормировочный множитель; $\Gamma$ — гамма-функция, $\Gamma(m)=(m-1)!$. Среднее $\frac\alpha{\alpha+\beta}$. Формы: $\text{Beta}(1,1)$ — равномерное; $\text{Beta}(2,2)$ — холм с максимумом в $\tfrac12$; $\text{Beta}(3,2)$ — максимум в $\tfrac23$. Значения лежат в $[0,1]$, поэтому оно подходит для вероятности.
+
+<p class="hn-ref"><a href="../distributions/#def-beta">опр. 5.9 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Бета сопряжено к схеме Бернулли</span></summary>
+
+Если $\theta\sim\text{Beta}(\alpha_h,\alpha_t)$ и в серии $n_h$ успехов и $n_t$ неуспехов, то
+
+$$
+\theta\mid D\sim\text{Beta}(\alpha_h+n_h,\ \alpha_t+n_t).
+$$
+
+Идея: в произведении правдоподобия и априорного $\theta^{n_h}(1-\theta)^{n_t}\cdot\theta^{\alpha_h-1}(1-\theta)^{\alpha_t-1}$ показатели степени складываются. Пример: $\text{Beta}(2,2)$ и 3 «головы», 7 «хвостов» дают $\text{Beta}(5,9)$. Параметры — счётчики: $\alpha_0=\alpha_h+\alpha_t$ — «сила» априорного, число воображаемых испытаний до данных.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-beta-post">теор. 4.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Распределение Дирихле</span></summary>
+
+Вектор вероятностей $\boldsymbol\theta=(\theta_1,\dots,\theta_k)$, $\sum\theta_i=1$, имеет $\text{Dir}(\alpha_1,\dots,\alpha_k)$ при $\alpha_i>0$, $\alpha_0=\sum\alpha_i$, если
+
+$$
+p(\boldsymbol\theta)=\frac{\Gamma(\alpha_0)}{\Gamma(\alpha_1)\cdots\Gamma(\alpha_k)}\,\theta_1^{\alpha_1-1}\cdots\theta_k^{\alpha_k-1}.
+$$
+
+Плотность задана по первым $k-1$ вероятностям; последняя равна единице минус сумма остальных. При $k=2$ это $\text{Beta}(\alpha_1,\alpha_2)$: Дирихле — бета для $k$ исходов. $\text{Dir}(1,1,1)$ равномерно на треугольнике вероятностей (плотность по $(\theta_1,\theta_2)$ равна 2).
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-dir">опр. 7.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Дирихле сопряжено к мультиномиальному</span></summary>
+
+Если $\boldsymbol\theta\sim\text{Dir}(\boldsymbol\alpha)$, а счётчики $\boldsymbol n=(n_1,\dots,n_k)$ при известном $\boldsymbol\theta$ мультиномиальны, то
+
+$$
+\boldsymbol\theta\mid\boldsymbol n\sim\text{Dir}(\alpha_1+n_1,\ \dots,\ \alpha_k+n_k).
+$$
+
+Идея та же, что для беты: $\prod\theta_i^{n_i}\cdot\prod\theta_i^{\alpha_i-1}=\prod\theta_i^{\alpha_i+n_i-1}$. У $\text{Dir}(\boldsymbol\alpha)$ среднее $E(\theta_i)=\alpha_i/\alpha_0$. Поэтому после $\boldsymbol n$ следующий исход — $i$-й с вероятностью $\frac{\alpha_i+n_i}{\alpha_0+n}$, где $n=\sum n_i$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-dir-post">теор. 7.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">8</span><span class="hn-t">Пример: тяжесть десяти случаев</span></summary>
+
+Тяжесть болезни у 10 случаев: лёгкая, средняя, тяжёлая. Априорное $\text{Dir}(1,1,1)$ ($\alpha_0=3$), счётчики $(7,2,1)$ ($n=10$): апостериорное $\text{Dir}(8,3,2)$, $\alpha_0+n=13$. Следующий случай тяжёлый с вероятностью $\tfrac{2}{13}\approx0{,}15$ при частоте $0{,}1$; лёгкий — $\tfrac8{13}\approx0{,}62$ при частоте $0{,}7$. Априорное сдвигает прогноз к $\tfrac13$.
+
+<p class="hn-ref"><a href="../bayesian-inference/#ex-dir">пр. 7.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Почему сопряжённость работает</span></summary>
+
+Обновление — «гиперпараметры плюс достаточная статистика»: $(\alpha_h,\alpha_t)+(n_h,n_t)$ для беты, $\boldsymbol\alpha+\boldsymbol n$ для Дирихле. **Достаточная статистика** — функция данных, от которой правдоподобие зависит с точностью до множителя без $\theta$; для кнопки это числа «голов» и «хвостов». Плотность семейства того же вида, что правдоподобие, поэтому после умножения получается снова тот же вид.
+
+<p class="hn-ref"><a href="../bayesian-inference/#def-suff">опр. 10.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Гамма сопряжено к пуассоновскому</span></summary>
+
+Для интенсивности потока $\lambda\sim\text{Gamma}(a,\,1/b)$ и $k$ событий потока Пуассона за время $H$: $\lambda\mid D\sim\text{Gamma}\big(a+k,\ \tfrac1{b+H}\big)$. Параметр $a$ копит события, $b$ — время наблюдения.
+
+<p class="hn-ref"><a href="../bayes-conjugate/#thm-gamma-post">теор. 3.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Нормальное сопряжено к нормальному</span></summary>
+
+Среднее $\theta$ нормального правдоподобия $\mathcal N(\theta,\sigma^2)$ с известной $\sigma^2$ и априорное $\mathcal N(\mu,\tau^2)$ дают нормальное апостериорное; точности $1/\sigma^2$ и $1/\tau^2$ складываются.
+
+<p class="hn-ref"><a href="../normal-models/#thm-nn-post">теор. 1.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Сила априорного</span></summary>
+
+Прогноз — взвешенное среднее априорного среднего $\alpha_h/\alpha_0$ и частоты, с весами $\tfrac{\alpha_0}{\alpha_0+n}$ и $\tfrac n{\alpha_0+n}$: чем больше $\alpha_0$, тем дольше данные не вытесняют априорное.
+
+<p class="hn-ref"><a href="../bayesian-inference/#thm-weighted">утв. 8.1 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 8
 
-<div class="tq stub"><span class="tq-id">8.1</span><span class="tq-t">Модели COVID-19</span><span class="tq-c"><a class="tk-ch" href="../covid-models/" title="Модели COVID-19: задержки, обрезка ряда и Rₜ">гл. 5</a></span></div>
+<details class="tq has-card" id="q-8-1" open markdown="1"><summary><span class="tq-id">8.1</span><span class="tq-t">Модели COVID-19</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Модели динамики заболеваемости COVID-19.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Задержки между заражением и данными</span></summary>
+
+Модели описывают заражения, а в данные попадают другие события: регистрация случая, смерть. Между ними случайные задержки, заданные гамма-распределениями: инкубация (среднее $5{,}1$ дня), от симптомов до регистрации ($7{,}1$), от симптомов до смерти ($18{,}8$). Средние задержек складываются: от заражения до регистрации в среднем $5{,}1+7{,}1=12{,}2$ дня, до смерти $5{,}1+18{,}8=23{,}9$ дня; при независимых этапах плотность суммы — свёртка, дисперсии складываются. **Суточные веса** $\xi_s$ (до регистрации) и $q_s$ (до смерти) — вероятности, что событие наступит ровно через $s$ суток после заражения.
+
+<p class="hn-ref"><a href="../covid-models/#thm-delay-sum">теор. 1.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Модель Flaxman: $r_t$ по смертности</span></summary>
+
+Выявление случаев зависит от тестирования, смерти регистрируются полнее. Цепочка модели:
+
+1. ступенчатое $r_{t,m}=r_{0,m}\exp\big(-\sum_\ell\beta_\ell\mathbb 1[\text{мера }\ell]\big)$ — $r_t$ региона $m$ падает с каждой введённой мерой $\ell$;
+2. заражения $I_t=r_t\Lambda_t$ (уравнение восстановления), где $\Lambda_t=\sum_sg_sI_{t-s}$ — прошлые заражения с весами $g_s$ интервала воспроизводства;
+3. ожидаемые смерти $d_t=\sum_sI_{t-s}\,\mathit{ifr}\cdot q_s$, где $\mathit{ifr}$ — доля заражённых, которые умирают;
+4. наблюдаемые $D_t\sim\text{NB}$ со средним $d_t$ и дисперсией $d_t+d_t^2/\psi$.
+
+Обратная задача — по $D_t$ найти $r_{0,m}$, эффекты мер $e^{-\beta_\ell}$, $\psi$ — решается байесовски: параметры получают априорные распределения, а их распределение по данным находят моделированием. Задержки и летальность берут из других исследований. Москва: $r_0=3{,}42$ до $16$ марта, $r_t=0{,}65$ после $30$ марта.
+
+<p class="hn-ref"><a href="../covid-models/#def-expected-deaths">опр. 4.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Модель EpiForecast: регистрации и день недели</span></summary>
+
+Оценивает $r_t$ по ежедневным зарегистрированным случаям. Основа та же: $I_t=r_t\Lambda_t$. Ожидаемые регистрации $\mu_i=\sum_sI_{i-s}\xi_s$ (заражения с весами времени до регистрации); число заражений дня пуассоновское и каждое регистрируется независимо от других, поэтому число регистраций тоже пуассоновское. Регистрируют неравномерно по дням недели: $O_i\sim\text{Pois}(\lambda_i)$, $\lambda_i=7\omega_j\mu_i$, где $\omega_j$ — доля регистраций в день недели $j$ (сумма $1$), а $7\omega_j$ — во сколько раз этот день регистрируют чаще или реже среднего. Без поправки модель приписала бы недельные колебания $r_t$.
+
+<p class="hn-ref"><a href="../covid-models/#prop-reg-pois">утв. 5.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Отслеживание контактов: модели m1 и m2</span></summary>
+
+Строятся на основе EpiForecast. **m1** — две группы с разными репродуктивными числами: случаи с известным источником заражения ($r^{\text{spv}}_t$) и с неизвестным ($r^{\text{usv}}_t$). **m2** — одна группа на всё население. Если $r^{\text{spv}}_t<1$, цепочки от известных больных обрываются. Вывод: отслеживание контактов эффективно прерывало цепочки примерно до $8$ апреля, потом его эффективность снизилась.
+
+<p class="hn-ref"><a href="../covid-models/#def-m1-m2">опр. 6.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Обрезка ряда справа и NB</span></summary>
+
+Последние дни ряда зарегистрированных случаев по дню симптомов недосчитаны. При данном числе зарегистрированных $O$ число ещё не зарегистрированных — $Y\mid O\sim\text{NB}(O+1,\,p_k)$, где $p_k$ — вероятность быть зарегистрированным за $k$ дней. Отсюда $\hat N=\frac{O+1-p_k}{p_k}$ и интервал для истинного числа. Для дня с $p_k=0{,}263$ и $O=85$ получается $\hat N\approx326$ при истинном $347$.
+
+<p class="hn-ref"><a href="../covid-models/#thm-truncation-nb">теор. 2.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Завоз или внутренняя передача: сравнение наклонов</span></summary>
+
+До $16$ марта рост выявленных случаев в России объясняют завозом. Сравнивают два наклона: $b_1$ — наклон $\ln$ числа случаев в стране-источнике, $b_2$ — наклон $\ln(c_t/n_t)$, логарифма доли выявленных среди вернувшихся из неё. При завозе $b_1=b_2$. Оценки случайны, поэтому проверяют гипотезу $H_0$: наклоны равны.
+
+$$
+z=\frac{b_1-b_2}{\sqrt{\mathrm{SE}_1^2+\mathrm{SE}_2^2}}\approx\mathcal N(0,1)\ \text{при }H_0,\qquad p=2\big(1-\Phi(|z|)\big),
+$$
+
+где $\mathrm{SE}_i$ — стандартные ошибки наклонов, $\Phi$ — функция распределения $\mathcal N(0,1)$. Италия: $z=-0{,}44$, $p=0{,}66$; Швейцария: $z=2{,}53$, $p=0{,}011$. Для Италии различие незначимо — данные согласуются с завозом (но $H_0$ не доказана), для Швейцарии значимо; для трёх стран из четырёх данные согласуются с завозом.
+
+<p class="hn-ref"><a href="../covid-models/#thm-z-diff">теор. 3.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Внутренняя передача: тест Монте-Карло</span></summary>
+
+С $13$ марта выявляли спорадические случаи (без связи с поездками), но заодно выросло число ПЦР-тестов. Не объясняется ли рост просто тестами? Нулевая гипотеза: случаи распределены по дням пропорционально числу тестов. Проверяют моделированием: много раз разыгрывают даты случаев по $H_0$; p-значение — доля розыгрышей, где средняя дата случаев не менее крайняя, чем в данных. На условных данных из $12$ случаев $p\approx0{,}001$, на данных лекции за $23$ марта ($50$ случаев) $p=0{,}0002$: рост спорадических случаев не объясняется ростом тестирования, и с $16$ марта вирус передавался внутри страны.
+
+<p class="hn-ref"><a href="../covid-models/#def-mc-test">опр. 3.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>5 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Откуда NB в смертях</span></summary>
+
+$\text{NB}(\psi,\ \frac\psi{\psi+d})$ — пуассоновская величина с гамма-интенсивностью $\text{Gamma}(\psi,\ d/\psi)$. $\psi$ — форма интенсивности: чем меньше, тем сильнее разброс. В городе $\psi=5$: на пике смертей стандартное отклонение $4{,}1$ против $2{,}7$ у пуассоновской с тем же средним.
+
+<p class="hn-ref"><a href="../covid-models/#prop-deaths-nb">утв. 4.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Провал и горб после скачка $r_t$</span></summary>
+
+В день $34$ $r_t$ падает с $2{,}0$ до $0{,}65$: заражения сразу снижаются с $1621$ до $589$, но два дня растут (до $666$), потому что $\Lambda_t$ — взвешенная сумма прошлых заражений — ещё растёт. Меры видны в смертях лишь через три недели ($23{,}9$ дня до смерти).
+
+<p class="hn-ref"><a href="../covid-models/#ex-step-hump">пр. 4.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Чувствительность оценок Flaxman</span></summary>
+
+На данных до середины апреля: $r_0=3{,}42$ (95%-й интервал $2{,}24$–$4{,}96$), $r_t$ после $30$ марта $0{,}65$. На данных до $29$ апреля: $r_0=7{,}18$ и $r_t=1{,}18$. Предположения модели (постоянные летальность и приверженность мерам, одинаковый эффект мер) могли нарушиться; завозные случаи принимаются за быстрый рост местных заражений.
+
+<p class="hn-ref"><a href="../covid-models/#ex-moscow">пр. 4.7 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Основа: уравнение восстановления</span></summary>
+
+Все модели — $I_t\sim\text{Pois}(r_t\Lambda_t)$, где $\Lambda_t=\sum_sg_sI_{t-s}$ и $g_s$ — суточные веса интервала воспроизводства ($\text{Gamma}$ со средним $6{,}5$ дня, $\mathrm{CV}=0{,}62$). Оценка при постоянном $r$ в окне — $\hat r=\frac{\sum I_t}{\sum\Lambda_t}$. SIR и модель Park — частные случаи той же схемы.
+
+<p class="hn-ref"><a href="../sir-epidemics/#def-renewal-pois">опр. 7.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">p-значение</span></summary>
+
+$p$-значение — вероятность при $H_0$ получить статистику не менее экстремальную, чем наблюдаемая; это не вероятность того, что $H_0$ верна. Гипотезу отвергают на уровне значимости $0{,}05$, если $p<0{,}05$.
+
+<p class="hn-ref"><a href="../covid-models/#def-test">опр. 3.1 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 <div class="tq stub"><span class="tq-id">8.2</span><span class="tq-t">Эволюция как марковский процесс: стационарное, предельное, GTR</span><span class="tq-c"><a class="tk-ch" href="../substitution-models/" title="Модели замен: CTMC, Джукс–Кантор и GTR">гл. 16</a></span></div>
 
 ## Билет 9
 
-<div class="tq stub"><span class="tq-id">9.1</span><span class="tq-t">Цепь Маркова: Колмогоров–Чепмен, стационарное и предельное</span><span class="tq-c"><a class="tk-ch" href="../markov-chain-theory/" title="Цепи Маркова: классы и стационарность">гл. 10</a></span></div>
+<details class="tq has-card" id="q-9-1" open markdown="1"><summary><span class="tq-id">9.1</span><span class="tq-t">Цепь Маркова: Колмогоров–Чепмен, стационарное и предельное</span></summary>
 
-<div class="tq stub"><span class="tq-id">9.2</span><span class="tq-t">Нормальное–нормальное, одно наблюдение</span><span class="tq-c"><a class="tk-ch" href="../normal-models/" title="Нормальные модели: байесовский вывод">гл. 8</a></span></div>
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Введение в теорию Марковских цепей: МЦ на исчисляемом множестве состояний. Определение, уравнение Чапман-Колмогорова, стационарное распределение, предельное распределение.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>8 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Определение цепи Маркова</span></summary>
+
+**Цепь Маркова** на конечном или счётном множестве состояний $S$ — последовательность $X_0,X_1,X_2,\dots$ со значениями в $S$, у которой будущее зависит от прошлого только через настоящее (марковское свойство):
+
+$$
+P(X_{n+1}=j\mid X_n=i,\ X_{n-1}=i_{n-1},\dots,X_0=i_0)=P(X_{n+1}=j\mid X_n=i).
+$$
+
+Цепь **однородна**, если эта вероятность не зависит от $n$; дальше только такие.
+
+Пример на весь ответ — «район»: каждый день либо спокойный (состояние 1), либо день вспышки (состояние 2). После спокойного дня вспышка начинается с вероятностью $\tfrac12$, иначе спокойствие продолжается; после вспышки всегда спокойный день.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-markov">опр. 1.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Матрица переходов и начальное распределение</span></summary>
+
+$P_{i,j}=P(X_{n+1}=j\mid X_n=i)$: строка — откуда, столбец — куда. Все $P_{i,j}\ge0$, сумма каждой строки равна 1 (**стохастическая** матрица). Если $S$ счётно, матрица бесконечная, а строки суммируются в 1 по-прежнему.
+
+**Начальное распределение** $\mu_i=P(X_0=i)$. Район: строка 1 — после спокойного дня оба исхода по $\tfrac12$, строка 2 — после вспышки всегда спокойный день.
+
+$$
+P=\begin{pmatrix}1/2&1/2\\1&0\end{pmatrix},\qquad\text{«сегодня спокойно»: }\mu=(1,0).
+$$
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-transition">опр. 1.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Уравнение Колмогорова–Чепмена (теорема 1.4)</span></summary>
+
+$P^n_{i,j}=P(X_n=j\mid X_0=i)$ — вероятность перейти из $i$ в $j$ за $n$ шагов. Чтобы попасть из $i$ в $j$ за $n+m$ шагов, надо на шаге $n$ оказаться в каком-то $z$, а затем дойти из $z$ в $j$. Для любых $n,m\ge0$
+
+$$
+P^{n+m}_{i,j}=\sum_{z\in S}P^n_{i,z}\,P^m_{z,j},\qquad P^{n+m}=P^nP^m .
+$$
+
+Поэтому $P^n_{i,j}$ — элемент матричной степени, а не степень числа $P_{i,j}$. Доказательство: формула полной вероятности по разбиению $\{X_n=z\}$, затем марковское свойство и однородность. При $n=m=1$ получается $P^2=P\cdot P$, по индукции вероятности за $n$ шагов — элементы $P^n$.
+
+Район: $P^2_{1,1}=\tfrac12\cdot\tfrac12+\tfrac12\cdot1=\tfrac34$ (пути $1\to1\to1$ и $1\to2\to1$); целиком $P^2=\begin{pmatrix}3/4&1/4\\1/2&1/2\end{pmatrix}$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#thm-ck">теор. 1.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Распределение в момент $n$</span></summary>
+
+Если $X_0\sim\mu$, то $P(X_n=j)=\sum_i\mu_iP^n_{i,j}$, то есть распределение $X_n$, записанное строкой, равно $\mu'P^n$ (штрих — транспонирование, $\mu'$ — строка; полная вероятность по начальному состоянию).
+
+Район при $\mu=(1,0)$: $\mu'P=(\tfrac12,\tfrac12)$, $\mu'P^2=(\tfrac34,\tfrac14)$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#cor-dist-n">след. 1.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Стационарное распределение</span></summary>
+
+Стационарное распределение — то, которое шаг цепи не меняет: $\pi$ на $S$ ($\pi_i\ge0$, $\sum_i\pi_i=1$) **стационарно**, если $\pi'P=\pi'$. Тогда при $X_0\sim\pi$ каждое $X_n\sim\pi$, так как $\pi'P^n=\pi'$. Равносильно $P'\pi=\pi$: $\pi$ — собственный вектор $P'$ с числом 1.
+
+Район: $\pi'P=\pi'$ по компонентам — $\pi_1=\tfrac12\pi_1+1\cdot\pi_2$ (в спокойный день приходят из спокойного и из вспышки) и $\pi_2=\tfrac12\pi_1$ — дают $\pi_1=2\pi_2$; с нормировкой $\pi=(\tfrac23,\tfrac13)$. Смысл: в среднем треть дней — вспышки; доля дней «спокойный, затем вспышка» $\tfrac23\cdot\tfrac12$ равна доле дней «вспышка, затем спокойный» $\tfrac13\cdot1$ (обе $\tfrac13$).
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-stationary">опр. 4.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Предельное распределение</span></summary>
+
+$\pi$ **предельное**, если $\mu'P^n\to\pi'$ при $n\to\infty$ для любого начального распределения $\mu$: через много шагов цепь забывает, откуда стартовала. Равносильно тому, что строки $P^n$ сходятся к $\pi'$.
+
+Район: вероятность спокойного дня через $n$ дней при старте со спокойного дня и со вспышки равна $P^n_{1,1}=\tfrac23+\tfrac13\left(-\tfrac12\right)^n$ и $P^n_{2,1}=\tfrac23-\tfrac23\left(-\tfrac12\right)^n$, обе стремятся к $\tfrac23$; $P^{100}$ имеет обе строки $\approx(0{,}667;\,0{,}333)$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-limiting">опр. 4.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Предельное стационарно и единственно (теорема 4.5)</span></summary>
+
+Если у цепи на конечном множестве есть предельное $\pi$, то оно стационарное и других стационарных нет.
+
+Доказательство. В равенстве $\mu'P^{n+1}=(\mu'P^n)P$ левая часть стремится к $\pi'$, правая — к $\pi'P$ (умножение на $P$ сохраняет сходимость); значит, $\pi'P=\pi'$. Если $\nu$ стационарно, берём $\mu=\nu$: $\nu'P^n=\nu'$ при всех $n$ и одновременно $\to\pi'$, поэтому $\nu=\pi$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#thm-limit-stationary">теор. 4.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">8</span><span class="hn-t">Стационарное не значит предельное</span></summary>
+
+$P=\begin{pmatrix}0&1\\1&0\end{pmatrix}$: стационарно $\pi=(\tfrac12,\tfrac12)$, потому что $\pi'P=\pi'$. Но при $\mu=(1,0)$ распределение $\mu'P^n$ чередует $(1,0)$ и $(0,1)$ и не сходится: цепь возвращается в каждое состояние только за чётное число шагов (период 2).
+
+<p class="hn-ref"><a href="../markov-chain-theory/#ex-flip">пр. 4.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>5 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Эргодическая теорема</span></summary>
+
+Цепь на конечном множестве состояний, в которой из любого состояния можно попасть в любое (неразложимая) и период возвратов равен 1 (ациклическая), называется **эргодической**; она имеет предельное распределение: $\mu'P^n\to\pi'$ для любого $\mu$, причём $\pi$ единственно и $\pi_i>0$. Это теорема главы 11.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-aperiodic">опр. 3.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Счётное множество состояний</span></summary>
+
+К неразложимости и ацикличности добавляют положительную возвратность: среднее число шагов до возвращения в состояние, $M_{i,i}$, конечно (на конечном множестве выполнена всегда). Без неё теорема о пределе не работает: симметричное блуждание по $\mathbb Z$ неразложимо (период 2), но среднее время возвращения бесконечно, и стационарного распределения нет вовсе (глава 11, раздел 4).
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-recurrent">опр. 5.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Собственное число 1 и единственность</span></summary>
+
+Собственное число 1 у $P$ есть всегда ($P\mathbf 1=\mathbf 1$), у $P'$ — те же числа. Для неразложимой конечной цепи стационарное единственно (глава 11). Если существенных классов два и больше, единственности нет: у цепи с двумя поглощающими состояниями стационарно любое распределение, сосредоточенное на них.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#prop-eigen">утв. 4.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Смысл $\pi_i$: среднее время возвращения</span></summary>
+
+Для неразложимой конечной цепи среднее число шагов до возвращения в $i$ равно $M_{i,i}=1/\pi_i$. Район: $\pi=(\tfrac23,\tfrac13)$ даёт $M_{1,1}=\tfrac32$, $M_{2,2}=3$. Доля времени в $i$ — $\pi_i$; период здесь не нужен.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#thm-return-time">теор. 5.8 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Откуда формула для $P^n$</span></summary>
+
+Собственные числа района — $1$ и $-\tfrac12$; диагонализация даёт $P^n_{1,1}=\tfrac23+\tfrac13\left(-\tfrac12\right)^n$. Отклонение от предела за шаг уменьшается вдвое и меняет знак — поэтому $P^n_{1,1}$ колеблется вокруг $\tfrac23$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#ex-powers">пр. 1.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
+
+<details class="tq has-card" id="q-9-2" open markdown="1"><summary><span class="tq-id">9.2</span><span class="tq-t">Нормальное–нормальное, одно наблюдение</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Смеси нормальных распределений. Найти а) краевую функцию правдоподобия, б) апостериорную ФПВ и в) апостериорное предсказательное распределение для Нормально-Нормальной смешанной модели для одного наблюдения с неизвестным средним значением функции правдоподобия. Дисперсии функции правдоподобия, дисперсию и среднее значение априорного распределения считать известными гиперпараметрами.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Модель</span></summary>
+
+Одно наблюдение $y$ — истинное значение $\theta$ плюс ошибка $\varepsilon\sim\mathcal N(0,\sigma^2)$; числа $\mu$, $\tau$, $\sigma$ известны:
+
+$$
+y\mid\theta\sim\mathcal N(\theta,\sigma^2)\ \text{(правдоподобие)},\qquad \theta\sim\mathcal N(\mu,\tau^2)\ \text{(априорное)}.
+$$
+
+Вторым аргументом $\mathcal N$ везде записана дисперсия; $\mathcal N(x;m,s^2)$ — плотность в точке $x$. Цель: $p(y)$, $p(\theta\mid y)$ и распределение следующего показания $\tilde y$.
+
+Пример на весь ответ: гемоглобин; $\theta$ — истинный уровень пациента, $\mu=140$ и $\tau=10$ — среднее и разброс в популяции, $\sigma=5$ — ошибка прибора, показание $y=120$.
+
+<p class="hn-ref"><a href="../normal-models/#def-normal-normal">опр. 1.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Ключевой шаг: произведение двух нормальных плотностей</span></summary>
+
+Произведение плотностей — экспонента с показателем $-\frac12\big[\frac{(y-\theta)^2}{\sigma^2}+\frac{(\theta-\mu)^2}{\tau^2}\big]$: две параболы по $\theta$ в сумме дают одну. Выделим в скобке полный квадрат:
+
+$$
+\frac{(y-\theta)^2}{\sigma^2}+\frac{(\theta-\mu)^2}{\tau^2}=\frac{(\theta-M)^2}{U^2}+\frac{(y-\mu)^2}{\sigma^2+\tau^2},
+$$
+
+где $\dfrac1{U^2}=\dfrac1{\sigma^2}+\dfrac1{\tau^2}$ и $M=U^2\Big(\dfrac y{\sigma^2}+\dfrac\mu{\tau^2}\Big)$ — будущие дисперсия и среднее апостериорного. Постоянные множители слева и справа совпадают, так как $U^2(\sigma^2+\tau^2)=\sigma^2\tau^2$; поэтому
+
+$$
+\mathcal N(y;\theta,\sigma^2)\,\mathcal N(\theta;\mu,\tau^2)=\mathcal N(\theta;M,U^2)\,\mathcal N(y;\mu,\sigma^2+\tau^2).
+$$
+
+Из этого тождества выходят пункты а) и б).
+
+<p class="hn-ref"><a href="../normal-models/#thm-nn-post">теор. 1.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">а) Краевое правдоподобие</span></summary>
+
+$$
+p(y)=\int\mathcal N(y;\theta,\sigma^2)\,\mathcal N(\theta;\mu,\tau^2)\,d\theta=\mathcal N(y;\ \mu,\ \sigma^2+\tau^2).
+$$
+
+В тождестве выше интеграл по $\theta$ от первого множителя справа равен 1, остаётся второй. Смысл: $y=\theta+\varepsilon$ — сумма независимых нормальных величин, дисперсии складываются: $\tau^2$ от пациента, $\sigma^2$ от прибора.
+
+<p class="hn-ref"><a href="../normal-models/#cor-normal-sum">след. 1.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">б) Апостериорная плотность</span></summary>
+
+По формуле Байеса $p(\theta\mid y)=\mathcal N(y;\theta,\sigma^2)\,\mathcal N(\theta;\mu,\tau^2)/p(y)$; по тождеству это
+
+$$
+\theta\mid y\sim\mathcal N(M,U^2),\qquad \frac1{U^2}=\frac1{\sigma^2}+\frac1{\tau^2},\qquad M=U^2\Big(\frac y{\sigma^2}+\frac\mu{\tau^2}\Big).
+$$
+
+Апостериорное снова нормально: нормальное априорное сопряжено к нормальному правдоподобию с известной дисперсией.
+
+<p class="hn-ref"><a href="../normal-models/#thm-nn-post">теор. 1.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Точности и веса</span></summary>
+
+**Точность** — число, обратное дисперсии. Точность апостериорного — сумма точностей показания и априорного, а $M$ — среднее с весами, пропорциональными точностям:
+
+$$
+M=w\,y+(1-w)\,\mu,\qquad w=\frac{1/\sigma^2}{1/\sigma^2+1/\tau^2}=\frac{\tau^2}{\sigma^2+\tau^2}.
+$$
+
+$M$ лежит между $y$ и $\mu$, ближе к более точному, и $U<\sigma$, $U<\tau$: апостериорное уже и показания, и априорного.
+
+<p class="hn-ref"><a href="../normal-models/#thm-precision-weights">утв. 1.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">в) Апостериорное предсказательное распределение</span></summary>
+
+Новое показание $\tilde y=\theta+\tilde\varepsilon$, $\tilde\varepsilon\sim\mathcal N(0,\sigma^2)$, при данном $\theta$ не зависит от $y$. При данном $y$ слагаемые $\theta\sim\mathcal N(M,U^2)$ и $\tilde\varepsilon$ независимы, дисперсии складываются:
+
+$$
+\tilde y\mid y\sim\mathcal N(M,\ \sigma^2+U^2).
+$$
+
+Это усреднение $p(\tilde y\mid\theta)$ по апостериорному. Дисперсия ошибки $\sigma^2$ остаётся: данные уменьшают только неопределённость $\theta$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-nn-pred">теор. 1.7 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Числа примера</span></summary>
+
+$\mu=140$, $\tau=10$, $\sigma=5$, $y=120$.
+
+- точности: показания $0{,}04$, априорного $0{,}01$, апостериорного $0{,}05$; $U^2=20$, $U\approx4{,}47$;
+- $w=0{,}8$, $M=0{,}8\cdot120+0{,}2\cdot140=124$: прибор точнее популяции, поэтому оценка ушла от $140$ почти до показания: до $124$, от $120$ она отстоит лишь на $4$;
+- краевое: $p(120)=\mathcal N(120;\ 140;\ 125)\approx0{,}0072$;
+- предсказательное: $\mathcal N(124;\ 45)$, стандартное отклонение $\approx6{,}71$.
+
+<p class="hn-ref"><a href="../normal-models/#ex-one-reading">пр. 1.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>3 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Несколько наблюдений</span></summary>
+
+Для $n$ независимых показаний $1/U^2=n/\sigma^2+1/\tau^2$ и $M=U^2\big(n\bar y/\sigma^2+\mu/\tau^2\big)$, где $\bar y$ — среднее показаний: то же, что одно показание $\bar y$ с дисперсией $\sigma^2/n$. Каждое показание прибавляет к точности $1/\sigma^2$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-nn-n">теор. 2.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Неинформативное априорное</span></summary>
+
+При $\tau\to\infty$ апостериорное стремится к $\mathcal N(y,\sigma^2)$ для одного показания: $M\to y$, $U^2\to\sigma^2$. То же даёт $p(\theta)\propto1$ на всей прямой (плотность постоянна, интеграл бесконечен).
+
+<p class="hn-ref"><a href="../normal-models/#thm-flat-limit">утв. 2.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Сумма независимых нормальных</span></summary>
+
+Если $X\sim\mathcal N(a_1,b_1)$ и $Z\sim\mathcal N(a_2,b_2)$ независимы, то $X+Z\sim\mathcal N(a_1+a_2,\ b_1+b_2)$: дисперсии складываются. Так получаются и $p(y)$, и предсказательное распределение.
+
+<p class="hn-ref"><a href="../normal-models/#cor-normal-sum">след. 1.3 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 10
 
-<div class="tq stub"><span class="tq-id">10.1</span><span class="tq-t">Достижимость, классы, неразложимость, цикличность</span><span class="tq-c"><a class="tk-ch" href="../markov-chain-theory/" title="Цепи Маркова: классы и стационарность">гл. 10</a></span></div>
+<details class="tq has-card" id="q-10-1" open markdown="1"><summary><span class="tq-id">10.1</span><span class="tq-t">Достижимость, классы, неразложимость, цикличность</span></summary>
 
-<div class="tq stub"><span class="tq-id">10.2</span><span class="tq-t">Нормальное–нормальное, несколько наблюдений, неинформативный предел</span><span class="tq-c"><a class="tk-ch" href="../normal-models/" title="Нормальные модели: байесовский вывод">гл. 8</a></span></div>
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Достижимость состояний, сообщаемость состояний, существенные и несущественные состояния, неразложимость МЦ, циклические и ациклические МЦ, примеры.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>8 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Достижимость и сообщаемость</span></summary>
+
+Состояние $j$ **достижимо** из $i$ ($i\to j$), если $P^n_{i,j}>0$ при некотором $n\ge1$: в графе переходов (стрелка $i\to j$ при $P_{i,j}>0$) есть путь по стрелкам из $i$ в $j$. $i\to i$ означает возврат хотя бы за один шаг. Состояния **сообщаются** ($i\leftrightarrow j$), если каждое достижимо из другого.
+
+Пример на весь ответ — цепь из шести состояний: из 3 всегда в 2, из 2 всегда в 1, из 1 всегда в 6; внутри $\{4,5,6\}$ каждое состояние переходит в каждое из двух других с вероятностью $\tfrac12$. Из 3 достижимы 2, 1, 6, 4, 5; из 6 — только 4, 5 и само 6. Внутри $\{4,5,6\}$ все сообщаются; 3 и 6 — нет: из 3 в 6 попасть можно, из 6 в 3 нельзя.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-access">опр. 2.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Классы сообщающихся состояний (утверждение 2.2)</span></summary>
+
+Достижимость транзитивна: из $i\to j$ и $j\to k$ следует $i\to k$ (пути склеиваются; по теореме Колмогорова–Чепмена $P^{a+b}_{i,k}\ge P^a_{i,j}P^b_{j,k}>0$). Поэтому состояния разбиваются на **классы**: внутри класса все сообщаются, между классами — нет.
+
+Классы примера: $\{4,5,6\}$, $\{1\}$, $\{2\}$, $\{3\}$. В 1, 2, 3 цепь не возвращается (они не сообщаются даже сами с собой), поэтому каждое — отдельный класс из одного состояния.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#prop-classes">утв. 2.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Существенные и несущественные состояния</span></summary>
+
+Состояние $i$ **существенное**, если оно сообщается с каждым состоянием, достижимым из него. Иначе **несущественное**: найдётся $j$, куда из $i$ можно попасть, но откуда в $i$ не вернуться ($P^a_{i,j}>0$ при некотором $a$, а $P^n_{j,i}=0$ при всех $n$).
+
+Пример: 1, 2, 3 несущественные — например, из 1 достижимо 6, а из 6 в 1 не вернуться; 4, 5, 6 существенные — всё достижимое из них с ними сообщается.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-essential">опр. 2.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Существенность — свойство класса (теорема 2.4)</span></summary>
+
+Если $i$ существенное и $i\leftrightarrow j$, то $j$ тоже существенное. Класс существенных состояний **замкнут**: из него нельзя попасть в состояние вне его, так что попав в такой класс, цепь остаётся в нём навсегда.
+
+Идея: пусть $j\to k$; тогда $i\to k$, и так как $i$ существенное, $k\to i$, откуда $k\to j$: $j$ сообщается со всем, что из него достижимо. Замкнутый класс из одного состояния — **поглощающее** состояние, $P_{i,i}=1$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#thm-closed">теор. 2.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Неразложимая цепь</span></summary>
+
+Цепь **неразложима**, если все состояния сообщаются, то есть класс один (тогда все состояния существенные).
+
+Цепь «спокойный день — вспышка» ($P=\begin{pmatrix}1/2&1/2\\1&0\end{pmatrix}$) неразложима: из каждого состояния можно попасть в другое. Цепь из шести состояний — нет, но на замкнутом классе $\{4,5,6\}$ она неразложима.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-irreducible">опр. 2.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Период состояния</span></summary>
+
+**Период** $i$ — наибольший общий делитель длин всех возвратов: $d(i)=\text{НОД}\{n\ge1:\ P^n_{i,i}>0\}$. Если вернуться нельзя, период не определён.
+
+Примеры. Блуждание по отрезку $1\text{–}5$ (из 1 только в 2, из 5 только в 4, из 2, 3, 4 налево и направо по $\tfrac12$) возвращается в свой левый конец лишь за $2,4,6,\dots$ шагов: период 2. У цепи «спокойный день — вспышка» есть петля $P_{1,1}>0$, поэтому период 1. В классе $\{4,5,6\}$ цепи из шести состояний есть циклы длин 2 ($6\to4\to6$) и 3 ($6\to4\to5\to6$), и $\text{НОД}(2,3)=1$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-period">опр. 3.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Период — свойство класса (теорема 3.3)</span></summary>
+
+Сообщающиеся состояния имеют одинаковый период. Идея: пусть из $i$ в $j$ можно дойти за $a$ шагов, а из $j$ в $i$ за $b$. Возврат в $i$ длины $a+b$ и возврат со вставкой любого возврата в $j$ длины $n$, то есть длины $a+n+b$, делятся на $d(i)$; значит, на $d(i)$ делится и разность $n$. Значит, $d(i)$ делит каждый возврат в $j$, а с ним и $d(j)$; меняем $i$ и $j$ местами и получаем $d(i)=d(j)$. Поэтому у неразложимой цепи один **период цепи** $d$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#thm-period-class">теор. 3.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">8</span><span class="hn-t">Циклические и ациклические цепи</span></summary>
+
+Неразложимая цепь **ациклическая** (апериодическая), если $d=1$, и **циклическая**, если $d>1$. «Ациклическая» не значит «без циклов»: циклы есть, но НОД их длин равен 1. Неразложимая ациклическая цепь на конечном множестве состояний — **эргодическая**.
+
+Цепь «спокойный день — вспышка» и $\{4,5,6\}$ — эргодические; блуждание по отрезку и $P=\begin{pmatrix}0&1\\1&0\end{pmatrix}$ — циклические с $d=2$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-aperiodic">опр. 3.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Циклические классы</span></summary>
+
+Состояния неразложимой цепи с периодом $d$ делятся на $d$ классов $C_0,\dots,C_{d-1}$; за шаг цепь переходит из $C_r$ в $C_{r+1}$, из $C_{d-1}$ в $C_0$. У блуждания $C_0=\{1,3,5\}$, $C_1=\{2,4\}$. У блуждания нет предела $P^n$: $P^n_{1,1}=0$ при нечётных $n$, а при чётных стремится к $\tfrac14$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#prop-cyclic-classes">утв. 3.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Канонический вид матрицы</span></summary>
+
+В конечной цепи нумеруем сначала существенные классы, потом несущественные состояния: $P$ получается блочно-диагональной в верхней части (блоки $P_1,\dots,P_m$ — неразложимые), снизу блоки $B_k$ (переходы из несущественных в классы) и $R$ (между несущественными). У цепи из шести состояний $m=1$: блок $P_1$ — это $\{4,5,6\}$. В конечной цепи несущественные состояния цепь рано или поздно покидает навсегда.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#prop-canonical">утв. 2.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Конечная цепь: существенные = возвратные</span></summary>
+
+В конечной цепи возвратны ровно существенные состояния; несущественные проходные (глава 11, раздел 3). Состояние возвратное, если вероятность когда-нибудь вернуться в него равна 1.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-recurrent">опр. 5.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Как быстро найти период</span></summary>
+
+Петля $P_{i,i}>0$ даёт $d(i)=1$; у неразложимой цепи этого достаточно для ацикличности (период — свойство класса). Два цикла взаимно простых длин (2 и 3) тоже дают $d=1$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#ex-period">пр. 3.2 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
+
+<details class="tq has-card" id="q-10-2" open markdown="1"><summary><span class="tq-id">10.2</span><span class="tq-t">Нормальное–нормальное, несколько наблюдений, неинформативный предел</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Смеси нормальных распределений. Найти а) краевую функцию правдоподобия, б) апостериорную ФПВ для Нормально-Нормальной смешанной модели для нескольких одинаково распределенных независимых наблюдений с неизвестным средним значением функции правдоподобия. Дисперсии функции правдоподобия, дисперсию и среднее априорной ФПВ считать известными гиперпараметрами. В) Рассмотреть предельные переходы к неинформативной априорной ФПВ.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Модель и выборочные статистики</span></summary>
+
+При данном $\theta$ показания $\boldsymbol y=(y_1,\dots,y_n)$ независимы, $y_i\mid\theta\sim\mathcal N(\theta,\sigma^2)$; априорное $\theta\sim\mathcal N(\mu,\tau^2)$; $\mu,\tau,\sigma$ известны. Статистика — число, посчитанное по данным:
+
+$$
+\bar y=\frac1n\sum_{i=1}^ny_i,\qquad s^2=\frac1{n-1}\sum_{i=1}^n(y_i-\bar y)^2 .
+$$
+
+Пример на весь ответ: гемоглобин, $\mu=140$, $\tau=10$, $\sigma=5$, четыре показания $(120,127,116,125)$; $\bar y=122$, $s^2=\tfrac{74}3\approx24{,}7$.
+
+<p class="hn-ref"><a href="../normal-models/#def-sample-stats">опр. 2.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Разложение суммы квадратов</span></summary>
+
+Главный ход: всё, что в правдоподобии зависит от $\theta$, умещается в $\bar y$, поэтому $n$ показаний ведут себя как одно. В показателе правдоподобия стоит сумма квадратов, и
+
+$$
+\sum_{i=1}^n(y_i-\theta)^2=(n-1)s^2+n(\bar y-\theta)^2 .
+$$
+
+Вывод: $y_i-\theta=(y_i-\bar y)+(\bar y-\theta)$; перекрёстный член содержит $\sum_i(y_i-\bar y)=0$. Поэтому
+
+$$
+p(\boldsymbol y\mid\theta)=(2\pi\sigma^2)^{-n/2}e^{-\frac{(n-1)s^2}{2\sigma^2}}\cdot e^{-\frac{n(\bar y-\theta)^2}{2\sigma^2}}.
+$$
+
+От $\theta$ зависит только последний множитель — правдоподобие одного показания $\bar y$ с дисперсией $\sigma^2/n$.
+
+<p class="hn-ref"><a href="../normal-models/#lem-sumsq">лемма 2.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">а) Краевое правдоподобие</span></summary>
+
+Последний множитель равен $\sqrt{2\pi\sigma^2/n}\ \mathcal N(\bar y;\theta,\sigma^2/n)$. Интеграл по $\theta$ от произведения двух нормальных плотностей (с априорным) — снова нормальная плотность с суммой дисперсий: $\mathcal N(\bar y;\mu,\sigma^2/n+\tau^2)$. Итог:
+
+$$
+p(\boldsymbol y)=(2\pi\sigma^2)^{-\frac{n-1}2}\,n^{-\frac12}\,e^{-\frac{(n-1)s^2}{2\sigma^2}}\cdot\mathcal N\Big(\bar y;\ \mu,\ \frac{\sigma^2}n+\tau^2\Big).
+$$
+
+Данные входят через $\bar y$; $s^2$ попадает лишь в множитель, не зависящий от $\mu$ и $\tau$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-nn-n">теор. 2.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">б) Апостериорная плотность</span></summary>
+
+$$
+\theta\mid\boldsymbol y\sim\mathcal N(M,U^2),\qquad \frac1{U^2}=\frac n{\sigma^2}+\frac1{\tau^2},\qquad M=U^2\Big(\frac{n\bar y}{\sigma^2}+\frac\mu{\tau^2}\Big).
+$$
+
+Это апостериорное для одного показания $\bar y$ с дисперсией $\sigma^2/n$. Каждое показание прибавляет к точности $1/\sigma^2$; $\bar y$ — достаточная статистика: для $\theta$ достаточно знать только её. Можно обновлять по показаниям по очереди или по всем сразу, результат один.
+
+<p class="hn-ref"><a href="../normal-models/#thm-nn-n">теор. 2.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">в) Два предела</span></summary>
+
+Неинформативное — такое, что априорное почти ничего не говорит о $\theta$: либо оно очень размыто, либо данные его перевешивают. В апостериорном $\mathcal N(M,U^2)$:
+
+- $\tau\to\infty$ при фиксированном $n$: $1/\tau^2\to0$, поэтому $U^2\to\sigma^2/n$ и $M\to\bar y$;
+- $n\to\infty$ при фиксированном $\tau$: вес априорного $\dfrac{1/\tau^2}{n/\sigma^2+1/\tau^2}\to0$, поэтому $M-\bar y\to0$ и $U^2n/\sigma^2\to1$.
+
+В обоих случаях апостериорное приближается к $\mathcal N(\bar y,\sigma^2/n)$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-flat-limit">утв. 2.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Плоское несобственное априорное</span></summary>
+
+Тот же результат сразу даёт $p(\theta)\propto1$ на всей прямой: $p(\theta\mid\boldsymbol y)\propto\exp\big(-\frac{n(\bar y-\theta)^2}{2\sigma^2}\big)$, то есть $\mathcal N(\bar y,\sigma^2/n)$. Плотностью $p(\theta)\propto1$ не является — интеграл бесконечен; такое априорное называют **несобственным**. Формулу Байеса с ним применяют, если апостериорное интегрируемо. Предел $n\to\infty$ — пример общего факта (теорема Бернштейна–фон Мизеса): при большом числе данных апостериорное перестаёт зависеть от априорного.
+
+<p class="hn-ref"><a href="../normal-models/#def-improper">опр. 2.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Числа примера</span></summary>
+
+$n=4$, $\bar y=122$, $\sigma=5$, $\mu=140$, $\tau=10$.
+
+- точность данных $\tfrac4{25}=0{,}16$, априорного $0{,}01$, апостериорного $0{,}17$; $U^2\approx5{,}88$, $U\approx2{,}43$;
+- $M=\dfrac{0{,}16\cdot122+0{,}01\cdot140}{0{,}17}\approx123{,}06$, вес данных $\approx0{,}94$;
+- плоское априорное: $\mathcal N(122;\ 6{,}25)$, стандартное отклонение $2{,}5$.
+
+<p class="hn-ref"><a href="../normal-models/#ex-four-readings">пр. 2.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>3 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Предсказательное распределение</span></summary>
+
+Следующее показание: $\tilde y\mid\boldsymbol y\sim\mathcal N(M,\ \sigma^2+U^2)$. В примере $\mathcal N(123{,}06;\ 30{,}9)$, стандартное отклонение $\approx5{,}56$; ошибка нового показания $\sigma^2$ данными не уменьшается.
+
+<p class="hn-ref"><a href="../normal-models/#thm-nn-n">теор. 2.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Точность</span></summary>
+
+Точность — обратная дисперсия. Точность апостериорного $\frac n{\sigma^2}+\frac1{\tau^2}$ — сумма точности данных и точности априорного; $M$ — среднее $\bar y$ и $\mu$ с весами, пропорциональными этим точностям.
+
+<p class="hn-ref"><a href="../normal-models/#def-precision">опр. 1.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Если неизвестна и $\sigma$</span></summary>
+
+При известной $\sigma=5$ и плоском априорном интервал $122\pm1{,}96\cdot2{,}5=[117{,}1;\ 126{,}9]$. Если $\sigma$ неизвестна, апостериорное среднего — распределение Стьюдента (нормальное с тяжёлыми хвостами), и интервал шире в $1{,}6$ раза.
+
+<p class="hn-ref"><a href="../normal-models/#ex-student">пр. 5.5 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 11
 
 <div class="tq stub"><span class="tq-id">11.1</span><span class="tq-t">Период, эргодическая и регулярная цепь, эргодическая теорема</span><span class="tq-c"><a class="tk-ch" href="../markov-chain-theory/" title="Цепи Маркова: классы и стационарность">гл. 10</a> <a class="tk-ch" href="../markov-chain-convergence/" title="Цепи Маркова: сходимость и возвратность">гл. 11</a></span></div>
 
-<div class="tq stub"><span class="tq-id">11.2</span><span class="tq-t">Неизвестная дисперсия, обратное χ²</span><span class="tq-c"><a class="tk-ch" href="../normal-models/" title="Нормальные модели: байесовский вывод">гл. 8</a></span></div>
+<details class="tq has-card" id="q-11-2" open markdown="1"><summary><span class="tq-id">11.2</span><span class="tq-t">Неизвестная дисперсия, обратное χ²</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Апостериорная ФПВ для нормальной функции правдоподобия с неизвестной дисперсией и известным средним значением и сопряженным априорным распределением - обратным Хи-квадрат.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Правдоподобие как функция дисперсии</span></summary>
+
+Среднее $\theta$ известно, неизвестна $\sigma^2$; показания $y_1,\dots,y_n$ независимы, $y_i\mid\sigma^2\sim\mathcal N(\theta,\sigma^2)$. Произведение $n$ нормальных плотностей даёт в показателе $\sum(y_i-\theta)^2=nv$, поэтому
+
+$$
+p(\boldsymbol y\mid\sigma^2)\propto(\sigma^2)^{-n/2}\exp\Big(-\frac{nv}{2\sigma^2}\Big),\qquad v=\frac1n\sum_{i=1}^n(y_i-\theta)^2 .
+$$
+
+Данные входят только через $v$ — средний квадрат отклонения от известного среднего (достаточная статистика). Пример на весь ответ: эталон с известным $\theta=150$ измеряют прибором с неизвестной дисперсией ошибки; пять показаний $(146,153,149,157,145)$, отклонения $-4,3,-1,7,-5$, $v=\tfrac{16+9+1+49+25}5=20$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-var-post">теор. 3.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Распределение хи-квадрат</span></summary>
+
+Если $X_1,\dots,X_\nu$ независимы и $X_j\sim\mathcal N(0,1)$, то $X_1^2+\dots+X_\nu^2\sim\chi^2_\nu$ — **хи-квадрат с $\nu$ степенями свободы** (гамма с формой $\nu/2$ и масштабом 2; при нецелом $\nu>0$ им и определяют $\chi^2_\nu$). Связь с задачей: $nv/\sigma^2=\sum\big(\frac{y_i-\theta}\sigma\big)^2$ — сумма $n$ квадратов стандартных нормальных, то есть $\chi^2_n$.
+
+<p class="hn-ref"><a href="../normal-models/#def-chi2">опр. 3.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Масштабированное обратное хи-квадрат</span></summary>
+
+Пусть $X\sim\chi^2_{\nu_0}$. Распределение величины $\nu_0\sigma_0^2/X$ называют **масштабированным обратным хи-квадрат** $\text{Inv-}\chi^2(\nu_0,\sigma_0^2)$; $\nu_0$ — число степеней свободы, $\sigma_0^2$ — масштаб. «Обратное» — потому что это распределение величины, обратной к $\chi^2$-величине; для дисперсии оно подходит, потому что в правдоподобии $\sigma^2$ стоит в знаменателе показателя.
+
+<p class="hn-ref"><a href="../normal-models/#def-invchi2">опр. 3.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Плотность, среднее и мода</span></summary>
+
+$$
+p(\sigma^2)\propto(\sigma^2)^{-(\frac{\nu_0}2+1)}\exp\Big(-\frac{\nu_0\sigma_0^2}{2\sigma^2}\Big),
+$$
+
+среднее $\dfrac{\nu_0}{\nu_0-2}\sigma_0^2$ при $\nu_0>2$, мода $\dfrac{\nu_0}{\nu_0+2}\sigma_0^2$. Плотность — степень $\sigma^2$ на экспоненту от $-\text{число}/\sigma^2$, как в правдоподобии; при умножении показатели складываются, поэтому семейство сопряжено.
+
+<p class="hn-ref"><a href="../normal-models/#thm-invchi2">утв. 3.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Теорема об апостериорном</span></summary>
+
+Если $\sigma^2\sim\text{Inv-}\chi^2(\nu_0,\sigma_0^2)$, то
+
+$$
+\begin{gathered}\sigma^2\mid\boldsymbol y\sim\text{Inv-}\chi^2\Big(\nu_0+n,\ \frac{\nu_0\sigma_0^2+nv}{\nu_0+n}\Big),\\ p(\sigma^2\mid\boldsymbol y)\propto(\sigma^2)^{-(\frac{\nu_0+n}2+1)}\exp\Big(-\frac{\nu_0\sigma_0^2+nv}{2\sigma^2}\Big).\end{gathered}
+$$
+
+Вывод: в произведении правдоподобия и априорного показатели степени складываются, $-\frac n2-(\frac{\nu_0}2+1)=-(\frac{\nu_0+n}2+1)$, и в экспоненте складываются числители. Получилась плотность $\text{Inv-}\chi^2$ с $\nu_0+n$ степенями свободы; множитель находится из нормировки.
+
+<p class="hn-ref"><a href="../normal-models/#thm-var-post">теор. 3.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Смысл параметров</span></summary>
+
+Априорное ведёт себя как $\nu_0$ воображаемых измерений со средним квадратом отклонения $\sigma_0^2$: в правдоподобии $n$ показаний входят в степень так же, как $\nu_0$ в априорном. Степени свободы складываются, а новый масштаб — среднее $\sigma_0^2$ и $v$ с весами $\nu_0$ и $n$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-var-post">теор. 3.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Пример: калибровка по эталону</span></summary>
+
+Априорное $\nu_0=4$, $\sigma_0^2=25$; данные $n=5$, $v=20$.
+
+- $\nu=4+5=9$, масштаб $\dfrac{4\cdot25+5\cdot20}9=\dfrac{200}9\approx22{,}2$;
+- среднее $\tfrac97\cdot22{,}2\approx28{,}6$, мода $\tfrac9{11}\cdot22{,}2\approx18{,}2$.
+
+Масштаб — среднее априорного $25$ и данных $v=20$ с весами $4$ и $5$, поэтому лежит между ними. Среднее больше моды: у плотности длинный правый хвост.
+
+<p class="hn-ref"><a href="../normal-models/#ex-calibration">пр. 3.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Неинформативный предел $\nu_0\to0$</span></summary>
+
+Априорное становится несобственным, $p(\sigma^2)\propto1/\sigma^2$, а апостериорное — $\text{Inv-}\chi^2(n,v)$. Для эталона: $\text{Inv-}\chi^2(5;\ 20)$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-var-post">теор. 3.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Обратное гамма-распределение</span></summary>
+
+$f(x)=\dfrac{\beta^\alpha}{\Gamma(\alpha)}x^{-(\alpha+1)}e^{-\beta/x}$, $x>0$ — распределение $1/X$ для гамма-величины $X$ с формой $\alpha$ и масштабом $1/\beta$. Тогда $\text{Inv-}\chi^2(\nu_0,\sigma_0^2)=\text{Inv-Gamma}\big(\frac{\nu_0}2,\frac{\nu_0\sigma_0^2}2\big)$; апостериорное примера — $\text{Inv-Gamma}(4{,}5;\ 100)$.
+
+<p class="hn-ref"><a href="../normal-models/#def-invgamma">опр. 3.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Если среднее тоже неизвестно</span></summary>
+
+Тогда краевое апостериорное (при неинформативном априорном $1/\sigma^2$) $\sigma^2\mid\boldsymbol y\sim\text{Inv-}\chi^2(n-1,\ s^2)$ с $s^2=\frac1{n-1}\sum(y_i-\bar y)^2$: одна степень свободы уходит на оценку среднего через $\bar y$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-sigma-marg">теор. 5.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Та же схема, что у беты и нормального</span></summary>
+
+Обновление — «гиперпараметры плюс достаточная статистика». Для дисперсии это пара $(\nu_0,\ \nu_0\sigma_0^2)+(n,\ nv)$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-expfam-conj">теор. 6.4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 12
 
@@ -243,7 +2371,161 @@ $E\big((X-b)^2\big)=\mathrm{Var}(X)+(\mu-b)^2$, поэтому средний к
 
 <div class="tq stub"><span class="tq-id">13.1</span><span class="tq-t">Бесконечное множество состояний: возвратность</span><span class="tq-c"><a class="tk-ch" href="../markov-chain-convergence/" title="Цепи Маркова: сходимость и возвратность">гл. 11</a></span></div>
 
-<div class="tq stub"><span class="tq-id">13.2</span><span class="tq-t">Оба параметра неизвестны, неинформативное априорное</span><span class="tq-c"><a class="tk-ch" href="../normal-models/" title="Нормальные модели: байесовский вывод">гл. 8</a></span></div>
+<details class="tq has-card" id="q-13-2" open markdown="1"><summary><span class="tq-id">13.2</span><span class="tq-t">Оба параметра неизвестны, неинформативное априорное</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Для нормальной функции правдоподобия для нескольких одинаково распределенных независимых наблюдений с неизвестными параметрами (средним значением - $\theta$ и дисперсией - $\sigma^2$) и неинформативной неправильной априорной ФПВ $\theta,\ \ln(\sigma^2)\sim U[-\infty,+\infty]$ найти краевые апостериорные ФПВ $p(\theta\mid y)$ и $p(\sigma^2\mid y)$.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Априорное в переменных $\theta$ и $\sigma^2$</span></summary>
+
+$\theta$ и $\ln\sigma^2$ независимы и «равномерны на прямой»: плотность постоянна, интеграл бесконечен — **несобственное** априорное. Смысл: при смене единиц $\sigma^2$ умножается на число, а логарифм лишь сдвигается, поэтому равномерность по логарифму не зависит от выбора единиц. При замене переменной плотность умножают на модуль производной, $\frac{d\ln\sigma^2}{d\sigma^2}=\frac1{\sigma^2}$:
+
+$$
+p(\theta,\sigma^2)\propto\frac1{\sigma^2}.
+$$
+
+Пример на весь ответ: четыре показания гемоглобина $(120,127,116,125)$; $\bar y=122$ — среднее, $s^2=\tfrac{74}3\approx24{,}7$ — выборочная дисперсия с делителем $n-1$.
+
+<p class="hn-ref"><a href="../normal-models/#def-improper">опр. 2.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Совместное апостериорное</span></summary>
+
+Показания $y_i\mid\theta,\sigma^2\sim\mathcal N(\theta,\sigma^2)$ независимы. Правдоподобие даёт $(\sigma^2)^{-n/2}$ и сумму квадратов, $\sum(y_i-\theta)^2=(n-1)s^2+n(\bar y-\theta)^2$ (перекрёстные члены сокращаются), априорное — ещё $(\sigma^2)^{-1}$:
+
+$$
+p(\theta,\sigma^2\mid\boldsymbol y)\propto(\sigma^2)^{-(\frac n2+1)}\exp\Big(-\frac{(n-1)s^2+n(\bar y-\theta)^2}{2\sigma^2}\Big).
+$$
+
+Апостериорное нормируется при $n\ge2$ и не всех равных $y_i$: иначе $s^2=0$ и интеграл по $\sigma^2$ расходится.
+
+<p class="hn-ref"><a href="../normal-models/#thm-joint-post">утв. 4.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Краевое апостериорное: убрать мешающий параметр</span></summary>
+
+Интересен один параметр, другой — **мешающий**; его интегрируют:
+
+$$
+p(\sigma^2\mid\boldsymbol y)=\int p(\theta,\sigma^2\mid\boldsymbol y)\,d\theta,\qquad p(\theta\mid\boldsymbol y)=\int p(\theta,\sigma^2\mid\boldsymbol y)\,d\sigma^2 .
+$$
+
+Ответ про $\sigma^2$ — интегрируем по $\theta$, про $\theta$ — по $\sigma^2$.
+
+<p class="hn-ref"><a href="../normal-models/#def-marginal-post">опр. 4.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Краевое апостериорное для $\sigma^2$</span></summary>
+
+Интеграл от гауссовой экспоненты по $\theta$ (площадь под колоколом с дисперсией $\sigma^2/n$) равен $\sqrt{2\pi\sigma^2/n}$ и добавляет к степени $\sigma^2$ множитель $(\sigma^2)^{1/2}$: показатель становится $-(\frac n2+1)+\frac12=-(\frac{n-1}2+1)$. Остаётся плотность
+
+$$
+\sigma^2\mid\boldsymbol y\sim\text{Inv-}\chi^2(n-1,\ s^2),\qquad p(\sigma^2\mid\boldsymbol y)\propto(\sigma^2)^{-(\frac{n-1}2+1)}\exp\Big(-\frac{(n-1)s^2}{2\sigma^2}\Big).
+$$
+
+Это та же форма, что при известном среднем и $\nu_0\to0$, но степеней свободы $n-1$ и масштаб $s^2$: одна степень ушла на оценку среднего через $\bar y$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-sigma-marg">теор. 5.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Условное апостериорное для $\theta$</span></summary>
+
+$p(\theta\mid\sigma^2,\boldsymbol y)=p(\theta,\sigma^2\mid\boldsymbol y)/p(\sigma^2\mid\boldsymbol y)$; остаётся множитель $\exp\big(-\frac{n(\bar y-\theta)^2}{2\sigma^2}\big)$:
+
+$$
+\theta\mid\sigma^2,\boldsymbol y\sim\mathcal N\Big(\bar y,\ \frac{\sigma^2}n\Big).
+$$
+
+Это апостериорное для нормального среднего при известной дисперсии и плоском априорном.
+
+<p class="hn-ref"><a href="../normal-models/#thm-theta-cond">теор. 5.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Краевое апостериорное для $\theta$: распределение Стьюдента</span></summary>
+
+Идея: $\theta$ — нормальная величина с неопределённой дисперсией. $\theta=\bar y+\frac\sigma{\sqrt n}X$, $X\sim\mathcal N(0,1)$ не зависит от $\sigma^2$, а $\sigma^2=\frac{(n-1)s^2}V$ с $V\sim\chi^2_{n-1}$, где $\chi^2_\nu$ — сумма $\nu$ квадратов стандартных нормальных. Поэтому
+
+$$
+\frac{\theta-\bar y}{s/\sqrt n}=\frac X{\sqrt{V/(n-1)}}\sim t_{n-1},\qquad\text{то есть}\qquad \theta\mid\boldsymbol y\sim t_{n-1}\Big(\bar y,\ \frac s{\sqrt n}\Big).
+$$
+
+Здесь $t_\nu$ — распределение Стьюдента, а $t_\nu(m,c)=m+cT$ — сдвиг $m$ и масштаб $c$. Проверка интегрированием: с $A=(n-1)s^2+n(\theta-\bar y)^2$ и $z=\frac A{2\sigma^2}$
+
+$$
+p(\theta\mid\boldsymbol y)\propto\int_0^\infty(\sigma^2)^{-(\frac n2+1)}e^{-\frac A{2\sigma^2}}\,d\sigma^2\propto A^{-\frac n2}\propto\Big(1+\frac{n(\theta-\bar y)^2}{(n-1)s^2}\Big)^{-\frac n2},
+$$
+
+а интеграл по $z$ не зависит от $\theta$. Это ядро $t_\nu$, $(1+x^2/\nu)^{-\frac{\nu+1}2}$, при $\nu=n-1$ и $x=\frac{\theta-\bar y}{s/\sqrt n}$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-student-post">теор. 5.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Числа примера</span></summary>
+
+$n=4$, $\bar y=122$, $s\approx4{,}97$.
+
+- $\sigma^2\mid\boldsymbol y\sim\text{Inv-}\chi^2(3;\ 24{,}7)$: мода $14{,}8$, медиана $31{,}3$;
+- $\theta\mid\boldsymbol y\sim t_3(122;\ 2{,}48)$, 95-процентный интервал $122\pm3{,}18\cdot2{,}48=[114{,}1;\ 129{,}9]$;
+- при известной $\sigma=5$ интервал $[117{,}1;\ 126{,}9]$ — в $1{,}6$ раза уже; $P(\theta>130\mid\boldsymbol y)=0{,}024$ против $0{,}0007$: большие отклонения Стьюдент считает вероятнее нормального.
+
+<p class="hn-ref"><a href="../normal-models/#ex-student">пр. 5.5 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Определение распределения Стьюдента</span></summary>
+
+$T=\dfrac X{\sqrt{V/\nu}}$ при независимых $X\sim\mathcal N(0,1)$ и $V\sim\chi^2_\nu$ — $t_\nu$. Хвосты убывают степенно, как $|x|^{-(\nu+1)}$; при $\nu\to\infty$ это $\mathcal N(0,1)$. Распределение Стьюдента — смесь нормальных $\mathcal N(\bar y,\sigma^2/n)$ по апостериорному $\sigma^2$.
+
+<p class="hn-ref"><a href="../normal-models/#def-student">опр. 5.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Краевое — среднее условных (Монте-Карло)</span></summary>
+
+Краевое апостериорное $\theta$ приближают средним: разыграть $\sigma^2_{(j)}\sim\text{Inv-}\chi^2(n-1,s^2)$, усреднить плотности $\mathcal N(\bar y,\sigma^2_{(j)}/n)$. По закону больших чисел это приближает интеграл $\int p(\theta\mid\sigma^2,\boldsymbol y)\,p(\sigma^2\mid\boldsymbol y)\,d\sigma^2$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-marg-mix">утв. 4.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Предсказательное распределение</span></summary>
+
+$\tilde y\mid\boldsymbol y\sim t_{n-1}\big(\bar y,\ s\sqrt{1+\tfrac1n}\big)$: $s^2$ отвечает за ошибку прибора, $s^2/n$ — за неопределённость $\theta$. В примере масштаб $\approx5{,}55$, интервал $[104{,}3;\ 139{,}7]$.
+
+<p class="hn-ref"><a href="../normal-models/#thm-student-pred">теор. 5.7 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Байесовский и классический интервалы</span></summary>
+
+Численно 95-процентный интервал равен классическому доверительному $\bar y\pm t_{n-1;\,0{,}975}\,s/\sqrt n$, но смысл другой: в байесовском случайно $\theta$, в классическом — выборка.
+
+<p class="hn-ref"><a href="../normal-models/#rem-classical">зам. 5.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 14
 
@@ -255,14 +2537,180 @@ $E\big((X-b)^2\big)=\mathrm{Var}(X)+(\mu-b)^2$, поэтому средний к
 
 <div class="tq stub"><span class="tq-id">15.1</span><span class="tq-t">Предельная теорема для непрерывной цепи</span><span class="tq-c"><a class="tk-ch" href="../continuous-markov-chains/" title="Цепи Маркова на непрерывном множестве состояний">гл. 12</a></span></div>
 
-<div class="tq stub"><span class="tq-id">15.2</span><span class="tq-t">ОМП и её состоятельность</span><span class="tq-c"><a class="tk-ch" href="../mle-consistency/" title="Оценка максимального правдоподобия: состоятельность">гл. 9</a></span></div>
+<details class="tq has-card" id="q-15-2" open markdown="1"><summary><span class="tq-id">15.2</span><span class="tq-t">ОМП и её состоятельность</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Оценка максимального правдоподобия (ОМП). Состоятельность ОМП оценки.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>8 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Определение ОМП</span></summary>
+
+По данным $D$ выбирают значение параметра, при котором они наиболее вероятны. Функция $L(\theta)=P(D\mid\theta)$ — вероятность получить именно $D$ при параметре $\theta$ — называется **правдоподобием**, и $\hat\theta_{\text{ML}}(D)=\arg\max_\theta L(\theta)$ (точка максимума). Удобнее максимизировать $\ell(\theta)=\ln L(\theta)$: логарифм возрастает, точка максимума та же, а для независимых наблюдений $D_n=(x_1,\dots,x_n)$ произведение становится суммой,
+
+$$
+\ell(\theta)=\sum_{i=1}^n\ln p(x_i\mid\theta).
+$$
+
+<p class="hn-ref"><a href="../mle-consistency/#def-mle">опр. 2.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Пример: частота «голов»</span></summary>
+
+Кнопка с вероятностью «головы» $\theta$; в серии $n_h$ «голов» и $n_t$ «хвостов», $n=n_h+n_t$. Тогда $\ell(\theta)=n_h\ln\theta+n_t\ln(1-\theta)$ и $\ell'(\theta)=\frac{n_h}{\theta}-\frac{n_t}{1-\theta}=0$ даёт
+
+$$
+\hat\theta_{\text{ML}}=\frac{n_h}{n}.
+$$
+
+Вторая производная отрицательна, это максимум. Для серии из 10 бросков с тремя «головами» $L(\theta)=\theta^3(1-\theta)^7$ наибольшее при $\theta=0{,}3$.
+
+<p class="hn-ref"><a href="../mle-consistency/#ex-mle-tack">пр. 2.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Определение состоятельности</span></summary>
+
+$Z_n$ **сходятся по вероятности** к числу $a$, если $P(|Z_n-a|>\epsilon)\to0$ при $n\to\infty$ для любого $\epsilon>0$. Оценка **состоятельна**, если с ростом числа наблюдений она всё вернее попадает в истинное значение. Точно: при любом истинном значении $\theta_0$ параметра значения $\hat\theta(D_n)$ по $n$ независимым наблюдениям из $p(x\mid\theta_0)$ сходятся по вероятности к $\theta_0$: вероятность промаха больше чем на $\epsilon$ стремится к нулю.
+
+<p class="hn-ref"><a href="../mle-consistency/#def-consistent">опр. 3.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Простой случай: ОМП — среднее (закон больших чисел)</span></summary>
+
+**Теорема 3.3.** Если $X_i$ независимы, одинаково распределены, $E(X_i)=\mu$, дисперсия $\sigma^2$ конечна, то $\bar X_n=\frac1n\sum_iX_i\to\mu$ по вероятности. Идея: $E(\bar X_n)=\mu$, $\mathrm{Var}(\bar X_n)=\sigma^2/n$, и по неравенству Чебышёва $P(|\bar X_n-\mu|>\epsilon)\le\frac{\sigma^2}{n\epsilon^2}\to0$.
+
+Для кнопки запишем «голову» как 1, «хвост» как 0: ОМП $n_h/n$ — среднее бросков, поэтому она состоятельна. При $\theta_0=0{,}3$, $\epsilon=0{,}1$ дисперсия броска $\theta_0(1-\theta_0)=0{,}21$, граница равна $\frac{0{,}21}{0{,}01\,n}$: $2{,}1;\ 0{,}21;\ 0{,}021$ при $n=10,100,1000$. При $n=10$ она больше 1 и ничего не говорит, но стремится к нулю — для состоятельности этого хватает. Для пуассоновской модели ОМП тоже $\bar x$. В общей модели ОМП — точка максимума, и нужна мера отличия распределений.
+
+<p class="hn-ref"><a href="../mle-consistency/#thm-lln">теор. 3.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Истинное распределение и модель</span></summary>
+
+Наблюдения $x_1,\dots,x_n$ независимы и имеют одно неизвестное **истинное распределение** $p^*(x)$. **Модель** — семейство $p(x\mid\theta)$, по которому строят ОМП. Модель **верна**, если $p^*=p(\cdot\mid\theta_0)$ при некотором $\theta_0$, иначе **неверна**. Кнопка — верная модель. Неверная: число случаев в районе за день распределено как $\text{NB}(2,\tfrac13)$ (среднее 4, дисперсия 12), а модель — $\text{Pois}(\lambda)$ (среднее и дисперсия равны $\lambda$).
+
+<p class="hn-ref"><a href="../mle-consistency/#def-model">опр. 5.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Дивергенция Кульбака–Лейблера</span></summary>
+
+Насколько $Q$ отличается от $P$, измеряют так:
+
+$$
+D_{\mathrm{KL}}(P\,\|\,Q)=\sum_xP(x)\ln\frac{P(x)}{Q(x)}=E_P\Big(\ln\frac{P(x)}{Q(x)}\Big)
+$$
+
+($E_P$ — среднее по $P$; для плотностей сумма — интеграл). **Теорема 4.4:** $D_{\mathrm{KL}}(P\,\|\,Q)\ge0$, и равенство только при $P=Q$. Доказательство: суммируем по $x$ с $P(x)>0$ (если там $Q(x)=0$, то $D_{\mathrm{KL}}=\infty$): $-D_{\mathrm{KL}}=\sum P(x)\ln\frac{Q(x)}{P(x)}\le\sum P(x)\Big(\frac{Q(x)}{P(x)}-1\Big)=\sum Q(x)-1\le0$ по лемме $\ln z\le z-1$; равенство — только если $Q(x)=P(x)$ во всех $x$.
+
+Это не расстояние: $D_{\mathrm{KL}}(P\,\|\,Q)\ne D_{\mathrm{KL}}(Q\,\|\,P)$ в общем случае.
+
+<p class="hn-ref"><a href="../mle-consistency/#thm-kl">теор. 4.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Теорема о состоятельности ОМП (теорема 5.2)</span></summary>
+
+При условиях регулярности (непрерывность по $\theta$, ограниченное замкнутое множество параметров) для независимых одинаково распределённых по $p^*$ данных с вероятностью 1 (на всех бесконечных сериях, кроме множества вероятности 0; это сильнее сходимости по вероятности) ОМП сходится к параметру того распределения модели, которое ближе всего к истине по дивергенции:
+
+$$
+\hat\theta_{\text{ML}}(D_n)\to\theta^*=\arg\min_\theta D_{\mathrm{KL}}\big(p^*\,\|\,p(\cdot\mid\theta)\big).
+$$
+
+Схема доказательства: (1) ОМП — максимум суммы $\sum_i\ln p(x_i\mid\theta)$; вычтем $\ln p^*(x_i)$ (от $\theta$ не зависит), разделим на $n$ и сменим знак — максимум станет минимумом: ОМП $=\arg\min_\theta\frac1n\sum_ih(x_i,\theta)$, где $h(x,\theta)=\ln\frac{p^*(x)}{p(x\mid\theta)}$; (2) по усиленному закону больших чисел (сходимость с вероятностью 1, теорема 3.5) при каждом $\theta$ это среднее стремится к $E_{p^*}(h)=D_{\mathrm{KL}}(p^*\,\|\,p(\cdot\mid\theta))$; (3) точки минимума сходятся к точке минимума предела.
+
+<p class="hn-ref"><a href="../mle-consistency/#thm-mle-consistency">теор. 5.2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">8</span><span class="hn-t">Верная модель: ОМП состоятельна (следствие 5.5)</span></summary>
+
+Если $p^*=p(\cdot\mid\theta_0)$ и модель **идентифицируема** (разные $\theta$ дают разные распределения), то $D_{\mathrm{KL}}(p(\cdot\mid\theta_0)\,\|\,p(\cdot\mid\theta))=0$ только при $\theta=\theta_0$. Поэтому $\theta^*=\theta_0$: ОМП сходится к истинному значению с вероятностью 1, а это сильнее сходимости по вероятности, значит, она состоятельна.
+
+<p class="hn-ref"><a href="../mle-consistency/#cor-correct-model">след. 5.5 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>7 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Условия регулярности</span></summary>
+
+Сходимость функций при каждом $\theta$ ещё не даёт сходимости точек минимума: нужны равномерная по $\theta$ сходимость и единственная точка минимума предела. Достаточные условия в упрощённой форме теоремы Вальда: непрерывность по $\theta$ и ограниченное замкнутое множество параметров.
+
+<p class="hn-ref"><a href="../mle-consistency/#rem-regularity">зам. 5.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Неидентифицируемая модель</span></summary>
+
+Если разные $\theta$ задают одно распределение, у $D_{\mathrm{KL}}$ много точек минимума, и ОМП — не точка, а множество равноценных значений. Пример — нейросеть: перестановка скрытых нейронов не меняет предсказаний.
+
+<p class="hn-ref"><a href="../mle-consistency/#def-identifiable">опр. 5.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Неверная модель: Пуассон для района</span></summary>
+
+Истина $\text{NB}(2,\tfrac13)$ (среднее 4, дисперсия 12), модель $\text{Pois}(\lambda)$. $D_{\mathrm{KL}}$ зависит от $\lambda$ лишь через $\lambda-E_{p^*}(k)\ln\lambda=\lambda-4\ln\lambda$ ($k$ — число случаев), минимум при $\lambda^*=E_{p^*}(k)=4$ — истинное среднее. ОМП сходится к $\lambda^*=4$ с вероятностью 1, остаток $D_{\mathrm{KL}}(p^*\,\|\,\text{Pois}(4))\approx0{,}401$ — плата за неверную дисперсию (в обратную сторону $\approx0{,}213$).
+
+<p class="hn-ref"><a href="../mle-consistency/#ex-pois-misspec">пр. 5.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Смещённая, но состоятельная ОМП дисперсии</span></summary>
+
+Нормальная модель $y_i\sim\mathcal N(\theta,\sigma^2)$, $\theta$ — среднее, $s^2=\frac1{n-1}\sum_i(y_i-\bar y)^2$: $\hat\theta_{\text{ML}}=\bar y$, $\hat\sigma^2_{\text{ML}}=\frac1n\sum_i(y_i-\bar y)^2=\frac{n-1}ns^2$, $E\big(\hat\sigma^2_{\text{ML}}\big)=\frac{n-1}n\sigma^2$. Четыре показания гемоглобина $120,127,116,125$ г/л: $\bar y=122$, сумма квадратов $74$, $\hat\sigma^2_{\text{ML}}=18{,}5$, $s^2\approx24{,}7$. Смещение не мешает состоятельности: по усиленному закону больших чисел (теорема 3.5) $\frac1n\sum_iy_i^2\to\sigma^2+\theta^2$ и $\bar y\to\theta$, поэтому $\hat\sigma^2_{\text{ML}}=\frac1n\sum_iy_i^2-\bar y^2\to\sigma^2$ с вероятностью 1.
+
+<p class="hn-ref"><a href="../mle-consistency/#ex-mle-normal">пр. 2.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Усиленный закон; несмещённая, но несостоятельная оценка</span></summary>
+
+Оценка может быть несмещённой (среднее равно истине) и всё же несостоятельной: $\hat\theta=X_1$ (первый бросок) имеет среднее $\theta_0$, но при $\theta_0=0{,}3$ и $\epsilon<0{,}3$ промахивается с вероятностью 1 при любом $n$. Усиленный закон больших чисел (теорема 3.5) даёт сходимость с вероятностью 1 без конечной дисперсии; на нём стоит теорема 5.2.
+
+<p class="hn-ref"><a href="../mle-consistency/#thm-slln">теор. 3.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Инвариантность ОМП</span></summary>
+
+Если $g$ взаимно однозначна, то ОМП параметра $\eta=g(\theta)$ равна $g(\hat\theta_{\text{ML}})$: замена параметра только переименовывает точки кривой правдоподобия. Пример: $\hat\sigma_{\text{ML}}=\sqrt{18{,}5}\approx4{,}30$ г/л.
+
+<p class="hn-ref"><a href="../mle-consistency/#thm-invariance">утв. 2.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Разброс ОМП: асимптотическая нормальность</span></summary>
+
+При верной регулярной модели $\hat\theta_{\text{ML}}(D_n)$ по выборкам близка к $\mathcal N\big(\theta_0,(nI(\theta_0))^{-1}\big)$, где $I$ — информация Фишера; для кнопки $I=\frac1{\theta(1-\theta)}$. При неверной модели формула неверна: пуассоновская модель даёт $\mathrm{Var}(\bar x)=4/n$ вместо настоящих $12/n$, и стандартная ошибка занижена в $\sqrt3\approx1{,}7$ раза.
+
+<p class="hn-ref"><a href="../mle-consistency/#rem-asymp-normal">зам. 6.6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 16
 
-<div class="tq stub"><span class="tq-id">16.1</span><span class="tq-t">Модель SIR — тот же вопрос, что 5.1</span><span class="tq-c"><a class="tk-ch" href="../sir-epidemics/" title="Эпидемические модели: SIR и R₀">гл. 4</a></span></div>
+<div class="tq stub"><span class="tq-id">16.1</span><span class="tq-t">Модель SIR — <a href="#q-5-1">тот же вопрос, что 5.1</a></span></div>
 
 <div class="tq stub"><span class="tq-id">16.2</span><span class="tq-t">Метод Гиббса</span><span class="tq-c"><a class="tk-ch" href="../mcmc/" title="MCMC: Метрополис–Гастингс и Гиббс">гл. 15</a></span></div>
 
 ## Источники
 
-- Билеты коллоквиума 2025 и 2026.
+- Билеты коллоквиума 2026.
