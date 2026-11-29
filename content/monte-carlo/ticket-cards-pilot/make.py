@@ -3,7 +3,7 @@
 
 Source: q-<id>.md here (syntax in its header comment), ../tickets.json (the 32 questions), the chapter konspekt (block labels
 such as «опр. 2.1»). Output: ../ticket-cards/notes.md. Styles: cards.css, inlined by build.py through <link>.
-Run: python3 content/monte-carlo/ticket-cards-pilot/make.py
+Run: python3 content/monte-carlo/ticket-cards-pilot/make.py   (… --anchors <slug> lists the anchors of a chapter)
 """
 import json, re
 from pathlib import Path
@@ -27,11 +27,38 @@ def chapters():
     return out
 
 
+def _plain(s):
+    """Markdown inline → plain text, as the toc extension sees a heading."""
+    s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s)
+    return re.sub(r"[*_`]", "", s).strip()
+
+
+def _slug(s):  # python-markdown toc.slugify_unicode
+    return re.sub(r"[-\s]+", "-", re.sub(r"[^\w\s-]", "", s).strip().lower())
+
+
 def labels(slug):
-    """Block id → «опр. 2.1» from a chapter konspekt."""
+    """Anchor → link label, from a chapter konspekt. Three kinds of anchor:
+    a numbered block id (<div class="blk …" id=…> **Теорема 3.5**) → «теор. 3.5»;
+    a paragraph id (attr_list line «{: #id }» closing a paragraph that opens with **Lead-in.**) → «lead-in»;
+    a heading id as the toc extension makes it (unique suffixes ignored) → «разд. 2»."""
     md = read(COURSE / slug / "notes.md")
-    return {i: f"{SHORT.get(w, w.lower())} {n}" for i, w, n in
-            re.findall(r'<div class="blk \w+" id="([^"]+)" markdown>\s*\*\*(\S+) (\d+\.\d+)\*\*', md)}
+    out = {i: f"{SHORT.get(w, w.lower())} {n}" for i, w, n in
+           re.findall(r'<div class="blk \w+" id="([^"]+)" markdown>\s*\*\*(\S+) (\d+\.\d+)\*\*', md)}
+    sec = ""
+    for para in re.split(r"\n\s*\n", re.sub(r"(?s)<!--.*?-->", "", md)):
+        h = re.match(r"(#{2,3}) (.+)", para.strip())
+        if h:
+            t = _plain(h[2]); n = re.match(r"(\d+)\.\s", t)
+            if len(h[1]) == 2: sec = f"разд. {n[1]}" if n else f"«{t}»"
+            out.setdefault(_slug(t), sec)
+            continue
+        a = re.search(r"\{:\s*#([\w-]+)\s*\}\s*$", para)
+        if a:
+            lead = re.match(r"\s*\*\*(.+?)\*\*", para)
+            name = _plain(lead[1]).rstrip(".:") if lead else ""
+            out[a[1]] = (name[0].lower() + name[1:] if name[:1].isupper() and not name[1:2].isupper() else name) or sec
+    return out
 
 
 def target(q, a):
@@ -162,4 +189,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if sys.argv[1:2] == ["--anchors"]:  # list a chapter's anchors: make.py --anchors <slug>
+        for k, v in labels(sys.argv[2]).items(): print(f"{k}\t{v}")
+    else:
+        main()
