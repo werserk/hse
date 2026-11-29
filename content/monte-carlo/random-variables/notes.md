@@ -2250,6 +2250,7 @@ $$
 | несовместные события | disjoint events | [опр. 1.4](#def-disjoint) |
 | невозможное и достоверное события | impossible and certain events | [опр. 1.4](#def-disjoint) |
 | счётное (множество) | countable set | [раздел 1](#аксиомы-вероятности) |
+| интенсивность | intensity (rate) | [раздел 1](#аксиомы-вероятности) |
 | σ-алгебра, $\mathcal F$ | sigma-algebra | [опр. 1.5](#def-sigma) |
 | борелевская σ-алгебра | Borel sigma-algebra | [раздел 1](#аксиомы-вероятности) |
 | вероятность, аксиомы Колмогорова | probability measure, Kolmogorov axioms | [опр. 1.6](#def-prob) |
