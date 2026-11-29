@@ -1,0 +1,169 @@
+<!doctype html><meta charset="utf-8">
+<!-- §4 figures: the normal distribution. One file, mode from the iframe's data-mode:
+       std (stepper: the shares within 1, 2, 3 σ of the mean) ·
+       clt (Pois(4) and Pois(25) with the normal curve N(λ, λ) on top) ·
+       n2d (N(0, Σ) in the plane: level ellipses, marginal densities).
+     Bars and curves are to scale. Style «Роли», kit/fig.css. Every number is computed here (erf numerically). -->
+<style>
+.cnt{min-width:64px}
+.thk{stroke-width:2.5px}
+.halo{paint-order:stroke;stroke:var(--background);stroke-width:3px;stroke-linejoin:round}
+.ldr{fill:none;stroke:var(--muted-foreground);stroke-width:1px}
+.mono{font-family:var(--font-mono);color:var(--foreground)}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'std';
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const root=document.getElementById('root');
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const lnF=(()=>{const t=[0];for(let i=1;i<=4000;i++)t[i]=t[i-1]+Math.log(i);return k=>t[k]})();
+const pPois=(l,k)=>k<0?0:Math.exp(-l+k*Math.log(l)-lnF(k));
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+const sum=a=>a.reduce((s,v)=>s+v,0);
+// erf: Taylor series for |x| < 3, continued fraction for erfc beyond
+function erf(x){
+ const sg=Math.sign(x);x=Math.abs(x);
+ if(x<3){let t=x,s=x;for(let k=1;k<100;k++){t*=-x*x/k;const d=t/(2*k+1);s+=d;if(Math.abs(d)<1e-17)break}return sg*2/Math.sqrt(Math.PI)*s}
+ let cf=0;for(let k=80;k>=1;k--)cf=(k/2)/(x+cf);
+ return sg*(1-Math.exp(-x*x)/Math.sqrt(Math.PI)/(x+cf));
+}
+const Phi=z=>(1+erf(z/Math.SQRT2))/2;
+const phi=(x,m=0,v=1)=>Math.exp(-(x-m)*(x-m)/(2*v))/Math.sqrt(2*Math.PI*v);
+
+// ---- stepper (as in flow.html)
+function stepper(S,fig){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ function draw(){
+  $('fig').innerHTML=fig(k);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+
+// ---- curves (as in flow.html, with a left end xmin)
+function plot({x0=40,y0=22,w=360,h=150,xmin=0,xmax,ymax,xt,yt,xd=2,yd=1,xunit=''}){
+ const X=t=>x0+(t-xmin)/(xmax-xmin)*w,Y=v=>y0+h-v/ymax*h,H=y0+h;let s='';
+ for(const t of yt){s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(t)+4}" text-anchor="end">${f(t,yd)}</text>`;}
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${H}" y2="${H}"/>`;
+ for(const t of xt)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${H}" y2="${H+4}"/><text class="f-sm f-num" x="${X(t)}" y="${H+16}" text-anchor="middle">${f(t,xd)}</text>`;
+ if(xunit)s+=`<text class="f-lb" x="${x0+w+8}" y="${H+4}">${xunit}</text>`;
+ const line=(fn,a,b,m=240)=>{let d='';for(let i=0;i<=m;i++){const t=a+(b-a)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(fn(t)).toFixed(2)}return d};
+ const area=(fn,a,b,m=240)=>line(fn,a,b,m)+`L${X(b).toFixed(2)} ${H}L${X(a).toFixed(2)} ${H}Z`;
+ return {X,Y,H,s,line,area};
+}
+
+// ---- 1. N(0, 1): the shares within 1, 2, 3 σ of the mean
+if(mode=='std'){
+ const ks=[1,2,3];
+ const pin=k=>erf(k/Math.SQRT2),tail=k=>(1-pin(k))/2;
+ const mu=k=>k==0?'μ':`μ ${k<0?'−':'+'} ${Math.abs(k)==1?'':Math.abs(k)}σ`;
+ const S=ks.map(k=>({t:`|x − μ| ≤ ${k==1?'':k}σ`,
+  d:`В пределах ${['','одного','двух','трёх'][k]} σ от среднего: <span style="white-space:nowrap">P = 2Φ(${k}) − 1 ≈ <b>${f(pin(k),3)}</b></span>. В каждом хвосте ≈ ${f(tail(k),4)}.`+
+   (k==1?` Для любого N(μ, σ²) доли те же: x = μ + kσ.`:'')}));
+ function fig(i){
+  const k=ks[i];
+  const pl=plot({xmin:-4,xmax:4,w:400,ymax:.45,yt:[0,.1,.2,.3,.4],xt:range(-3,3),xd:0,yd:1,xunit:'x'});
+  let s=pl.s;
+  range(-3,3).forEach(t=>s+=`<text class="f-sm" x="${pl.X(t)}" y="${pl.H+32}" text-anchor="middle">${mu(t)}</text>`);
+  s+=`<path class="f-a f-given" d="${pl.area(phi,-k,k)}"/>`;
+  for(const t of [-k,k])s+=`<line class="f-a f-edge" x1="${pl.X(t)}" x2="${pl.X(t)}" y1="${pl.H}" y2="${pl.Y(phi(t))}"/>`;
+  s+=`<path class="f-a f-edge thk" d="${pl.line(phi,-4,4,400)}"/>`;
+  s+=`<text class="f-hi f-st f-num halo" x="${pl.X(0)}" y="${pl.Y(.13)}" text-anchor="middle">${f(pin(k),3)}</text>`;
+  s+=`<text class="f-sm halo" x="${pl.X(1.02)}" y="${pl.Y(.33)}">N(0, 1)</text>`;
+  return svg(470,pl.H+42,s);
+ }
+ stepper(S,fig);
+}
+
+// ---- bars to scale (as in flow.html); ticks and the filled bars can be set
+function bars({pmf,ks,x0=40,y0=22,h=150,bw,gap=4,ymax,ticks,td=1,xlab=[],fill=()=>true}){
+ const H=y0+h,X=i=>x0+i*(bw+gap)+gap/2;let s='';
+ for(const t of ticks){const y=H-t/ymax*h;s+=`<line class="f-guide" x1="${x0}" x2="${x0+ks.length*(bw+gap)}" y1="${y}" y2="${y}"/><text class="f-sm f-num" x="${x0-6}" y="${y+4}" text-anchor="end">${f(t,td)}</text>`;}
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+ks.length*(bw+gap)}" y1="${H}" y2="${H}"/>`;
+ ks.forEach((k,i)=>{
+  const v=pmf(k),bh=v/ymax*h,x=X(i);
+  if(bh>0){if(fill(k))s+=`<rect class="f-a f-given" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;
+   s+=`<rect class="f-a f-edge" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;}
+  if(xlab.includes(k))s+=`<text class="f-m f-up f-num" x="${x+bw/2}" y="${H+16}" text-anchor="middle">${k}</text>`;
+ });
+ // continuous position of a value t on the same axis (bar centres at the integers)
+ const xc=t=>x0+(t-ks[0])*(bw+gap)+gap/2+bw/2,yv=v=>H-v/ymax*h;
+ return {s,xc,yv,H};
+}
+const xname=(t,x,y)=>`<text class="f-m" x="${x}" y="${y}" text-anchor="end">${t}</text>`;
+// legend: a blue bar and an ochre line, top right
+function legend(lx,a,b){
+ return `<rect class="f-a f-given" x="${lx}" y="6" width="14" height="12"/><rect class="f-a f-edge" x="${lx}" y="6" width="14" height="12"/><text class="f-sm" x="${lx+20}" y="16">${a}</text>`+
+  `<line class="f-b f-edge thk" x1="${lx-1}" x2="${lx+15}" y1="30" y2="30"/><text class="f-sm" x="${lx+20}" y="34">${b}</text>`;
+}
+
+// ---- 2. Pois(λ) and the normal curve N(λ, λ)
+if(mode=='clt'){
+ const h=130,y0=44;
+ function panel({lam,ks,bw,gap,ymax,ticks,td,xlab,fill,extra,note}){
+  const x0=34,b=bars({pmf:k=>pPois(lam,k),ks,x0,y0,h,bw,gap,ymax,ticks,td,xlab,fill});
+  const nd=t=>phi(t,lam,lam),lo=ks[0]-.5,hi=ks[ks.length-1]+.5;
+  let d='';for(let i=0;i<=300;i++){const t=lo+(hi-lo)*i/300;d+=(i?'L':'M')+b.xc(t).toFixed(2)+' '+b.yv(nd(t)).toFixed(2)}
+  let s=b.s+extra(b,nd)+`<path class="f-b f-edge thk" d="${d}"/>`;
+  const W=x0+ks.length*(bw+gap)+10;
+  s+=legend(W-104,`Pois(${lam})`,`N(${lam}, ${lam})`);
+  return `<div><div class="f-ttl">λ = ${lam}</div>${svg(W,y0+h+26,s+xname('k',x0-10,y0+h+16))}<p class="f-side" style="border:0;padding:0;margin:4px 0 0">${note}</p></div>`;
+ }
+ // λ = 4: the curve reaches below zero
+ const l1=4,c1=-.5,z1=(c1-l1)/Math.sqrt(l1),Pneg=Phi(z1);
+ const p1=panel({lam:l1,ks:range(-2,12),bw:12,gap:4,ymax:.25,ticks:[0,.1,.2],td:1,xlab:[0,4,8,12],
+  extra:(b,nd)=>{let d=`M${b.xc(-2.5)} ${b.H}`;for(let i=0;i<=60;i++){const t=-2.5+(c1+2.5)*i/60;d+=`L${b.xc(t).toFixed(2)} ${b.yv(nd(t)).toFixed(2)}`}
+   return `<path class="f-b f-given" d="${d}L${b.xc(c1)} ${b.H}Z"/><text class="f-sm f-num f-b halo" x="${b.xc(-1.5)}" y="${b.H-16}" text-anchor="middle">${f(Pneg,3)}</text>`},
+  note:`Столбики скошены вправо, кривая симметрична.<br>Кривая заходит левее нуля:<br>по кривой P(Y &lt; ${f(c1,1)}) ≈ Φ(${f(z1,2)}) ≈ <b>${f(Pneg,3)}</b>,<br>а отрицательного числа случаев не бывает.`});
+ // λ = 25: P(Y ≤ 20) and the normal with the continuity correction
+ const l2=25,K=20,z2=(K+.5-l2)/Math.sqrt(l2),PY=sum(range(0,K).map(k=>pPois(l2,k))),PN=Phi(z2);
+ const p2=panel({lam:l2,ks:range(10,40),bw:6,gap:2,ymax:.1,ticks:[0,.05,.1],td:2,xlab:[10,15,20,25,30,35,40],fill:k=>k<=K,
+  extra:b=>`<line class="f-guide" x1="${b.xc(K+.5)}" x2="${b.xc(K+.5)}" y1="${b.H}" y2="${y0-4}"/><text class="f-sm f-num halo" x="${b.xc(K+.5)-4}" y="${y0+6}" text-anchor="end">${f(K+.5,1)}</text>`,
+  note:`Закрашено: P(Y ≤ ${K}) = <b>${f(PY,3)}</b>.<br>Кривая с поправкой на непрерывность:<br>P(Y ≤ ${K}) ≈ Φ(${f(z2,2)}) ≈ <b>${f(PN,3)}</b>.`});
+ root.innerHTML=`<div style="display:grid;grid-template-columns:repeat(2,max-content);gap:32px">${p1}${p2}</div>`;
+}
+
+// ---- 3. N(0, Σ) in the plane: level ellipses and the marginal densities
+if(mode=='n2d'){
+ const s11=1,s22=2,s12=.6,s1=Math.sqrt(s11),s2=Math.sqrt(s22),rho=s12/(s1*s2),det=s11*s22-s12*s12;
+ const l21=s12/s1,l22=Math.sqrt(s22-l21*l21);   // Cholesky factor of Σ
+ const xm=3.6,ym=4.8,sc=30,Lp=30,Tp=62,PW=2*xm*sc,PH=2*ym*sc,MH=48,W=Lp+PW+MH+44,H=Tp+PH+24;
+ const X=x=>Lp+(x+xm)*sc,Y=y=>Tp+(ym-y)*sc;
+ let s=`<rect class="f-frame" x="${X(-xm)}" y="${Y(ym)}" width="${PW}" height="${PH}"/>`;
+ s+=`<line class="f-frame" x1="${X(-xm)}" y1="${Y(0)}" x2="${X(xm)}" y2="${Y(0)}"/><line class="f-frame" x1="${X(0)}" y1="${Y(-ym)}" x2="${X(0)}" y2="${Y(ym)}"/>`;
+ // level ellipses: Mahalanobis radius c = 1, 2, 3; probability inside 1 − exp(−c²/2)
+ const cs=[3,2,1];
+ cs.forEach(c=>{let d='';for(let i=0;i<=120;i++){const a=2*Math.PI*i/120,u=c*Math.cos(a),v=c*Math.sin(a);d+=(i?'L':'M')+X(u).toFixed(1)+' '+Y(l21*u+l22*v).toFixed(1)}
+  s+=`<path class="f-a f-given" opacity=".55" d="${d}Z"/><path class="f-a f-edge" d="${d}Z"/>`});
+ // principal axis
+ const tr=s11+s22,ev=tr/2+Math.sqrt(tr*tr/4-det),vx=s12,vy=ev-s11,nv=Math.hypot(vx,vy),k=4.6;
+ s+=`<line class="f-guide" x1="${X(-k*vx/nv)}" y1="${Y(-k*vy/nv)}" x2="${X(k*vx/nv)}" y2="${Y(k*vy/nv)}"/>`;
+ cs.forEach(c=>{const m=1-Math.exp(-c*c/2),yt=c*Math.sqrt(det/s11);s+=`<text class="f-st f-num halo" x="${X(0)-3}" y="${Y(yt)-3}" text-anchor="end">${f(100*m,0)}%</text>`});
+ // marginal densities: y1 ~ N(0, 1) on top, y2 ~ N(0, 2) on the right, same scale
+ let d=`M${X(-xm)} ${Tp-6}`;for(let i=0;i<=100;i++){const x=-xm+2*xm*i/100;d+=`L${X(x).toFixed(1)} ${(Tp-6-phi(x,0,s11)*MH/.42).toFixed(1)}`}
+ s+=`<path class="f-b f-given" d="${d}L${X(xm)} ${Tp-6}Z"/><path class="f-b f-edge" d="${d}"/>`;
+ s+=`<text class="f-sm" x="${X(-xm)+2}" y="${Tp-14}">y₁ ~ N(0, 1)</text>`;
+ const R0=Lp+PW+6;d=`M${R0} ${Y(-ym)}`;for(let i=0;i<=100;i++){const y=-ym+2*ym*i/100;d+=`L${(R0+phi(y,0,s22)*MH/.42).toFixed(1)} ${Y(y).toFixed(1)}`}
+ s+=`<path class="f-b f-given" d="${d}L${R0} ${Y(ym)}Z"/><path class="f-b f-edge" d="${d}"/>`;
+ s+=`<text class="f-sm" x="${R0}" y="${Tp-14}">y₂ ~ N(0, 2)</text>`;
+ [-3,-2,-1,1,2,3].forEach(t=>s+=`<text class="f-sm f-num" x="${X(t)}" y="${Y(-ym)+14}" text-anchor="middle">${f(t)}</text>`);
+ [-4,-2,2,4].forEach(t=>s+=`<text class="f-sm f-num" x="${X(-xm)-5}" y="${Y(t)+4}" text-anchor="end">${f(t)}</text>`);
+ s+=`<text class="f-m halo" x="${X(xm)-4}" y="${Y(0)-5}" text-anchor="end">y<tspan class="f-up" style="font-size:11px" dy="3">1</tspan></text>`;
+ s+=`<text class="f-m halo" x="${X(0)+5}" y="${Y(ym)+14}">y<tspan class="f-up" style="font-size:11px" dy="3">2</tspan></text>`;
+ const i11=s22/det,i12=-s12/det,i22=s11/det;
+ root.innerHTML=side(`<div class="f-ttl">N(0, Σ): линии уровня и краевые</div>`+svg(W,H,s),
+  `<span class="mono">Σ = [[${f(s11)}, ${f(s12)}], [${f(s12)}, ${f(s22)}]]</span><br>σ₁ = ${f(s1,2)}, σ₂ = √${f(s22)} ≈ ${f(s2,2)}, <b>ρ ≈ ${f(rho,2)}</b><br><br>`+
+  `<b>det Σ</b> = σ₁²σ₂²(1 − ρ²) = ${f(s11*s22)} · ${f(1-rho*rho,2)} = <b>${f(det,2)}</b><br>`+
+  `<span class="mono">Σ⁻¹ ≈ [[${f(i11,2)}, ${f(i12,2)}], [${f(i12,2)}, ${f(i22,2)}]]</span><br><br>`+
+  `Линии уровня — эллипсы, где (y − μ)ᵀΣ⁻¹(y − μ) = 1, 4, 9. Внутри каждого — указанная доля вероятности, 1 − e<sup>−c²/2</sup>.<br><br>`+
+  `ρ &gt; 0 наклоняет эллипсы вдоль пунктирной главной оси. По краям — краевые плотности: они от ρ не зависят.`);
+}
+</script>

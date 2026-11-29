@@ -1,0 +1,90 @@
+<!doctype html><meta charset="utf-8">
+<!-- §7 figure: NB(r, p = r/(r+4)) → Pois(4) as r grows, the mean held at 4.
+     One file, mode from the iframe's data-mode: nb (stepper over r = 1, 2, 5, 20, 100).
+     Bars to scale, Pois(4) as ochre markers (as mix.html twoday). Style «Роли», kit/fig.css. Every number is computed here. -->
+<style>
+.cnt{min-width:64px}
+.thk{stroke-width:2.5px}
+.halo{paint-order:stroke;stroke:var(--background);stroke-width:3px;stroke-linejoin:round}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'nb';
+const lam=4;
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const root=document.getElementById('root');
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const lnF=(()=>{const t=[0];for(let i=1;i<=4000;i++)t[i]=t[i-1]+Math.log(i);return k=>t[k]})();
+const pPois=k=>Math.exp(-lam+k*Math.log(lam)-lnF(k));
+const ff=(x,d)=>x.toFixed(d).replace('.',',');        // fixed decimals, for numbers set side by side
+const sum=a=>a.reduce((s,v)=>s+v,0);
+// NB(r, p) pmf on 0…K by the recursion P(0) = p^r, P(k) = P(k−1)·(k+r−1)/k·(1−p)
+function nbTable(r,p,K=600){const t=[p**r];for(let k=1;k<=K;k++)t[k]=t[k-1]*(k+r-1)/k*(1-p);return t}
+
+// ---- stepper (as in flow.html)
+function stepper(S,fig){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ function draw(){
+  $('fig').innerHTML=fig(k);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+
+// ---- bars to scale (as in mix.html), with markers of a second pmf
+function bars({pmf,ks,x0=40,y0=22,h=150,bw,gap=4,ymax,xlab=[],mark=null}){
+ const H=y0+h,X=i=>x0+i*(bw+gap)+gap/2;let s='';
+ const ticks=ymax<=.25?[0,.1,.2]:ymax<=.5?[0,.2,.4]:[0,.4,.8];
+ for(const t of ticks){const y=H-t/ymax*h;s+=`<line class="f-guide" x1="${x0}" x2="${x0+ks.length*(bw+gap)}" y1="${y}" y2="${y}"/><text class="f-sm f-num" x="${x0-6}" y="${y+4}" text-anchor="end">${f(t,1)}</text>`;}
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+ks.length*(bw+gap)}" y1="${H}" y2="${H}"/>`;
+ ks.forEach((k,i)=>{
+  const v=pmf(k),bh=v/ymax*h,x=X(i);
+  if(bh>0){s+=`<rect class="f-a f-given" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;
+   s+=`<rect class="f-a f-edge" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;}
+  if(xlab.includes(k))s+=`<text class="f-m f-up f-num" x="${x+bw/2}" y="${H+16}" text-anchor="middle">${k}</text>`;
+ });
+ if(mark)ks.forEach((k,i)=>{const y=H-mark(k)/ymax*h,x=X(i);
+  s+=`<line class="f-b f-edge thk" x1="${x-2}" x2="${x+bw+2}" y1="${y}" y2="${y}"/><circle class="f-b f-obs" cx="${x+bw/2}" cy="${y}" r="3"/>`;});
+ return s;
+}
+const xname=(t,x,y)=>`<text class="f-m" x="${x}" y="${y}" text-anchor="end">${t}</text>`;
+function legend(lx,a,b){
+ return `<rect class="f-a f-given" x="${lx}" y="6" width="14" height="12"/><rect class="f-a f-edge" x="${lx}" y="6" width="14" height="12"/><text class="f-sm" x="${lx+20}" y="16">${a}</text>`+
+  `<line class="f-b f-edge thk" x1="${lx-1}" x2="${lx+15}" y1="30" y2="30"/><circle class="f-b f-obs" cx="${lx+7}" cy="30" r="3"/><text class="f-sm" x="${lx+20}" y="34">${b}</text>`;
+}
+// the two values of P(0): the bar's own (blue) right above the bar, the marker's (ochre) one line above it
+function p0labels({pmf,mark,x0,y0=22,h=150,bw,gap,ymax,dec=3}){
+ const H=y0+h,x=x0+gap/2+bw/2,top=H-Math.max(pmf(0),mark(0))/ymax*h;
+ return `<text class="f-sm f-num f-a halo" x="${x}" y="${top-6}" text-anchor="middle">${ff(pmf(0),dec)}</text>`+
+        `<text class="f-sm f-num f-b halo" x="${x}" y="${top-20}" text-anchor="middle">${ff(mark(0),dec)}</text>`;
+}
+
+if(mode=='nb'){
+ const rs=[1,2,5,20,100],ks=range(0,14),bw=18,gap=8,x0=40,ymax=.25,KM=600;
+ const pTab=range(0,KM).map(pPois);
+ const info=rs.map(r=>{const p=r/(r+lam),t=nbTable(r,p,KM);
+  const tv=(sum(t.map((v,k)=>Math.abs(v-pTab[k])))+Math.abs(1-sum(t))+Math.abs(1-sum(pTab)))/2;
+  const rest=1-sum(ks.map(k=>t[k]));
+  return {r,p,t,tv,rest,mean:r*(1-p)/p,vr:lam*(1+lam/r)}});
+ const S=info.map(o=>({t:`r = ${o.r}`,d:`p = r/(r + ${lam}) = ${f(o.p,3)}, среднее ${f(o.mean,2)}, Var = ${lam}(1 + ${lam}/r) = ${f(o.vr,2)}. `+
+  `P(Y = 0): NB ${ff(o.t[0],3)}, Pois ${ff(pTab[0],3)}.`+(o.rest>.005?` Правее ${ks[ks.length-1]} осталось ${ff(o.rest,3)}.`:'')+
+  ` Расстояние полной вариации ≈ <b>${ff(o.tv,3)}</b>.`}));
+ const W=x0+ks.length*(bw+gap)+10;
+ function fig(i){
+  const o=info[i],pmf=k=>o.t[k];
+  let s=bars({pmf,ks,x0,bw,gap,ymax,xlab:ks,mark:pPois});
+  s+=p0labels({pmf,mark:pPois,x0,bw,gap,ymax});
+  s+=legend(x0+9*(bw+gap),`NB(${o.r}; ${f(o.p,3)})`,`Pois(${lam})`);
+  s+=`<text class="f-sm" x="${x0+4*(bw+gap)}" y="16">расстояние до Pois</text><text class="f-hi f-st f-num" x="${x0+4*(bw+gap)}" y="34">≈ ${ff(o.tv,3)}</text>`;
+  return svg(W,204,s+xname('k',x0-4,188));
+ }
+ stepper(S,fig);
+}
+</script>

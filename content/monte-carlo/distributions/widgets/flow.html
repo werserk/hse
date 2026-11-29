@@ -79,9 +79,9 @@ if(mode=='q3'){
  const t3=E[2],g3=gaps.slice(0,3);
  const S=[
   {t:'Поток случаев',d:`За ${D} дня зарегистрировано ${N} случаев, в среднем ${f(N/D)} в день; каждый ● — момент регистрации.`},
-  {t:'Сколько случаев за день?',d:`Берём день 1 (подложка) и считаем ●: <b>${perDay[0]}</b>. В дни 2 и 3 — ${perDay[1]} и ${perDay[2]}.`},
-  {t:'Сколько ждать следующего случая?',d:`Промежутки между соседними ● — отрезки внизу. После ${iG}-го случая (${f2(E[iG-1])}) следующий пришёл в ${f2(E[iG])}: ждали <b>${f(r2(gaps[iG]),2)} дня</b>; первого с начала — ${f(gaps[0],2)}.`},
-  {t:'Когда наступит 3-й случай?',d:`Время до 3-го ● — сумма трёх первых промежутков: ${g3.map(g=>f(r2(g),2)).join(' + ')} = <b>${f(t3,2)} дня</b>.`}];
+  {t:'Сколько случаев за день?',d:`Берём день 1 (закрашен) и считаем ●: <b>${perDay[0]}</b>. В дни 2 и 3 — ${perDay[1]} и ${perDay[2]}.`},
+  {t:'Сколько ждать следующего случая?',d:`Промежутки между соседними ● — линии внизу. После ${iG}-го случая (${f2(E[iG-1])}) следующий пришёл в ${f2(E[iG])}: ждали <b>${f(r2(gaps[iG]),2)} дня</b>; первого с начала — ${f(gaps[0],2)}.`},
+  {t:'Когда наступит 3-й случай?',d:`Время до 3-го ● — время до первого случая и два промежутка между случаями: ${g3.map(g=>f(r2(g),2)).join(' + ')} = <b>${f(t3,2)} дня</b>.`}];
  const yG=74,W=tx(D)+118;
  function seg(a,b,cls,lab,row){
   let s=`<line class="${cls}" x1="${tx(a)+1}" x2="${tx(b)-1}" y1="${yG}" y2="${yG}"/>`;
@@ -121,15 +121,15 @@ if(mode=='chop'){
  const plen=n=>{const m=1440/n;return m>=60?`${f(m/60,1)} ч`:`${f(m,1)} мин`};
  const cnt=n=>{const c=Array(n).fill(0);ev.forEach(t=>c[Math.floor(t*n)]++);return c};
  const S=ns.map(n=>{const c=cnt(n),occ=c.filter(v=>v).length,mx=Math.max(...c);
-  return {t:`n = ${n}: кусок ${plen(n)}`,d:`p = λ/n = ${lam}/${n} = ${f(lam/n)}. Кусков со случаем — ${occ} из ${n}, а случаев ${ev.length}: `+
-   (mx>1?`${word[mx]} попали в один кусок (красная рамка).`:`в каждом куске не больше одного.`)}});
+  return {t:`n = ${n}: отрезок ${plen(n)}`,d:`p ≈ λ/n = ${lam}/${n} = ${f(lam/n)}. Отрезков со случаем — ${occ} из ${n}, а случаев ${ev.length}: `+
+   (mx>1?`${word[mx]} попали на один отрезок (красный контур).`:`на каждом отрезке не больше одного.`)}});
  function fig(k){
   const n=ns[k],c=cnt(n),w=DW1/n;let s='';
   if(n<=24)for(let i=1;i<n;i++)s+=`<line class="f-guide" x1="${x1(i/n)}" x2="${x1(i/n)}" y1="${yA-10}" y2="${yC+13}"/>`;
   s+=`<line class="f-axis" x1="${x1(0)}" x2="${x1(1)}" y1="${yA}" y2="${yA}"/>`;
   for(const d of [0,1])s+=`<line class="f-axis" x1="${x1(d)}" x2="${x1(d)}" y1="${yA-5}" y2="${yA+5}"/>`;
   s+=`<text class="f-sm f-num" x="${x1(0)}" y="${yA+18}" text-anchor="middle">0</text><text class="f-sm f-num" x="${x1(1)}" y="${yA+18}" text-anchor="middle">1 день</text>`;
-  s+=`<text class="f-lb" x="${x1(0)}" y="10">случаи</text><text class="f-lb" x="${x1(0)}" y="${yC+30}">куски</text>`;
+  s+=`<text class="f-lb" x="${x1(0)}" y="10">случаи</text><text class="f-lb" x="${x1(0)}" y="${yC+30}">отрезки</text>`;
   ev.forEach(t=>s+=`<circle class="f-ink f-obs ev" cx="${x1(t)}" cy="${yA}" r="${RV}"/>`);
   const rr=n<=5?9:n<=24?6:2;
   c.forEach((v,i)=>{const cx=x1((i+.5)/n);
@@ -170,7 +170,7 @@ if(mode=='lim'){
  const tv=n=>{const p=lam/n,K=Math.min(n,400);let s=0,sb=0,sp=0;
   for(let k=0;k<=K;k++){const b=pBin(n,p,k),q=pPois(k);s+=Math.abs(b-q);sb+=b;sp+=q}
   return (s+(1-sb)+(1-sp))/2};
- const S=ns.map(n=>({t:`n = ${n}`,d:`p = ${lam}/n = ${f(lam/n)}. P(k = 4): Bin ${f(pBin(n,lam/n,4))}, Pois ${f(pPois(4))}. Расстояние ½Σ|Bin − Pois| = <b>${f(tv(n),4)}</b>.`}));
+ const S=ns.map(n=>({t:`n = ${n}`,d:`p = ${lam}/n = ${f(lam/n)}. P(Y = 4): Bin ${f(pBin(n,lam/n,4))}, Pois ${f(pPois(4))}. Расстояние полной вариации ≈ <b>${f(tv(n),4)}</b>.`}));
  const W=x0+ks.length*(bw+gap)+10;
  function fig(i){
   const n=ns[i];
@@ -190,8 +190,8 @@ if(mode=='pois'){
  const W=x0+ks.length*(bw+gap)+10;
  const same=Math.abs(pPois(3)-pPois(4))<1e-12;
  root.innerHTML=side(svg(W,224,body+xname('k',x0-4,188)),
-  `Число случаев за день при λ = ${lam}.<br><br><b>P(0) = ${f(pPois(0))}</b>, <b>P(4) = ${f(pPois(4))}</b>${same?' — столько же, сколько P(3)':''}.<br><br>`+
-  `Красная рамка: <b>P(k ≥ 8) ≈ ${f(tail,3)}</b>.<br>Правее 12 осталось ${f(rest,4)}.<br><br>Среднее <b>${lam}</b>.`);
+  `Число случаев за день при λ = ${lam}.<br><br><b>P(Y = 0) = ${f(pPois(0))}</b>, <b>P(Y = 4) = ${f(pPois(4))}</b>${same?' — столько же, сколько P(Y = 3)':''}.<br><br>`+
+  `Красный контур: <b>P(Y ≥ 8) ≈ ${f(tail,3)}</b>.<br>Правее 12 осталось ${f(rest,4)}.<br><br>Среднее <b>${lam}</b>.`);
 }
 
 // ---- curves
@@ -236,7 +236,7 @@ if(mode=='exp'){
  s+=pl.tri(1/lam,`E = ${f(1/lam,2)} дня = ${f(24/lam)} ч`);
  root.innerHTML=side(svg(450,224,s),
   `Ожидание следующего случая, <b>λ = ${lam} в день</b>; плотность ${lam}e<sup>−${lam}t</sup>.<br><br>`+
-  `Подложка: ждать дольше ${f(c,2)} дня, <b>P = e<sup>−${f(lam*c)}</sup> ≈ ${f(P,3)}</b>.<br><br>Среднее 1/λ = <b>${f(1/lam,2)} дня</b> = ${f(24/lam)} ч.`);
+  `Закрашено: ждать дольше ${f(c,2)} дня, <b>P = e<sup>−${f(lam*c)}</sup> ≈ ${f(P,3)}</b>.<br><br>Среднее 1/λ = <b>${f(1/lam,2)} дня</b> = ${f(24/lam)} ч.`);
 }
 
 if(mode=='memo'){
@@ -247,11 +247,11 @@ if(mode=='memo'){
  s+=`<path class="f-a f-edge" d="${pl.line(dExp,0,1.25)}"/><path class="f-b f-edge thk" d="${pl.line(cond,s0,1.25)}"/>`;
  const pc=placer([[dExp,0,1.25],[cond,s0,1.25]],pl.X,pl.Y,pl.grid.concat(pl.vline(pl.X(s0),pl.H,pl.Y(4))));
  s+=`<text class="f-sm" x="${pl.X(s0)-6}" y="${pl.Y(4)+12}" text-anchor="end">s = ${f(s0,2)}</text>`;
- s+=pc('с нуля',pl.X(.2),pl.Y(2.6),{cls:'f-sm f-a'});
+ s+=pc('с момента 0',pl.X(.2),pl.Y(2.6),{cls:'f-sm f-a'});
  s+=pc(`после s без случаев`,pl.X(.8),pl.Y(2.9),{cls:'f-sm f-b'});
  root.innerHTML=side(svg(450,224,s),
-  `Уже ждали <b>s = ${f(s0,2)} дня</b> без случаев: так бывает с вероятностью e<sup>−${f(lam*s0)}</sup> ≈ ${f(Ps,3)} (подложка).<br><br>`+
-  `Дальнейшее ожидание распределено так же, как с нуля: P(ждать ещё больше ${f(c,2)} дня) = e<sup>−${f(lam*c)}</sup> ≈ <b>${f(P,3)}</b>.`);
+  `Уже ждали <b>s = ${f(s0,2)} дня</b> без случаев: так бывает с вероятностью e<sup>−${f(lam*s0)}</sup> ≈ ${f(Ps,3)} (закрашено).<br><br>`+
+  `Дальнейшее ожидание распределено так же, как с момента 0: P(ждать ещё больше ${f(c,2)} дня) = e<sup>−${f(lam*c)}</sup> ≈ <b>${f(P,3)}</b>.`);
 }
 
 // ---- gamma: time to the r-th case
@@ -274,7 +274,7 @@ if(mode=='gammar'){
  s+=pl.tri(R/lam,`E = ${f(R/lam,2)} дня`);
  root.innerHTML=side(svg(450,h+74,s),
   `Время до r-го случая, λ = ${lam} в день.<br><br>Средние r/λ:<br>`+rs.map(r=>`r = ${r}: ${r==R?'<b>':''}${f(r/lam,2)} дня${r==R?'</b>':''} = ${f(24*r/lam)} ч`).join('<br>')+
-  `<br><br>Подложка: 3-й случай не позже ${f(c,2)} дня, <b>P ≈ ${f(P,3)}</b>.`);
+  `<br><br>Закрашено: 3-й случай не позже ${f(c,2)} дня, <b>P ≈ ${f(P,3)}</b>.`);
 }
 
 if(mode=='gshape'){
@@ -287,10 +287,10 @@ if(mode=='gshape'){
  const pc=placer(ks.map(k=>[g(k),0,xm]),pl.X,pl.Y,pl.grid);
  const lim=[pl.X(0)+4,pl.Y(.4)+4,pl.X(xm),pl.H];
  s+=`<text class="f-sm" x="${pl.X(.3)}" y="${pl.Y(g(1)(0))-5}">1</text>`;   // at the start of the shape-1 curve, above the 0,2 line
- for(const [k,t] of [[20,4.75],[HI,6.2],[2,2.5]])s+=pc(k==20?`форма ${k}`:`${k}`,pl.X(t),pl.Y(g(k)(t)),{cls:k==HI?'f-sm f-a f-st':'f-sm',lim,a0:k==HI?0:80});
+ for(const [k,t] of [[20,4.75],[HI,6.2],[2,2.5]])s+=pc(`${k}`,pl.X(t),pl.Y(g(k)(t)),{cls:k==HI?'f-sm f-a f-st':'f-sm',lim,a0:k==HI?0:80});
  s+=pl.tri(mean,`E = ${mean}`);
  root.innerHTML=side(svg(450,224,s),
-  `Числа у кривых — форма. Среднее у всех <b>${mean} дней</b>: масштаб = ${mean}/форма.<br><br>`+
-  ks.map(k=>`${k==HI?'<b>':''}форма ${k}, масштаб ${f(mean/k,2)}${k==HI?'</b>':''}: пик ${f((k-1)*mean/k,2)}, σ/E = ${f(1/Math.sqrt(k),2)}`).join('<br>'));
+  `Числа у кривых — форма α. Среднее у всех <b>${mean} дней</b>: масштаб = ${mean}/форма.<br><br>`+
+  ks.map(k=>`${k==HI?'<b>':''}форма ${k}, масштаб ${f(mean/k,2)}${k==HI?'</b>':''}: мода ${f((k-1)*mean/k,2)}, коэф. вариации ${f(1/Math.sqrt(k),2)}`).join('<br>'));
 }
 </script>

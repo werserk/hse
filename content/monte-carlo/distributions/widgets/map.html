@@ -1,41 +1,53 @@
+<!doctype html><meta charset="utf-8">
+<!-- §8 figure: the map of the chapter's distributions and how one turns into another.
+     Three kinds of link: sum / special case / time — solid (text colour); limit — dashed (blue, f-a);
+     mixture — double line (ochre, f-b). Pois has two loops onto itself: a sum of independent ones, thinning.
+     Style «Роли», kit/fig.css. -->
 <style>
-.w{font-family:var(--font-sans)}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg text.nd{font-size:13px;font-weight:600;fill:var(--foreground)}
-.box{fill:var(--card);stroke:var(--border);stroke-width:1.2}
-.e{stroke:var(--muted-foreground);stroke-width:1.4;fill:none}
+.box{fill:var(--card);stroke:var(--border);stroke-width:1.2px}
 .lim{stroke-dasharray:5 4}
-.mx{stroke:var(--chart-1);stroke-width:4}
-.mxi{stroke:var(--background);stroke-width:1.4;fill:none}
-svg text.h{paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round}
-.ah{fill:var(--muted-foreground)}.ahm{fill:var(--chart-1)}
+.mx{stroke-width:4px}
+.mxi{fill:none;stroke:var(--background);stroke-width:1.4px}
+.halo{paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round}
 .lg{display:flex;gap:18px;font-size:12px;color:var(--muted-foreground);margin:0 0 6px 4px}
-.lg i{display:inline-block;width:26px;height:0;vertical-align:4px;margin-right:6px;border-top:1.5px solid var(--muted-foreground)}
+.lg i{display:inline-block;width:26px;height:0;vertical-align:4px;margin-right:6px}
 </style>
-<div class="w"><div class="lg"><span><i></i>сумма, частный случай, время</span><span><i style="border-top-style:dashed"></i>предел</span><span><i style="border-top:4px double var(--chart-1)"></i>смесь</span></div><svg id="s"></svg></div>
+<div class="lg"><span><i style="border-top:1.5px solid var(--foreground)"></i>сумма, частный случай, вопрос к схеме</span><span><i style="border-top:1.5px dashed var(--fig-a)"></i>предел</span><span><i style="border-top:4px double var(--fig-b)"></i>смесь</span></div>
+<div id="root"></div>
 <script>
-const W=720,H=410,bw=50,bh=15;
-const N={Bern:[70,75],Bin:[260,75],Mult:[460,75],BetaBin:[640,75],Geom:[70,205],NB:[260,205],Pois:[460,205],Norm:[640,205],Gamma:[260,330],Exp:[460,330]};
+const W=720,H=432,bw=50,bh=15;
+const N={Bern:[70,75],Bin:[260,75],Mult:[460,75],BetaBin:[640,75],Geom:[70,205],NB:[260,205],Pois:[460,205],Norm:[640,205],Gamma:[260,370],Exp:[460,370]};
 const lab={Bern:'Bern',Bin:'Bin',Mult:'Mult',BetaBin:'Beta-Bin',Geom:'Geom',NB:'NB',Pois:'Pois',Norm:'Normal',Exp:'Exp',Gamma:'Gamma'};
+// the segment between two boxes, cut at their borders
 function clip(a,b){const [x1,y1]=N[a],[x2,y2]=N[b],dx=x2-x1,dy=y2-y1,t=Math.min(bw/Math.abs(dx||1e-9),bh/Math.abs(dy||1e-9));return [x1+dx*t,y1+dy*t,x2-dx*t-Math.sign(dx)*2*(Math.abs(dx)>Math.abs(dy)?1:0),y2-dy*t-Math.sign(dy)*2*(Math.abs(dy)>=Math.abs(dx)?1:0)]}
-let s=`<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="ahm" d="M0 0L10 5L0 10z"/></marker></defs>`;
-let L='';
-const T=(x,y,t,anc='middle')=>{L+=`<text class="h" x="${x}" y="${y}" text-anchor="${anc}">${t}</text>`};
-function line(a,b,cls){const [x1,y1,x2,y2]=clip(a,b);s+=`<path class="e ${cls}" d="M${x1} ${y1}L${x2} ${y2}" marker-end="url(#a)"/>`}
-function mix(d){s+=`<path class="e mx" d="${d}"/><path class="mxi" d="${d}" marker-end="url(#m)"/>`}
-line('Bern','Bin','');T(165,68,'сумма n');
-line('Mult','Bin','');T(360,68,'склеить до 2');
-line('Bern','Geom','');T(78,144,'нули до','start');T(78,158,'первой «1»','start');
-line('Geom','NB','');T(165,198,'сумма r');
-line('Bin','Pois','lim');T(352,130,'n→∞, np→λ');
+const mk=(id,cls,sz)=>`<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="${sz}" markerHeight="${sz}" orient="auto-start-reverse"><path class="${cls} f-obs" d="M0 0L10 5L0 10z"/></marker>`;
+let s=`<defs>${mk('ai','f-ink',6)}${mk('aa','f-a',6)}${mk('ab','f-b',4)}</defs>`,L='';
+const T=(x,y,t,anc='middle')=>{L+=`<text class="f-sm halo" x="${x}" y="${y}" text-anchor="${anc}">${t}</text>`};
+const path=(d,kind)=>{s+=kind=='mix'?`<path class="f-b f-edge mx" d="${d}"/><path class="mxi" d="${d}" marker-end="url(#ab)"/>`
+ :`<path class="${kind=='lim'?'f-a f-edge lim':'f-ink f-edge'}" d="${d}" marker-end="url(#${kind=='lim'?'aa':'ai'})"/>`};
+function line(a,b,kind){const [x1,y1,x2,y2]=clip(a,b);path(`M${x1} ${y1}L${x2} ${y2}`,kind);return [x1,y1,x2,y2]}
+const atY=([x1,y1,x2,y2],y)=>x1+(x2-x1)*(y-y1)/(y2-y1);
+
+line('Bern','Bin');T(165,68,'сумма n');
+line('Mult','Bin');T(378,54,'объединить');T(378,68,'исходы');
+line('Bern','Geom');T(78,144,'неуспехи до','start');T(78,158,'первого успеха','start');
+line('Geom','NB');T(165,198,'сумма r');
+const bp=line('Bin','Pois','lim');T(atY(bp,146)-20,146,'n→∞, np→λ','end');T(atY(bp,160)-20,160,'(теорема Пуассона)','end');
 line('Bin','Norm','lim');T(552,170,'n→∞');
-line('NB','Pois','lim');T(360,198,'r→∞');T(360,224,'среднее λ');
+line('NB','Pois','lim');T(378,198,'r→∞, среднее λ');
 line('Pois','Norm','lim');T(550,198,'λ→∞');
-line('Pois','Exp','');T(468,272,'промежутки','start');
-line('Exp','Gamma','');T(360,323,'сумма n');
-s+=`<path class="e lim" d="M${N.Gamma[0]} ${N.Gamma[1]+bh}C${N.Gamma[0]} 400 ${N.Norm[0]} 400 ${N.Norm[0]} ${N.Norm[1]+bh+2}" marker-end="url(#a)"/>`;T(632,300,'α→∞','end');
-mix(`M${N.Bin[0]} ${N.Bin[1]-bh}C${N.Bin[0]} 12 ${N.BetaBin[0]} 12 ${N.BetaBin[0]} ${N.BetaBin[1]-bh-2}`);T(450,22,'p ~ Beta');
-mix(`M${N.Gamma[0]} ${N.Gamma[1]-bh}L${N.NB[0]} ${N.NB[1]+bh+2}`);T(268,262,'Pois с гамма-','start');T(268,276,'интенсивностью','start');T(268,290,'(Exp → Geom)','start');
-for(const k in N){const [x,y]=N[k];s+=`<rect class="box" x="${x-bw}" y="${y-bh}" width="${2*bw}" height="${2*bh}" rx="6"/><text class="nd" x="${x}" y="${y+4.5}" text-anchor="middle">${lab[k]}</text>`}
-const e=document.getElementById('s');e.setAttribute('viewBox',`0 0 ${W} ${H}`);e.setAttribute('width',W);e.setAttribute('height',H);e.innerHTML=s+L;
+line('Pois','Exp');T(468,300,'промежутки','start');
+line('Exp','Gamma');T(360,363,'сумма r');
+// Gamma(α) → Normal as α → ∞: a curve under the Exp box
+const [gx,gy]=N.Gamma,[nx,ny]=N.Norm;
+path(`M${gx} ${gy+bh}C${gx} ${H-2} ${nx} ${H-2} ${nx} ${ny+bh+2}`,'lim');T(nx-10,330,'α→∞','end');
+// mixtures
+path(`M${N.Bin[0]} ${N.Bin[1]-bh}C${N.Bin[0]} 12 ${N.BetaBin[0]} 12 ${N.BetaBin[0]} ${N.BetaBin[1]-bh-2}`,'mix');T(450,13,'p ~ Beta');
+path(`M${gx} ${gy-bh}L${N.NB[0]} ${N.NB[1]+bh+2}`,'mix');T(gx+8,300,'Pois с гамма-','start');T(gx+8,314,'интенсивностью','start');T(gx+8,328,'(при α = 1: Exp → Geom)','start');
+// Pois onto itself: the sum of independent Pois, and thinning
+const [px,py]=N.Pois,yb=py+bh;
+path(`M${px-32} ${yb}C${px-32} ${yb+50} ${px-100} ${yb+44} ${px-bw-2} ${py+6}`,'');T(px-82,252,'сумма','end');T(px-82,266,'независимых','end');
+path(`M${px+32} ${yb}C${px+32} ${yb+50} ${px+100} ${yb+44} ${px+bw+2} ${py+6}`,'mix');T(px+82,259,'прореживание','start');
+for(const k in N){const [x,y]=N[k];s+=`<rect class="box" x="${x-bw}" y="${y-bh}" width="${2*bw}" height="${2*bh}" rx="6"/><text class="f-st" x="${x}" y="${y+4.5}" text-anchor="middle">${lab[k]}</text>`}
+document.getElementById('root').innerHTML=`<svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s+L}</svg>`;
 </script>

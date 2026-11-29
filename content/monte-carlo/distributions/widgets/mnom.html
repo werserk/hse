@@ -1,0 +1,137 @@
+<!doctype html><meta charset="utf-8">
+<!-- §2 figures: the multinomial scheme. 10 new cases, each independently light (0.7), moderate (0.2) or severe (0.1).
+     One file, mode from the iframe's data-mode:
+       mult (stepper: one outcome row → the count vector (7, 2, 1) → merge two categories into Bin) ·
+       cov (400 simulated samples of (X1, X3), fixed seed: negative dependence).
+     ○ лёгкая, ◐ средняя (ochre), ● тяжёлая (blue). Style «Роли», kit/fig.css. Every number is computed here. -->
+<style>
+.cnt{min-width:64px}
+.thk{stroke-width:2.5px}
+.ev{stroke:var(--background);stroke-width:1px}
+.hol{fill:var(--background)}
+.halo{paint-order:stroke;stroke:var(--background);stroke-width:3px;stroke-linejoin:round}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'mult';
+const n=10,P=[.7,.2,.1];
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const sup=(s,e)=>s+String(e).replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);      // a power written with superscript digits
+const hi=t=>`<tspan class="f-hi" style="fill:var(--c)">${t}</tspan>`;
+const root=document.getElementById('root');
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const fact=k=>k<=1?1:k*fact(k-1);
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+const sum=a=>a.reduce((s,v)=>s+v,0);
+
+// a mark of category c (0 light, 1 moderate, 2 severe) centred at (x, y)
+function mark(c,x,y,r=9){
+ if(c==0)return `<circle class="hol" cx="${x}" cy="${y}" r="${r}"/><circle class="f-ink f-edge" cx="${x}" cy="${y}" r="${r}"/>`;
+ if(c==1)return `<circle class="hol" cx="${x}" cy="${y}" r="${r}"/><path class="f-b f-obs" d="M${x} ${y-r}A${r} ${r} 0 0 0 ${x} ${y+r}Z"/><circle class="f-b f-edge" cx="${x}" cy="${y}" r="${r}"/>`;
+ return `<circle class="f-a f-obs" cx="${x}" cy="${y}" r="${r}"/>`;
+}
+const cname=['лёгкая','средняя','тяжёлая'];
+
+// ---- stepper (as in flow.html)
+function stepper(S,fig){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ function draw(){
+  $('fig').innerHTML=fig(k);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+
+// ---- 1. one outcome row, its counts, and the merge into a binomial
+if(mode=='mult'){
+ const row=[0,0,1,0,2,0,0,1,0,0];                       // a fixed outcome: 7 light, 2 moderate, 1 severe
+ const cnt=[0,1,2].map(c=>row.filter(v=>v==c).length);
+ const coef=fact(n)/cnt.reduce((a,c)=>a*fact(c),1);
+ const one=cnt.reduce((a,c,i)=>a*P[i]**c,1);
+ const Pm=coef*one;
+ const q=P[1]+P[2],Cb=fact(n)/(fact(cnt[0])*fact(n-cnt[0])),Pb=Cb*P[0]**cnt[0]*q**(n-cnt[0]);
+ const sorted=[0,1,2].flatMap(c=>Array(cnt[c]).fill(c));
+ const DX=34,G=16,x0=24,yR=58,W=x0+(n-1)*DX+2*G+24;
+ const xs=(i,grp)=>x0+i*DX+(grp?G*(sorted[i]>=1)+G*(sorted[i]>=2):0);
+ const legend=()=>{let s='',x=x0-9;
+  P.forEach((p,c)=>{s+=mark(c,x+7,16,6.5)+`<text class="f-sm" x="${x+19}" y="20">${cname[c]} ${f(p,1)}</text>`;x+=110});return s};
+ const S=[
+  {t:'Исходы',d:`${n} новых случаев, каждый независимо: лёгкая с p₁ = ${f(P[0],1)}, средняя p₂ = ${f(P[1],1)}, тяжёлая p₃ = ${f(P[2],1)}. Один исход — строка из ${n} значков.`},
+  {t:'Счётчики',d:`Считаем значки каждого вида: X = (${cnt.join(', ')}). Последовательностей с такими счётчиками ${n}!/(${cnt.map(c=>c+'!').join('·')}) = ${coef}, у каждой вероятность ${f(P[0],1)}<sup>${cnt[0]}</sup>·${f(P[1],1)}<sup>${cnt[1]}</sup>·${f(P[2],1)} ≈ ${f(one,6)}. Итого P ≈ <b>${f(Pm,3)}</b>.`},
+  {t:'Объединим два исхода',d:`Средняя и тяжёлая — один исход «не лёгкая», p = ${f(P[1],1)} + ${f(P[2],1)} = ${f(q,1)}. Тогда X₁ ~ Bin(${n}; ${f(P[0],1)}): P(X₁ = ${cnt[0]}) = ${Cb}·${f(P[0],1)}<sup>${cnt[0]}</sup>·${f(q,1)}<sup>${n-cnt[0]}</sup> ≈ <b>${f(Pb,3)}</b>.`}];
+ function brace(a,b,y,lab,cls=''){
+  return `<path class="f-axis" d="M${a} ${y-4}V${y}H${b}V${y-4}"/><text class="f-st f-num${cls}" x="${(a+b)/2}" y="${y+16}" text-anchor="middle">${lab}</text>`;
+ }
+ function fig(k){
+  let s=legend();
+  if(k==0){
+   row.forEach((c,i)=>{s+=mark(c,xs(i),yR)+`<text class="f-sm f-num" x="${xs(i)}" y="${yR+26}" text-anchor="middle">${i+1}</text>`});
+   s+=`<text class="f-lb" x="${x0-9}" y="${yR+50}">номер случая</text>`;
+  }else{
+   sorted.forEach((c,i)=>s+=mark(c,xs(i,1),yR));
+   const ends=c=>{const ii=sorted.map((v,i)=>v==c?i:-1).filter(i=>i>=0);return [xs(ii[0],1)-10,xs(ii[ii.length-1],1)+10]};
+   if(k==1){
+    [0,1,2].forEach(c=>{const [a,b]=ends(c);s+=brace(a,b,yR+20,`X${'₁₂₃'[c]} = ${cnt[c]}`,c==1?' f-b':c==2?' f-a':'')});
+    s+=`<text class="f-st f-num" x="${x0-9}" y="${yR+74}">P(X = (${cnt.join(', ')})) = ${coef} · ${sup(f(P[0],1),cnt[0])} · ${sup(f(P[1],1),cnt[1])} · ${f(P[2],1)} ≈ ${hi(f(Pm,3))}</text>`;
+   }else{
+    const [a]=ends(0),[,e0]=ends(0),[b]=ends(1),[,e]=ends(2);
+    s+=`<rect class="f-ink f-edge" x="${b-4}" y="${yR-15}" width="${e-b+8}" height="30" rx="8"/>`;
+    s+=brace(a,e0,yR+20,`X₁ = ${cnt[0]}`)+brace(b-4,e+4,yR+20,`не лёгких ${n-cnt[0]}`);
+    s+=`<text class="f-st f-num" x="${x0-9}" y="${yR+74}">P(X₁ = ${cnt[0]}) = ${Cb} · ${sup(f(P[0],1),cnt[0])} · ${sup(f(q,1),n-cnt[0])} ≈ ${hi(f(Pb,3))}</text>`;
+   }
+  }
+  return svg(W,yR+84,s);
+ }
+ stepper(S,fig);
+}
+
+// ---- 2. 400 simulated samples of (X1, X3): more light cases, fewer severe
+if(mode=='cov'){
+ const M=400;
+ let seed=20261129;                                   // mulberry32, fixed seed
+ const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296};
+ const smp=range(1,M).map(()=>{const c=[0,0,0];for(let i=0;i<n;i++){const u=rnd();c[u<P[0]?0:u<P[0]+P[1]?1:2]++}return c});
+ const jit=smp.map(()=>[(rnd()-.5)*.64,(rnd()-.5)*.64]);
+ const x1=smp.map(c=>c[0]),x3=smp.map(c=>c[2]);
+ const mx=sum(x1)/M,my=sum(x3)/M;
+ const cov=sum(x1.map((v,i)=>(v-mx)*(x3[i]-my)))/(M-1);
+ const sx=Math.sqrt(sum(x1.map(v=>(v-mx)**2))/(M-1)),sy=Math.sqrt(sum(x3.map(v=>(v-my)**2))/(M-1));
+ const covT=-n*P[0]*P[2],rhoT=-Math.sqrt(P[0]*P[2]/((1-P[0])*(1-P[2])));
+ const xlo=Math.min(3,Math.min(...x1)-1),xhi=n,yhi=Math.max(5,Math.max(...x3)+1);
+ const x0=40,y0=24,ux=34,uy=30,w=(xhi-xlo+1)*ux,h=yhi*uy+uy/2,H=y0+h;
+ const X=v=>x0+(v-xlo+.5)*ux,Y=v=>H-(v+.5)*uy;
+ let s='';
+ for(let v=0;v<=yhi-1;v++)s+=`<text class="f-sm f-num" x="${x0-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ for(let v=xlo;v<=xhi;v++)s+=`<line class="f-axis" x1="${X(v)}" x2="${X(v)}" y1="${H}" y2="${H+4}"/><text class="f-sm f-num" x="${X(v)}" y="${H+16}" text-anchor="middle">${v}</text>`;
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${H}" y2="${H}"/><line class="f-axis" x1="${x0}" x2="${x0}" y1="${y0}" y2="${H}"/>`;
+ // the means of X1 and X3
+ const EX1=n*P[0],EX3=n*P[2];
+ s+=`<line class="f-guide" x1="${X(EX1)}" x2="${X(EX1)}" y1="${y0}" y2="${H}"/><line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(EX3)}" y2="${Y(EX3)}"/>`;
+ smp.forEach((c,i)=>s+=`<circle class="f-a f-obs" opacity=".4" cx="${(X(c[0]+jit[i][0])).toFixed(1)}" cy="${(Y(c[2]+jit[i][1])).toFixed(1)}" r="2.4"/>`);
+ // the line of means: E(X3 | X1 = x) = (n − x) p3/(p2 + p3), and the sample means per column
+ const cm=x=>(n-x)*P[2]/(P[1]+P[2]);
+ s+=`<line class="f-b f-edge thk" x1="${X(xlo-.4)}" y1="${Y(cm(xlo-.4))}" x2="${X(xhi+.4)}" y2="${Y(cm(xhi+.4))}"/>`;
+ for(let v=xlo;v<=xhi;v++){const ii=x1.map((u,i)=>u==v?i:-1).filter(i=>i>=0);
+  if(ii.length>=5){const m=sum(ii.map(i=>x3[i]))/ii.length;s+=`<circle class="f-b f-obs ev" cx="${X(v)}" cy="${Y(m)}" r="4"/>`}}
+ s+=`<text class="f-sm" x="${X(EX1)}" y="${y0-8}" text-anchor="middle">E X₁ = ${f(EX1,2)}</text>`;
+ s+=`<text class="f-sm" x="${x0+w+6}" y="${Y(EX3)+4}">E X₃ = ${f(EX3,2)}</text>`;
+ s+=`<text class="f-m" x="${x0+w+8}" y="${H+4}">X<tspan class="f-up" style="font-size:11px" dy="3">1</tspan></text>`;
+ s+=`<text class="f-m" x="${x0-6}" y="${y0-8}" text-anchor="end">X<tspan class="f-up" style="font-size:11px" dy="3">3</tspan></text>`;
+ // legend
+ const lx=x0+w+70;
+ s+=`<circle class="f-a f-obs" opacity=".6" cx="${lx+7}" cy="${y0+8}" r="3"/><text class="f-sm" x="${lx+18}" y="${y0+12}">один розыгрыш</text>`;
+ s+=`<line class="f-b f-edge thk" x1="${lx-1}" x2="${lx+15}" y1="${y0+28}" y2="${y0+28}"/><circle class="f-b f-obs" cx="${lx+7}" cy="${y0+28}" r="3.5"/><text class="f-sm" x="${lx+18}" y="${y0+32}">среднее X₃</text><text class="f-sm" x="${lx+18}" y="${y0+46}">при данном X₁</text>`;
+ s+=`<text class="f-hi f-st f-num" x="${lx}" y="${y0+76}">ρ ≈ ${f(rhoT,2)}</text>`;
+ root.innerHTML=side(svg(lx+100,H+26,s),
+  `${M} розыгрышей по ${n} случаев (точки чуть разнесены). Лёгких больше — тяжёлым остаётся меньше мест.<br><br>`+
+  `Cov(X₁, X₃) = −n p₁ p₃ = <b>${f(covT,2)}</b><br>(по розыгрышам ${f(cov,2)}).<br>`+
+  `ρ = −√(p₁p₃ / ((1 − p₁)(1 − p₃))) ≈ <b>${f(rhoT,2)}</b><br>(по розыгрышам ${f(cov/(sx*sy),2)}).`);
+}
+</script>

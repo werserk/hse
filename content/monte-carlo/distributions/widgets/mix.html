@@ -1,0 +1,194 @@
+<!doctype html><meta charset="utf-8">
+<!-- §5 figures: mixtures, a distribution whose parameter is itself random. Continues the flow of §3 (λ = 4 a day).
+     One file, mode from the iframe's data-mode:
+       twoday (½·Pois(2) + ½·Pois(6) vs Pois(4)) · thin (the §3 flow, each case registered with p = 0.75) ·
+       od (Pois(4) and NB(2; 1/3) on one scale) · lam (Gamma(2, 2) density of a day's intensity) ·
+       beta (Beta(2, 8) density of a patient's infection probability) · bb (beta-binomial(5; 2, 8) vs Bin(5; 0.2)).
+     Bars and curves are to scale. Style «Роли», kit/fig.css. Every number is computed here. -->
+<style>
+.thk{stroke-width:2.5px}
+.ev{stroke:var(--background);stroke-width:1px}
+.hol{fill:var(--background)}
+.halo{paint-order:stroke;stroke:var(--background);stroke-width:3px;stroke-linejoin:round}
+.ldr{fill:none;stroke:var(--muted-foreground);stroke-width:1px}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'twoday';
+const lam=4;
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const root=document.getElementById('root');
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const lnF=(()=>{const t=[0];for(let i=1;i<=4000;i++)t[i]=t[i-1]+Math.log(i);return k=>t[k]})();
+const C=(n,k)=>Math.exp(lnF(n)-lnF(k)-lnF(n-k));
+const pPois=(l,k)=>Math.exp(-l+k*Math.log(l)-lnF(k));
+const pBin=(n,p,k)=>k>n?0:C(n,k)*p**k*(1-p)**(n-k);
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+const sum=a=>a.reduce((s,v)=>s+v,0);
+// moments of a pmf on 0…K (K large enough that the rest is negligible)
+const moments=(pmf,K=400)=>{let m=0,m2=0;for(let k=0;k<=K;k++){const v=pmf(k);m+=k*v;m2+=k*k*v}return {E:m,Var:m2-m*m}};
+const tailGe=(pmf,a)=>1-sum(range(0,a-1).map(pmf));
+
+// ---- bars to scale (as in flow.html), with optional markers of a second pmf
+function bars({pmf,ks,x0=40,y0=22,dec=4,h=150,bw,gap=4,ymax,hi=[],mean,lab=[],labStart=[],xlab=[],mark=null}){
+ const H=y0+h,X=i=>x0+i*(bw+gap)+gap/2;let s='';
+ const ticks=ymax<=.25?[0,.1,.2]:ymax<=.5?[0,.2,.4]:[0,.4,.8];
+ for(const t of ticks){const y=H-t/ymax*h;s+=`<line class="f-guide" x1="${x0}" x2="${x0+ks.length*(bw+gap)}" y1="${y}" y2="${y}"/><text class="f-sm f-num" x="${x0-6}" y="${y+4}" text-anchor="end">${f(t,1)}</text>`;}
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+ks.length*(bw+gap)}" y1="${H}" y2="${H}"/>`;
+ ks.forEach((k,i)=>{
+  const v=pmf(k),bh=v/ymax*h,x=X(i);
+  if(bh>0){s+=`<rect class="f-a f-given" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;
+   s+=`<rect class="f-a f-edge" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;}
+  if(hi.includes(k))s+=`<rect class="f-ans" x="${x-1}" y="${H-bh-1}" width="${bw+2}" height="${bh+2}"/>`;
+  if(lab.includes(k)){const st=labStart.includes(k);s+=`<text class="f-sm f-num${hi.includes(k)?' f-hi':''}" x="${st?x:x+bw/2}" y="${H-bh-6}" text-anchor="${st?'start':'middle'}">${f(v,dec)}</text>`;}
+  if(xlab.includes(k))s+=`<text class="f-m f-up f-num" x="${x+bw/2}" y="${H+16}" text-anchor="middle">${k}</text>`;
+ });
+ if(mark)ks.forEach((k,i)=>{const y=H-mark(k)/ymax*h,x=X(i);
+  s+=`<line class="f-b f-edge thk" x1="${x-2}" x2="${x+bw+2}" y1="${y}" y2="${y}"/><circle class="f-b f-obs" cx="${x+bw/2}" cy="${y}" r="3"/>`;});
+ if(mean!=null){const xm=X(mean-ks[0])+bw/2;
+  s+=`<path class="f-ink f-obs" d="M${xm} ${H+22} l-6 10 h12 z"/><text class="f-lb" x="${xm}" y="${H+46}" text-anchor="middle">E = ${f(mean,2)}</text>`;}
+ return s;
+}
+const xname=(t,x,y)=>`<text class="f-m" x="${x}" y="${y}" text-anchor="end">${t}</text>`;
+// legend: a blue bar and an ochre marker, top right
+function legend(lx,a,b){
+ return `<rect class="f-a f-given" x="${lx}" y="6" width="14" height="12"/><rect class="f-a f-edge" x="${lx}" y="6" width="14" height="12"/><text class="f-sm" x="${lx+20}" y="16">${a}</text>`+
+  `<line class="f-b f-edge thk" x1="${lx-1}" x2="${lx+15}" y1="30" y2="30"/><circle class="f-b f-obs" cx="${lx+7}" cy="30" r="3"/><text class="f-sm" x="${lx+20}" y="34">${b}</text>`;
+}
+// the two values of P(0): the bar's own (blue) right above the bar, the marker's (ochre) one line above it
+function p0labels({pmf,mark,x0,y0=22,h=150,bw,gap,ymax,dec=3}){
+ const H=y0+h,x=x0+gap/2+bw/2,top=H-Math.max(pmf(0),mark(0))/ymax*h;
+ return `<text class="f-sm f-num f-a halo" x="${x}" y="${top-6}" text-anchor="middle">${f(pmf(0),dec)}</text>`+
+        `<text class="f-sm f-num f-b halo" x="${x}" y="${top-20}" text-anchor="middle">${f(mark(0),dec)}</text>`;
+}
+
+// ---- 1. half the days calm, half with an outbreak
+if(mode=='twoday'){
+ const l1=2,l2=6,w=.5,ks=range(0,14),bw=18,gap=8,x0=40,K=8;
+ const mix=k=>w*pPois(l1,k)+(1-w)*pPois(l2,k),one=k=>pPois(lam,k);
+ const mM=moments(mix),mP=moments(one);
+ let s=bars({pmf:mix,ks,x0,bw,gap,ymax:.25,xlab:ks,mean:mM.E,mark:one});
+ s+=p0labels({pmf:mix,mark:one,x0,bw,gap,ymax:.25});
+ s+=legend(x0+9*(bw+gap),`½·Pois(${l1}) + ½·Pois(${l2})`,`Pois(${lam})`);
+ const W=x0+ks.length*(bw+gap)+10;
+ root.innerHTML=side(svg(W,224,s+xname('k',x0-4,188)),
+  `Случаев за день.<br>Половина дней спокойные: λ = ${l1}.<br>Половина со вспышкой: λ = ${l2}.<br><br>`+
+  `Среднее у обоих <b>${f(mM.E,2)}</b>.<br>`+
+  `Var: <b>${f(mM.Var,2)}</b> у смеси, ${f(mP.Var,2)} у Pois(${lam}).<br>`+
+  `P(0): <b>${f(mix(0),3)}</b> и ${f(one(0),3)}.<br>`+
+  `P(k ≥ ${K}): <b>${f(tailGe(mix,K),3)}</b> и ${f(tailGe(one,K),3)}.`);
+}
+
+// ---- 2. thinning the §3 flow: each case gets into the statistics with probability p
+if(mode=='thin'){
+ const E=[0.12,0.31,0.47,0.58,0.86,1.20,1.66,1.93,2.08,2.35,2.41,2.70],D=3,N=E.length,p=.75;
+ const miss=[2,6,11];                     // cases that did not get into the statistics (fixed)
+ const day=t=>Math.floor(t);
+ const perDay=range(0,D-1).map(d=>E.filter(t=>day(t)==d).length);
+ const regDay=range(0,D-1).map(d=>E.filter((t,i)=>day(t)==d&&!miss.includes(i)).length);
+ const DW=120,L=12,tx=t=>L+t*DW,RV=4.5,yAx=40;
+ let s='';
+ for(let d=0;d<D;d++)s+=`<text class="f-lb" x="${tx(d+.5)}" y="14" text-anchor="middle">день ${d+1}</text>`;
+ for(let d=1;d<D;d++)s+=`<line class="f-guide" x1="${tx(d)}" x2="${tx(d)}" y1="22" y2="${yAx+12}"/>`;
+ s+=`<line class="f-axis" x1="${tx(0)}" x2="${tx(D)}" y1="${yAx}" y2="${yAx}"/>`;
+ for(const d of [0,D])s+=`<line class="f-axis" x1="${tx(d)}" x2="${tx(d)}" y1="${yAx-5}" y2="${yAx+5}"/>`;
+ for(let d=0;d<=D;d++)s+=`<text class="f-sm f-num" x="${tx(d)}" y="${yAx+18}" text-anchor="middle">${d}</text>`;
+ E.forEach((t,i)=>s+=miss.includes(i)
+  ?`<circle class="hol" cx="${tx(t)}" cy="${yAx}" r="${RV}"/><circle class="f-ink f-edge" cx="${tx(t)}" cy="${yAx}" r="${RV}"/>`
+  :`<circle class="f-ink f-obs ev" cx="${tx(t)}" cy="${yAx}" r="${RV}"/>`);
+ s+=`<text class="f-lb" x="${tx(D)+10}" y="${yAx+4}">t, дни</text>`;
+ const yR=[80,102];
+ perDay.forEach((c,d)=>s+=`<text class="f-st f-num" x="${tx(d+.5)}" y="${yR[0]}" text-anchor="middle">${c}</text>`);
+ regDay.forEach((c,d)=>s+=`<text class="f-st f-num" x="${tx(d+.5)}" y="${yR[1]}" text-anchor="middle">${c}</text>`);
+ s+=`<text class="f-lb" x="${tx(D)+10}" y="${yR[0]}">все случаи</text><text class="f-lb" x="${tx(D)+10}" y="${yR[1]}">в статистике</text>`;
+ const nReg=sum(regDay);
+ root.innerHTML=side(svg(tx(D)+104,110,s),
+  `Каждый случай попадает в статистику с вероятностью <b>p = ${f(p,2)}</b>: ● попал, ○ нет.<br><br>`+
+  `По дням: ${regDay.join(', ')} — всего ${nReg} из ${N}.<br>`+
+  `В среднем <b>${f(p,2)} · ${lam} = ${f(p*lam,2)}</b> в день.`);
+}
+
+// ---- 3. same mean, different spread: Pois(4) and NB(2; 1/3) on one scale
+if(mode=='od'){
+ const r=2,p=1/3,ks=range(0,15),bw=12,gap=4,x0=34,h=130,y0=8,K=8;
+ const nb=k=>C(k+r-1,r-1)*p**r*(1-p)**k,one=k=>pPois(lam,k);
+ const hi=[0,...ks.filter(k=>k>=K)];
+ function panel(pmf,ttl){
+  const m=moments(pmf);
+  const s=bars({pmf,ks,x0,bw,gap,ymax:.25,h,y0,xlab:[0,4,8,12,15],mean:m.E,hi});
+  const note=`E = ${f(m.E,2)}, <b>Var = ${f(m.Var,2)}</b><br>P(0) = <b>${f(pmf(0),3)}</b><br>P(k ≥ ${K}) = <b>${f(tailGe(pmf,K),3)}</b>`;
+  return `<div><div class="f-ttl">${ttl}</div>${svg(x0+ks.length*(bw+gap)+14,y0+h+52,s+xname('k',x0-4,y0+h+16))}<p class="f-side" style="border:0;padding:0;margin:4px 0 0">${note}</p></div>`;
+ }
+ root.innerHTML=`<div style="display:grid;grid-template-columns:repeat(2,max-content);gap:32px">`+
+  panel(one,`Pois(${lam}): λ одна на все дни`)+
+  panel(nb,`NB(r = ${r}; p = 1/3): λ у дней разная`)+`</div>`;
+}
+
+// ---- curves (as in flow.html)
+function plot({x0=40,y0=22,w=360,h=150,xmax,ymax,xt,yt,xd=2,yd=1,xunit=''}){
+ const X=t=>x0+t/xmax*w,Y=v=>y0+h-v/ymax*h,H=y0+h;let s='';
+ for(const t of yt){s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(t)+4}" text-anchor="end">${f(t,yd)}</text>`;}
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${H}" y2="${H}"/>`;
+ for(const t of xt)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${H}" y2="${H+4}"/><text class="f-sm f-num" x="${X(t)}" y="${H+16}" text-anchor="middle">${f(t,xd)}</text>`;
+ if(xunit)s+=`<text class="f-lb" x="${x0+w+8}" y="${H+4}">${xunit}</text>`;
+ const line=(fn,a,b,m=240)=>{let d='';for(let i=0;i<=m;i++){const t=a+(b-a)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(fn(t)).toFixed(2)}return d};
+ const area=(fn,a,b,m=240)=>line(fn,a,b,m)+`L${X(b).toFixed(2)} ${H}L${X(a).toFixed(2)} ${H}Z`;
+ const tri=(t,lab)=>`<path class="f-ink f-obs" d="M${X(t)} ${H+22} l-6 10 h12 z"/><text class="f-lb" x="${X(t)}" y="${H+46}" text-anchor="middle">${lab}</text>`;
+ return {X,Y,H,s,line,area,tri};
+}
+// numeric integral (Simpson) for probabilities under a density
+const integ=(fn,a,b,m=4000)=>{const hh=(b-a)/m;let s=fn(a)+fn(b);for(let i=1;i<m;i++)s+=(i%2?4:2)*fn(a+i*hh);return s*hh/3};
+
+// ---- 4. a day's intensity is random: Gamma(shape 2, scale 2)
+if(mode=='lam'){
+ const sh=2,sc=2,xm=16,lo=2,up=6;
+ const g=x=>x<=0?0:Math.exp((sh-1)*Math.log(x)-x/sc-lnF(sh-1)-sh*Math.log(sc));
+ const pl=plot({xmax:xm,ymax:.25,yt:[0,.1,.2],xt:range(0,8).map(i=>2*i),xd:0,yd:1,xunit:'λ'});
+ const Pl=integ(g,0,lo),Pu=1-integ(g,0,up);
+ const mean=sh*sc,vr=sh*sc*sc;
+ let s=pl.s+`<path class="f-a f-given" d="${pl.area(g,0,lo)}"/><path class="f-a f-given" d="${pl.area(g,up,xm)}"/>`;
+ s+=`<path class="f-a f-edge thk" d="${pl.line(g,0,xm,400)}"/>`;
+ // tail probabilities written inside their shaded areas
+ s+=`<text class="f-st f-num" x="${pl.X(1.2)}" y="${pl.Y(.012)}" text-anchor="middle">${f(Pl,3)}</text>`;
+ s+=`<text class="f-st f-num" x="${pl.X(6.9)}" y="${pl.Y(.012)}" text-anchor="middle">${f(Pu,3)}</text>`;
+ s+=pl.tri(mean,`E = ${f(mean,2)}`);
+ root.innerHTML=side(svg(450,224,s),
+  `λ — интенсивность дня, случаев в день.<br><br>В среднем <b>${f(mean,2)}</b>, у разных дней разная: <b>Var = ${f(vr,2)}</b>.<br><br>`+
+  `Подложка: P(λ &lt; ${lo}) ≈ <b>${f(Pl,3)}</b>, P(λ &gt; ${up}) ≈ <b>${f(Pu,3)}</b>.`);
+}
+
+// ---- 5. a patient's infection probability is random: Beta(2, 8)
+if(mode=='beta'){
+ const a=2,b=8,c=.4;
+ const B=lnF(a-1)+lnF(b-1)-lnF(a+b-1);           // ln B(a, b) for integer a, b
+ const d=y=>y<=0||y>=1?0:Math.exp((a-1)*Math.log(y)+(b-1)*Math.log(1-y)-B);
+ const pl=plot({xmax:1,ymax:4,yt:[0,1,2,3,4],xt:[0,.2,.4,.6,.8,1],xd:1,yd:0,xunit:'y'});
+ const P=1-integ(d,0,c),mean=a/(a+b);
+ let s=pl.s+`<path class="f-a f-given" d="${pl.area(d,c,1)}"/><path class="f-a f-edge thk" d="${pl.line(d,0,1,400)}"/>`;
+ const at=[pl.X(.47),pl.Y(d(.47)*.4)],tt=[pl.X(.56),pl.Y(1.3)];
+ s+=`<line class="ldr" x1="${at[0]}" y1="${at[1]}" x2="${tt[0]-2}" y2="${tt[1]+3}"/>`;
+ s+=`<text class="f-st f-num" x="${tt[0]}" y="${tt[1]}">${f(P,3)}</text>`;
+ s+=pl.tri(mean,`E = ${f(mean,2)}`);
+ root.innerHTML=side(svg(450,224,s),
+  `y — вероятность заразить контакт, у разных заболевших разная.<br><br>Среднее <b>${f(mean,2)}</b>.<br><br>`+
+  `Подложка: P(y &gt; ${f(c,1)}) ≈ <b>${f(P,3)}</b>.`);
+}
+
+// ---- 6. n = 5 contacts: beta-binomial(5; 2, 8) vs Bin(5; 0.2)
+if(mode=='bb'){
+ const n=5,a=2,b=8,p=a/(a+b),ks=range(0,n),bw=34,gap=10,x0=40;
+ const lnB=(x,y)=>lnF(x-1)+lnF(y-1)-lnF(x+y-1);
+ const bb=k=>C(n,k)*Math.exp(lnB(a+k,b+n-k)-lnB(a,b)),bin=k=>pBin(n,p,k);
+ const mB=moments(bb,n),mN=moments(bin,n);
+ let s=bars({pmf:bb,ks,x0,bw,gap,ymax:.5,xlab:ks,mean:mB.E,mark:bin});
+ s+=p0labels({pmf:bb,mark:bin,x0,bw,gap,ymax:.5});
+ const W=x0+ks.length*(bw+gap)+150;
+ s+=legend(x0+ks.length*(bw+gap)+12,'бета-биномиальное',`Bin(${n}; ${f(p,1)})`);
+ root.innerHTML=side(svg(W,224,s+xname('k',x0-4,188)),
+  `Заразившихся среди <b>n = ${n}</b> контактов.<br><br>`+
+  `Среднее у обоих <b>${f(mB.E,2)}</b>.<br>`+
+  `Var: <b>${f(mB.Var,2)}</b> у смеси, ${f(mN.Var,2)} у Bin.<br>`+
+  `P(0): <b>${f(bb(0),3)}</b> и ${f(bin(0),3)}.`);
+}
+</script>
