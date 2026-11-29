@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 10.1 (static): sufficiency. Five of the C(10, 3) = 120 toss sequences with 3 heads in 10 (D₁₀ first), each a toss
+     strip (data role f-b: H solid, T tint); lines converge to one point s(D) = (n_h, n_t) = (3, 7); from it one
+     likelihood curve θ³(1−θ)⁷ (f-b line, to scale, y ticks labelled) shared by all of them.
+     Every number is computed here. Style «Роли», kit/fig.css. -->
+<style>
+.thk{stroke-width:2.5px}
+</style>
+<div id="root"></div>
+<script>
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const fx=(x,d)=>x.toFixed(d).replace('.',',').replace('-','−');
+const SUP={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const sup=n=>String(n).split('').map(c=>SUP[c]).join('');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ω]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+const Cn=(n,k)=>{let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r)};
+const root=document.getElementById('root');
+
+// ---- data: D₁₀ and four other sequences with the same counts
+const SEQ=['HTTTHTTTHT','HHHTTTTTTT','TTTTTTTHHH','THTHTHTTTT','TTHTTTTHTH'];
+const cnt=s=>[[...s].filter(c=>c=='H').length,[...s].filter(c=>c=='T').length];
+const [nh,nt]=cnt(SEQ[0]),n=nh+nt;
+if(!SEQ.every(s=>{const [a,b]=cnt(s);return a==nh&&b==nt}))throw new Error('sequences must share (n_h, n_t)');
+const total=Cn(n,nh),ah=2,at=2;
+const lik=t=>t**nh*(1-t)**nt,tM=nh/n,lmax=lik(tM);
+
+// ---- geometry
+const W=400,cw=11,sx=34,sy=30,rh=28,P=[190,sy+2*rh+5];
+let s='';
+SEQ.forEach((q,r)=>{const y=sy+r*rh;
+ [...q].forEach((c,i)=>s+=`<rect class="f-b ${c=='H'?'f-obs':'f-given'}" x="${sx+i*cw}" y="${y}" width="${cw-2}" height="11" rx="2"/>`);
+ s+=`<line class="f-guide" x1="${sx+n*cw+4}" y1="${y+5.5}" x2="${P[0]-6}" y2="${P[1]}"/>`;
+});
+s+=`<text class="f-m" x="${sx-6}" y="${sy+10}" text-anchor="end">${mt('D₁₀')}</text>`;
+s+=`<text class="f-sm" x="${sx}" y="${sy+SEQ.length*rh+6}">… ещё ${total-SEQ.length} последовательностей с ${nh} H</text>`;
+s+=`<text class="f-sm" x="${sx}" y="${sy-10}">▮ H  ▯ T</text>`;
+// the statistic
+s+=`<circle class="f-ink f-obs" cx="${P[0]}" cy="${P[1]}" r="5"/>`;
+s+=`<text class="f-m" x="${P[0]-6}" y="${P[1]-14}">${mt(`s(D) = (${nh}, ${nt})`)}</text>`;
+// the likelihood plot
+const x0=300,w=90,y0=34,h=92,ymax=.0025,X=t=>x0+t*w,Y=v=>y0+h-v/ymax*h,H=y0+h;
+s+=`<line class="f-axis" x1="${P[0]+8}" y1="${P[1]}" x2="${x0-50}" y2="${P[1]}"/><path class="f-ink f-obs" d="M${x0-44} ${P[1]} l-8 -4 v8 z"/>`;
+for(const t of [0,.002])s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${x0-5}" y="${Y(t)+4}" text-anchor="end">${t?fx(t,3):'0'}</text>`;
+s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${H}" y2="${H}"/><line class="f-axis" x1="${x0}" x2="${x0}" y1="${y0}" y2="${H}"/>`;
+for(const t of [0,1])s+=`<text class="f-sm f-num" x="${X(t)}" y="${H+15}" text-anchor="middle">${t}</text>`;
+s+=`<text class="f-m" x="${X(.5)}" y="${H+17}" text-anchor="middle">θ</text>`;
+let d='';for(let i=0;i<=200;i++){const t=i/200;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(lik(t)).toFixed(2)}
+s+=`<path class="f-b f-edge thk" d="${d}"/>`;
+s+=`<text class="f-m" x="${x0+w}" y="${y0-12}" text-anchor="end">${mt(`θ${sup(nh)}(1 − θ)${sup(nt)}`)}</text>`;
+
+root.innerHTML=`<div class="f-g"><div>${svg(W,sy+SEQ.length*rh+14,s)}</div><div class="f-side">`+
+ `Из 2<sup>${n}</sup> = ${2**n} последовательностей у <b>${total}</b> = C(${n}, ${nh}) ровно ${nh} «головы». Здесь ${SEQ.length} из них, первая — <i>D</i><sub>10</sub>.<br><br>`+
+ `Все сводятся к одной точке <i>s</i>(<i>D</i>) = (<i>n</i><sub>h</sub>, <i>n</i><sub>t</sub>) = (${nh}, ${nt}).<br><br>`+
+ `У всех ${total}: <b>одно правдоподобие</b> θ<sup>${nh}</sup>(1 − θ)<sup>${nt}</sup> и <b>одно апостериорное</b> Beta(${ah+nh}, ${at+nt}) при априорном Beta(${ah}, ${at}).</div></div>`;
+</script>

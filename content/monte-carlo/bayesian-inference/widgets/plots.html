@@ -1,158 +1,245 @@
-<!-- Static plots of the chapter; the figure is chosen by data-mode on the iframe.
-     Every number is computed here from the data below, never typed by hand. -->
-<meta charset="utf-8">
+<!doctype html><meta charset="utf-8">
+<!-- Static figures of the Bayesian inference chapter (thumbtack: «голова» H with unknown probability θ, «хвост» T,
+     data D₁₀ = HTTTHTTTHT, n_h = 3, n_t = 7). One file, mode from the iframe's data-mode:
+       shapes (Рис. 3.1, four Beta densities) · predictive (Рис. 5.1, beta-binomial vs binomial, before / after D₁₀) ·
+       next (Рис. 5.2, posterior Beta(5, 9): mean, mode, share) · evidence (Рис. 6.1, two models' predictions of n_h) ·
+       strength (Рис. 8.1, prediction against n for different priors) · sequence (Рис. 8.2, 50 tosses) ·
+       mixture (Рис. 9.1, a mixture prior and its posterior).
+     Roles: prior / model ξ = 1 f-a, data / model ξ = 2 f-b, third component f-c, posterior ink; red only for the asked
+     value. Curves and bars are to scale. Every number is computed here. Style «Роли», kit/fig.css. -->
 <style>
-*{box-sizing:border-box}
-.w{font-family:var(--font-sans);color:var(--foreground)}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:start}
-.side{border-left:2px solid var(--border);padding-left:14px;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
-.side b{color:var(--foreground)}
-.ttl{font-size:14px;font-weight:600;color:var(--foreground);margin:0 0 6px}
-.note{font-size:12px;line-height:1.5;color:var(--muted-foreground);margin-top:2px}
-.row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg .ax{stroke:var(--border)}
-.lg{display:flex;flex-direction:column;gap:3px;margin:8px 0;font:12px var(--font-mono)}
-.sw{display:inline-block;width:14px;height:3px;vertical-align:3px;margin-right:6px}
-.sb{display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:6px;border-radius:2px}
-.mono{font-family:var(--font-mono)}
-.ok{color:var(--success)}.bad{color:var(--destructive)}
-table.wt{border-collapse:collapse;font-size:12px;margin-top:6px}
-table.wt td,table.wt th{padding:2px 8px 2px 0;text-align:left;font-weight:400;color:var(--muted-foreground)}
-table.wt th{color:var(--subtle-foreground);font-size:11px}
-table.wt td.n{font-family:var(--font-mono);color:var(--foreground);text-align:right}
+.thk{stroke-width:2.5px}
+.dsh{stroke-dasharray:5 4}
+.pn2{display:grid;grid-template-columns:repeat(2,max-content);column-gap:20px;row-gap:12px}
+.nt{margin:4px 0 0;border:0;padding:0}
+.hi{color:var(--fig-hi)}
+.tb{border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tb td,.tb th{padding:2px 14px 2px 0;text-align:right;font-weight:400;white-space:nowrap}
+.tb th{color:var(--subtle-foreground)}
+.tb td:first-child,.tb th:first-child{text-align:left}
+.tb svg{vertical-align:middle}
+.halo{paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round}
+.pn2>div{max-width:272px}
+.pn2 .f-ttl{height:20px}
+.under{border-left:0;padding-left:0;margin-top:14px}
 </style>
-<div class="w" id="fig"></div>
+<div id="root"></div>
 <script>
 const mode=(window.frameElement&&window.frameElement.dataset.mode)||'shapes';
-const $=id=>document.getElementById(id);
-// ---------- maths ----------
+const root=document.getElementById('root');
+// ---- formatting
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const fx=(x,d)=>x.toFixed(d).replace('.',',').replace('-','−');
+const sci=(x,d=2)=>{const e=Math.floor(Math.log10(Math.abs(x)));return `${fx(x/10**e,d)}·10<sup>${String(e).replace('-','−')}</sup>`};
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+// math text for SVG: Latin and Greek letters italic, everything else upright; _{x} is a subscript
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ω]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const frac=(p,q)=>{const g=gcd(p,q);return `${p/g}/${q/g}`};
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const sum=a=>a.reduce((s,v)=>s+v,0);
+// ---- numerics (from the old plots.html: Lanczos lgamma, Beta density, binomial, beta-binomial)
 function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
 const lB=(a,b)=>lgam(a)+lgam(b)-lgam(a+b);
 const beta=(t,a,b)=>t<=0||t>=1?((t<=0&&a==1)?b:(t>=1&&b==1)?a:0):Math.exp((a-1)*Math.log(t)+(b-1)*Math.log(1-t)-lB(a,b));
 const lC=(n,k)=>lgam(n+1)-lgam(k+1)-lgam(n-k+1);
 const binom=(k,n,p)=>Math.exp(lC(n,k)+k*Math.log(p)+(n-k)*Math.log(1-p));
 const betabin=(k,n,a,b)=>Math.exp(lC(n,k)+lB(a+k,b+n-k)-lB(a,b));
-const f=(x,d=2)=>x.toFixed(d).replace('.',',');
-const C=i=>`var(--chart-${i})`;
-// ---------- drawing ----------
-function frame(W,H,o){ // o: {x0,x1,y0,y1,L,B,T,R,xt,yt,xl}
- const L=o.L??34,R=o.R??(o.xl&&o.xl.length<=2?16:8),T=o.T??8,B=o.B??(o.xl&&o.xl.length>2?36:24);
- const X=x=>L+(W-L-R)*(x-o.x0)/(o.x1-o.x0),Y=y=>T+(H-T-B)*(1-(y-o.y0)/(o.y1-o.y0));
- let s=`<line class="ax" x1="${L}" y1="${Y(o.y0)}" x2="${W-R}" y2="${Y(o.y0)}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${Y(o.y0)}"/>`;
- (o.xt||[]).forEach(v=>s+=`<text x="${X(v)}" y="${Y(o.y0)+14}" text-anchor="middle">${String(v).replace('.',',')}</text>`);
- (o.yt||[]).forEach(v=>s+=`<text x="${L-5}" y="${Y(v)+4}" text-anchor="end">${String(v).replace('.',',')}</text>`);
- if(o.xl)s+=o.xl.length>2?`<text x="${W-R}" y="${H-3}" text-anchor="end" fill="var(--subtle-foreground)">${o.xl}</text>`:`<text x="${X(o.x1)+4}" y="${Y(o.y0)+4}" fill="var(--subtle-foreground)">${o.xl}</text>`;
- return {X,Y,s,L,R,T,B,W,H,clip:`<clipPath id="c${W}${H}${L}"><rect x="${L}" y="${T-2}" width="${W-L-R}" height="${H-T-B+2}"/></clipPath>`,cid:`c${W}${H}${L}`};
-}
-function path(F,fn,x0,x1,n=240){let d='';for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n;d+=(i?'L':'M')+F.X(x).toFixed(1)+' '+F.Y(fn(x)).toFixed(1)}return d}
-const svg=(F,inner)=>`<svg width="${F.W}" height="${F.H}" viewBox="0 0 ${F.W} ${F.H}"><defs>${F.clip}</defs>${F.s}${inner}</svg>`;
+const Cn=(n,k)=>Math.round(Math.exp(lC(n,k)));
+const bMean=(a,b)=>a/(a+b),bSd=(a,b)=>Math.sqrt(a*b/((a+b)**2*(a+b+1)));
+const moments=p=>{const m=sum(p.map((v,k)=>k*v));return {E:m,Var:sum(p.map((v,k)=>k*k*v))-m*m}};
+// ---- running example
+const D='HTTTHTTTHT',nh=[...D].filter(c=>c=='H').length,nt=D.length-nh,n=D.length;
+const ah=2,at=2;                                    // prior Beta(2, 2) of the chapter
 
-// ---------- Fig 3.1: Beta shapes ----------
-if(mode==='shapes'){
+// ---- a plot frame: horizontal guides with labelled y ticks, x axis with ticks
+function plot({x0=36,y0=10,w=320,h=140,xmin=0,xmax=1,ymax,xt=[],yt=[],xd=1,yd=1,yaxis=true}){
+ const X=t=>x0+(t-xmin)/(xmax-xmin)*w,Y=v=>y0+h-v/ymax*h,H=y0+h;let s='';
+ for(const t of yt)s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(t)+4}" text-anchor="end">${t?fx(t,yd):'0'}</text>`;
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${H}" y2="${H}"/>`;
+ if(yaxis)s+=`<line class="f-axis" x1="${x0}" x2="${x0}" y1="${y0}" y2="${H}"/>`;
+ for(const t of xt)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${H}" y2="${H+4}"/><text class="f-sm f-num" x="${X(t)}" y="${H+16}" text-anchor="middle">${t?f(t,xd):'0'}</text>`;
+ const line=(fn,a=xmin,b=xmax,m=400)=>{let d='';for(let i=0;i<=m;i++){const t=a+(b-a)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(fn(t)).toFixed(2)}return d};
+ const area=(fn,a=xmin,b=xmax,m=400)=>line(fn,a,b,m)+`L${X(b).toFixed(2)} ${H}L${X(a).toFixed(2)} ${H}Z`;
+ const poly=pts=>pts.map(([t,v],i)=>(i?'L':'M')+X(t).toFixed(2)+' '+Y(v).toFixed(2)).join('');
+ return {X,Y,H,s,line,area,poly,x0,y0,w,h};
+}
+// direct labels at curve ends: push apart to at least `gap` px
+function endLabels(items,x,gap=14){
+ const it=items.map(o=>({...o})).sort((a,b)=>a.y-b.y);
+ for(let i=1;i<it.length;i++)if(it[i].y-it[i-1].y<gap)it[i].y=it[i-1].y+gap;
+ for(let i=it.length-2;i>=0;i--)if(it[i+1].y-it[i].y<gap)it[i].y=it[i+1].y-gap;
+ return it.map(o=>`<text class="${o.cls||'f-m'}" x="${x}" y="${o.y+4}">${o.txt}</text>`).join('');
+}
+const tri=(x,y,cls='f-ink f-obs')=>`<path class="${cls}" d="M${x} ${y} l-6 10 h12 z"/>`;
+const dia=(x,y,cls='f-ink f-obs')=>`<path class="${cls}" d="M${x} ${y} l6 6 l-6 6 l-6 -6 z"/>`;
+const box=cls=>`<svg class="f" width="12" height="10" viewBox="0 0 12 10" style="display:inline-block"><rect class="${cls} f-given" x=".75" y=".75" width="10.5" height="8.5"/><rect class="${cls} f-edge" x=".75" y=".75" width="10.5" height="8.5"/></svg>`;
+const sw=(cls,dash)=>`<svg class="f" width="22" height="10" viewBox="0 0 22 10" style="display:inline-block"><line class="${cls} f-edge thk${dash?' dsh':''}" x1="1" x2="21" y1="5" y2="5"/></svg>`;
+
+// ===== shapes (Рис. 3.1): Beta(1,1), Beta(2,2), Beta(3,2), Beta(19,39), same axes
+if(mode=='shapes'){
  const P=[[1,1],[2,2],[3,2],[19,39]];
- let h='<div class="row">';
- P.forEach(([a,b])=>{
-  const F=frame(150,112,{x0:0,x1:1,y0:0,y1:6.5,xt:[0,0.5,1],yt:mode?[0,3,6]:[],L:22});
-  const m=a/(a+b),v=a*b/((a+b)**2*(a+b+1));
-  h+=`<div><div class="ttl">Beta(${a}, ${b})</div>${svg(F,`<g clip-path="url(#${F.cid})"><path d="${path(F,t=>Math.min(beta(t,a,b),7),0.0005,0.9995)}" fill="none" stroke="${C(2)}" stroke-width="2"/></g><line x1="${F.X(m)}" y1="${F.T}" x2="${F.X(m)}" y2="${F.Y(0)}" stroke="var(--warning)" stroke-dasharray="3 3"/>`)}
-  <div class="note mono">E θ = ${f(m,3)}<br>Var θ = ${f(v,4)}</div></div>`;
+ const panel=([a,b])=>{
+  const pl=plot({x0:28,y0:8,w:164,h:96,ymax:6.5,yt:[0,2,4,6],xt:[0,.5,1],yd:0}),m=bMean(a,b);
+  let s=pl.s+`<path class="f-a f-given" d="${pl.area(t=>beta(t,a,b))}"/><path class="f-a f-edge thk" d="${pl.line(t=>beta(t,a,b))}"/>`;
+  s+=`<line class="f-guide" x1="${pl.X(m)}" x2="${pl.X(m)}" y1="${pl.y0}" y2="${pl.H}"/>`;
+  if(a==ah&&b==at)s+=`<text class="f-sm" x="${pl.X(m)+6}" y="${pl.Y(4)+13}">априорное</text><text class="f-sm" x="${pl.X(m)+6}" y="${pl.Y(4)+26}">рис. 2.1</text>`;
+  s+=`<text class="f-m" x="${pl.X(1)+8}" y="${pl.H+4}">θ</text>`;
+  return `<div><div class="f-ttl">Beta(${a}, ${b})</div>${svg(206,128,s)}</div>`;
+ };
+ const rows=P.map(([a,b])=>`<tr><td>Beta(${a}, ${b})</td><td>${f(bMean(a,b),2)}</td><td>${fx(bSd(a,b),2)}</td></tr>`).join('');
+ root.innerHTML=side(`<div class="pn2">${P.map(panel).join('')}</div>`,
+  `Плотности на одной шкале: θ от 0 до 1, высота до ${f(6.5,1)}. Пунктир — среднее.<br><br>`+
+  `<table class="tb"><tr><th></th><th>среднее</th><th>ст. откл.</th></tr>${rows}</table><br>`+
+  `Чем больше α<sub>0</sub> = α<sub>h</sub> + α<sub>t</sub>, тем уже кривая.`);
+}
+
+// ===== predictive (Рис. 5.1): heads in the next 10 tosses, before and after D₁₀
+if(mode=='predictive'){
+ const N=10,ks=range(0,N),gw=20,bw=8,x0=34,y0=34,h=130,ymax=.26;
+ const panel=({ttl,a,b,p,pLab,solid})=>{
+  const pp=ks.map(k=>betabin(k,N,a,b)),pb=ks.map(k=>binom(k,N,p));
+  const mB=moments(pp),mN=moments(pb),W=x0+ks.length*gw+8;
+  const pl=plot({x0,y0,w:ks.length*gw,h,ymax,yt:[0,.1,.2],yd:1,yaxis:false});
+  let s=pl.s;
+  ks.forEach((k,i)=>{const gx=x0+i*gw+2;
+   const h1=pp[i]/ymax*h,h2=pb[i]/ymax*h;
+   s+=`<rect class="${solid} f-obs" x="${gx}" y="${pl.H-h1}" width="${bw}" height="${h1}"/>`;
+   s+=`<rect class="f-ink f-edge" x="${gx+bw+.75}" y="${pl.H-h2+.75}" width="${bw-1.5}" height="${Math.max(0,h2-.75)}"/>`;
+   s+=`<text class="f-m f-up f-num" x="${gx+bw}" y="${pl.H+16}" text-anchor="middle">${k}</text>`;});
+  s+=`<text class="f-lb" x="${x0+ks.length*gw/2}" y="${pl.H+34}" text-anchor="middle">голов в следующих ${N} бросках</text>`;
+  // legend
+  const lx=x0+ks.length*gw-120;
+  s+=`<rect class="${solid} f-obs" x="${lx}" y="2" width="10" height="10"/><text class="f-sm" x="${lx+16}" y="11">BetaBin(${N}; ${a}, ${b})</text>`;
+  s+=`<rect class="f-ink f-edge" x="${lx+.75}" y="18.75" width="8.5" height="8.5"/><text class="f-sm" x="${lx+16}" y="27">Bin(${N}; ${pLab})</text>`;
+  return {svg:svg(W,pl.H+42,s),mB,mN,pp,pb};
+ };
+ const L=panel({a:ah,b:at,p:bMean(ah,at),pLab:f(bMean(ah,at),2),solid:'f-a'});
+ const R=panel({a:ah+nh,b:at+nt,p:bMean(ah+nh,at+nt),pLab:frac(ah+nh,ah+at+n),solid:'f-ink'});
+ root.innerHTML=`<div class="pn2">`+
+  `<div><div class="f-ttl">до данных</div>${L.svg}<p class="f-side nt">Среднее у обоих <b>${f(L.mB.E,2)}</b>.<br>Var: <b>${f(L.mB.Var,2)}</b> против ${f(L.mN.Var,2)}.<br>P(0 голов): ${fx(L.pp[0],3)} против ${fx(L.pb[0],3)}.</p></div>`+
+  `<div><div class="f-ttl">после <i>D</i><sub>10</sub></div>${R.svg}<p class="f-side nt">Среднее у обоих <b>${f(R.mB.E,2)}</b>.<br>Var: <b>${fx(R.mB.Var,2)}</b> против ${fx(R.mN.Var,2)}.<br>P(0 голов): <b>${fx(R.pp[0],3)}</b> против ${fx(R.pb[0],3)}.</p></div>`+
+  `</div>`;
+}
+
+// ===== next (Рис. 5.2): posterior Beta(5, 9); mean = prediction of the next toss, mode, share of heads
+if(mode=='next'){
+ const a=ah+nh,b=at+nt,m=bMean(a,b),mo=(a-1)/(a+b-2),sh=nh/n,pk=beta(mo,a,b);
+ const pl=plot({x0:36,y0:10,w:330,h:150,ymax:3.5,yt:[0,1,2,3],xt:[0,.2,.4,.6,.8,1],yd:0});
+ const H=pl.H,d=t=>beta(t,a,b);
+ // shift the x tick labels below the three staggered markers
+ let s=pl.s.replace(/y="(\d+(?:\.\d+)?)" text-anchor="middle">/g,(q,y)=>`y="${+y+40}" text-anchor="middle">`);
+ s+=`<path class="f-a f-given" d="${pl.area(d)}"/><path class="f-ink f-edge thk" d="${pl.line(d)}"/>`;
+ const mk=[{t:sh,y:H+6,g:(x,y)=>`<circle class="f-ink f-obs" cx="${x}" cy="${y+5}" r="5"/>`},
+  {t:mo,y:H+19,g:(x,y)=>dia(x,y-1)},
+  {t:m,y:H+33,g:(x,y)=>tri(x,y-1,'f-hi f-obs')}];
+ for(const o of mk){const x=pl.X(o.t);s+=`<line class="${o.t==m?'f-hi f-edge':'f-guide'}" x1="${x}" x2="${x}" y1="${o.y}" y2="${pl.Y(d(o.t))}"/>`+o.g(x,o.y)}
+ s+=`<text class="f-m" x="${pl.X(1)+10}" y="${H+4}">θ</text>`;
+ s+=`<text class="f-sm" x="${pl.X(.62)}" y="${pl.Y(d(.62))-8}">Beta(${a}, ${b})</text>`;
+ root.innerHTML=side(svg(400,H+62,s),
+  `Апостериорная плотность после <i>D</i><sub>10</sub>.<br><br>`+
+  `<span class="hi">▲</span> среднее — прогноз следующего броска:<br><b class="hi">${frac(a,a+b)} ≈ ${fx(m,3)}</b><br>`+
+  `◆ мода — пик кривой: <b>${frac(a-1,a+b-2)}</b>, высота ${fx(pk,2)}<br>`+
+  `● частота «голов» в <i>D</i><sub>10</sub>: <b>${nh}/${n} = ${fx(sh,1)}</b>`);
+}
+
+// ===== evidence (Рис. 6.1): predictions of n_h by two models
+if(mode=='evidence'){
+ const N=10,ks=range(0,N),gw=30,bw=12,x0=40,y0=26,h=150,ymax=.26;
+ const p1=ks.map(k=>Cn(N,k)/2**N),p2=ks.map(()=>1/(N+1));
+ const ratio=k=>p1[k]/p2[k],bf=k=>Math.log(ratio(k)),kD=nh,kS=1;
+ const pl=plot({x0,y0,w:ks.length*gw,h,ymax,yt:[0,.1,.2],yd:1,yaxis:false});
+ let s=pl.s;
+ const gx=i=>x0+i*gw+3;
+ ks.forEach((k,i)=>{
+  for(const [p,cls,dx] of [[p1[i],'f-a',0],[p2[i],'f-b',bw]]){const bh=p/ymax*h;
+   s+=`<rect class="${cls} f-given" x="${gx(i)+dx}" y="${pl.H-bh}" width="${bw}" height="${bh}"/><rect class="${cls} f-edge" x="${gx(i)+dx}" y="${pl.H-bh}" width="${bw}" height="${bh}"/>`;}
+  s+=`<text class="f-m f-up f-num" x="${gx(i)+bw}" y="${pl.H+16}" text-anchor="middle">${k}</text>`;
  });
- $('fig').innerHTML=h+'</div>';
+ const mark=(k,cls,lab,lcls)=>{const top=pl.H-Math.max(p1[k],p2[k])/ymax*h;
+  return `<rect class="${cls}" x="${gx(k)-3}" y="${top-4}" width="${2*bw+6}" height="${pl.H-top+4}" rx="2"/><text class="f-m ${lcls}" x="${gx(k)+bw}" y="${top-10}" text-anchor="middle">${lab}</text>`};
+ s+=mark(kS,'f-ink f-edge','D*','');
+ s+=mark(kD,'f-ans','D₁₀','f-hi');
+ s+=`<text class="f-m" x="${x0-8}" y="${pl.H+16}" text-anchor="end">${mt('n_{h}')}</text>`;
+ root.innerHTML=side(svg(x0+ks.length*gw+6,pl.H+24,s),
+  `Сколько «голов» из ${N} предсказывает каждая модель:<br>${box('f-a')} ξ = 1: θ = 1/2;<br>${box('f-b')} ξ = 2: θ равномерно на [0, 1].<br>Столбики одной модели в сумме дают <b>${f(sum(p1),3)}</b> и <b>${f(sum(p2),3)}</b>.<br><br>`+
+  `ξ = 1 собирает вероятность в середине: <i>P</i>(3 ≤ <i>n</i><sub>h</sub> ≤ 7 | ξ = 1) = <b>${fx(sum(p1.slice(3,8)),2)}</b>. ξ = 2 даёт каждому исходу 1/${N+1} ≈ ${fx(p2[0],3)}.<br><br>`+
+  `<span class="hi"><b>D</b><sub>10</sub></span>, <i>n</i><sub>h</sub> = ${kD}: отношение ${fx(ratio(kD),2)}, BF<sub>1,2</sub> = ln ${fx(ratio(kD),2)} ≈ <b class="hi">${fx(bf(kD),2)}</b>.<br>`+
+  `<b>D*</b>, <i>n</i><sub>h</sub> = ${kS}: отношение ${fx(ratio(kS),3)}, BF<sub>1,2</sub> ≈ <b>${fx(bf(kS),2)}</b>.`);
 }
 
-// ---------- grouped bars helper ----------
-function bars(F,series,K,hl){ // series: [{p:[...],col}], hl: {k:label}
- const n=series.length,bw=(F.X(1)-F.X(0))*0.8/n;let s='';
- for(let k=0;k<=K;k++){
-  if(hl&&hl[k]!==undefined)s+=`<rect x="${F.X(k-0.5)+1}" y="${F.T}" width="${F.X(1)-F.X(0)-2}" height="${F.Y(0)-F.T}" fill="var(--warning)" opacity=".13"/>`;
-  series.forEach((S,i)=>{const x=F.X(k)-bw*n/2+i*bw;s+=`<rect x="${x.toFixed(1)}" y="${F.Y(S.p[k]).toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${(F.Y(0)-F.Y(S.p[k])).toFixed(1)}" fill="${S.col}"/>`});
- }
- return s;
+// ===== strength (Рис. 8.1): prediction (α_h + n_h)/(α₀ + n) with n_h = n/5
+if(mode=='strength'){
+ const share=.2,nmax=100;
+ const pred=(h,a0)=>nn=>(h+share*nn)/(a0+nn);
+ const panel=(ttl,curves,note)=>{
+  const pl=plot({x0:32,y0:8,w:180,h:150,xmax:nmax,ymax:.65,yt:[0,.2,.4,.6],xt:[0,50,100],xd:0,yd:1});
+  let s=pl.s+`<line class="f-guide" x1="${pl.X(0)}" x2="${pl.X(nmax)}" y1="${pl.Y(share)}" y2="${pl.Y(share)}"/>`;
+  for(const c of curves)s+=`<path class="f-ink f-edge" d="${pl.line(pred(c.h,c.a0),0,nmax)}"/>`;
+  s+=endLabels(curves.map(c=>({y:pl.Y(pred(c.h,c.a0)(nmax)),txt:mt(c.lab)})),pl.X(nmax)+6);
+  s+=`<text class="f-m" x="${pl.X(nmax)/2+16}" y="${pl.H+32}" text-anchor="middle">n</text>`;
+  return `<div><div class="f-ttl">${ttl}</div>${svg(270,pl.H+38,s)}<p class="f-side nt">${note}</p></div>`;
+ };
+ const w=(a0,nn)=>a0/(a0+nn);
+ const L=[2,10,50].map(a0=>({a0,h:a0/2,lab:`α₀ = ${a0}`}));
+ const R=[.6,.4,.1].map(r=>({a0:10,h:r*10,lab:`α_{h} = ${f(r*10,1)}`}));
+ root.innerHTML=`<div class="pn2">`+
+  panel(`α<sub>h</sub> : α<sub>t</sub> = 1 : 1, разное α<sub>0</sub>`,L,
+   `Вес априорного α<sub>0</sub>/(α<sub>0</sub> + <i>n</i>) (α<sub>0</sub> = ${L.map(c=>c.a0).join('; ')}) при <i>n</i> = ${nmax}: ${L.map(c=>fx(w(c.a0,nmax),2)).join('; ')}; при <i>n</i> = 10: ${L.map(c=>fx(w(c.a0,10),2)).join('; ')}.`)+
+  panel(`α<sub>0</sub> = 10, α<sub>h</sub>/α<sub>0</sub> = ${R.map(c=>f(c.h/10,1)).join('; ')}`,R,
+   `Вес априорного у всех трёх один: ${fx(w(10,10),2)} при <i>n</i> = 10, ${fx(w(10,nmax),2)} при <i>n</i> = ${nmax}. Прогнозы при <i>n</i> = ${nmax} (α<sub>h</sub> = ${R.map(c=>f(c.h,1)).join('; ')}): ${R.map(c=>fx(pred(c.h,c.a0)(nmax),2)).join('; ')}.`)+
+  `</div><p class="f-side under">Данные: частота «голов» ${f(share,1)} (пунктир), <i>n</i><sub>h</sub> = <i>n</i>/5. Прогноз = вес · α<sub>h</sub>/α<sub>0</sub> + (1 − вес) · <i>n</i><sub>h</sub>/<i>n</i>.</p>`;
 }
 
-// ---------- Fig 5.1: posterior predictive vs plug-in ----------
-if(mode==='predictive'){
- const a=5,b=9,m=10,q=a/(a+b),K=m;
- const pp=[...Array(K+1)].map((_,k)=>betabin(k,m,a,b)),pl=[...Array(K+1)].map((_,k)=>binom(k,m,q));
- const vB=m*q*(1-q),vP=vB*(a+b+m)/(a+b+1);
- const F=frame(380,210,{x0:-0.6,x1:K+0.6,y0:0,y1:0.3,xt:[0,2,4,6,8,10],yt:[0,0.1,0.2,0.3],xl:'число «голов» в следующих 10 бросках'});
- const tail=(p,from)=>p.slice(from).reduce((x,y)=>x+y,0);
- $('fig').innerHTML=`<div class="g"><div>${svg(F,bars(F,[{p:pp,col:C(1)},{p:pl,col:'var(--subtle-foreground)'}],K))}</div>
- <div class="side"><div class="lg"><span><i class="sb" style="background:${C(1)}"></i>прогноз: усреднение по θ | D</span><span><i class="sb" style="background:var(--subtle-foreground)"></i>подстановка θ = E(θ | D) = ${f(q,3)}</span></div>
- <b>Среднее одинаково:</b> ${f(m*q,2)} «головы».<br>
- <b>Дисперсия разная:</b> ${f(vP,2)} против ${f(vB,2)}.<br>
- Ноль «голов»: ${f(pp[0],3)} против ${f(pl[0],3)}; шесть и больше: ${f(tail(pp,6),3)} против ${f(tail(pl,6),3)}.<br>
- Прогноз шире, потому что θ после 10 бросков ещё не известна точно.</div></div>`;
+// ===== sequence (Рис. 8.2): 50 tosses; MLE and two Bayes estimates
+if(mode=='sequence'){
+ const S='1000100010'+'0001001010001000000100100100110100101101',x=[...S].map(Number),N=x.length; // first 10 = D₁₀
+ const cum=[0];x.forEach(v=>cum.push(cum[cum.length-1]+v));
+ const est=(a,b)=>NN=>(a+cum[NN])/(a+b+NN);
+ const pl=plot({x0:34,y0:10,w:290,h:160,xmax:N,ymax:1,yt:[0,.5,1],xt:[0,10,20,30,40,50],xd:0,yd:1});
+ const ns=range(1,N),ns0=range(0,N);
+ let s=pl.s+`<line class="f-guide" x1="${pl.X(0)}" x2="${pl.X(N)}" y1="${pl.Y(.3)}" y2="${pl.Y(.3)}"/><text class="f-sm f-num" x="${pl.x0-6}" y="${pl.Y(.3)+4}" text-anchor="end">${fx(.3,1)}</text>`;
+ const C=[{cls:'f-b',a:10,b:10,lab:'Beta(10, 10)'},{cls:'f-a',a:1,b:1,lab:'Beta(1, 1)'}];
+ for(const c of C)s+=`<path class="${c.cls} f-edge thk" d="${pl.poly(ns0.map(NN=>[NN,est(c.a,c.b)(NN)]))}"/>`;
+ s+=`<path class="f-ink f-edge" d="${pl.poly(ns.map(NN=>[NN,cum[NN]/NN]))}"/>`;
+ s+=endLabels([...C.map(c=>({y:pl.Y(est(c.a,c.b)(N)),txt:c.lab,cls:`f-sm ${c.cls}`})),{y:pl.Y(cum[N]/N),txt:mt('n_{h}/N'),cls:'f-m'}],pl.X(N)+6,16);
+ // toss strip under the x labels
+ const ys=pl.H+30,cw=pl.w/N;
+ x.forEach((v,i)=>s+=`<rect class="f-ink ${v?'f-obs':'f-given'}" x="${pl.X(i)+.6}" y="${ys}" width="${cw-1.2}" height="10"/>`);
+ s+=`<path class="f-guide" d="M${pl.X(0)} ${ys+15}v4H${pl.X(10)}v-4"/><text class="f-m" x="${pl.X(5)}" y="${ys+34}" text-anchor="middle">D₁₀</text>`;
+ s+=`<text class="f-m" x="${pl.X(N)+10}" y="${pl.H+4}">N</text>`;
+ const at=NN=>[cum[NN]/NN,est(1,1)(NN),est(10,10)(NN)];
+ root.innerHTML=side(svg(400,ys+40,s),
+  `Оценка θ после первых <i>N</i> бросков. Внизу броски: ▮ H, ▯ T; первые 10 — <i>D</i><sub>10</sub>.<br><br>`+
+  `<i>n</i><sub>h</sub>/<i>N</i> — частота «голов» среди первых <i>N</i>. Beta(1, 1) и Beta(10, 10) — среднее апостериорного (α<sub>h</sub> + <i>n</i><sub>h</sub>)/(α<sub>0</sub> + <i>N</i>).<br><br>`+
+  `После 4 бросков: <b>${at(4).map(v=>fx(v,2)).join(' · ')}</b>.<br>После ${N}: <b>${at(N).map(v=>fx(v,2)).join(' · ')}</b>.`);
 }
 
-// ---------- Fig 6.1: evidence of two models over all data sets ----------
-if(mode==='evidence'){
- const n=10,K=n;
- const e1=[...Array(K+1)].map((_,k)=>binom(k,n,0.5)),e2=[...Array(K+1)].map((_,k)=>betabin(k,n,1,1));
- const F=frame(380,210,{x0:-0.6,x1:K+0.6,y0:0,y1:0.26,xt:[0,2,4,6,8,10],yt:[0,0.1,0.2],xl:'nₕ — «головы» в 10 бросках'});
- const obs=3,alt=1,r=k=>e1[k]/e2[k];
- const lab=(k,t)=>`<text x="${F.X(k)}" y="${F.T+10}" text-anchor="middle" fill="var(--warning)" font-weight="600">${t}</text>`;
- $('fig').innerHTML=`<div class="g"><div>${svg(F,bars(F,[{p:e1,col:C(3)},{p:e2,col:C(5)}],K,{[obs]:1,[alt]:1})+lab(obs,'D')+lab(alt,'D*'))}</div>
- <div class="side"><div class="lg"><span><i class="sb" style="background:${C(3)}"></i>ξ = 1: θ = 1/2 ровно</span><span><i class="sb" style="background:${C(5)}"></i>ξ = 2: θ ~ Beta(1, 1)</span></div>
- Столбики модели — её <b>evidence</b> P(D | ξ) для каждого возможного исхода; у каждой модели они в сумме дают 1.<br>
- <b>D</b>: nₕ = ${obs}. Отношение ${f(e1[obs],3)} / ${f(e2[obs],3)} = ${f(r(obs),2)}, BF₁,₂ = ln ${f(r(obs),2)} = ${f(Math.log(r(obs)),2)}: данные слегка за ξ = 1.<br>
- <b>D*</b>: nₕ = ${alt}. Отношение ${f(r(alt),3)}, BF₁,₂ = ${f(Math.log(r(alt)),2)}: за ξ = 2.</div></div>`;
-}
-
-// ---------- Fig 8.1: influence of the prior ----------
-if(mode==='strength'){
- const est=(ah,a,n)=>(ah+n/5)/(a+n); // n_H = 0.25 n_T, i.e. n_H = n/5
- const S=[1,2,5,10,20,50],R=[0.6,0.5,0.4,0.3,0.1,0.02],s0=10;
- const cols=[1,2,3,4,5,6].map(C);
- function panel(title,list,fn,lab,y1){
-  const F=frame(300,200,{x0:0,x1:100,y0:0,y1,xt:[0,20,40,60,80,100],yt:y1>0.55?[0,0.2,0.4,0.6]:[0,0.2,0.4],xl:'n'});
-  let s=`<line x1="${F.X(0)}" y1="${F.Y(0.2)}" x2="${F.X(100)}" y2="${F.Y(0.2)}" stroke="var(--foreground)" stroke-dasharray="4 3" opacity=".6"/>`;
-  list.forEach((v,i)=>s+=`<path d="${path(F,n=>fn(v,n),0,100,200)}" fill="none" stroke="${cols[i]}" stroke-width="2"/>`);
-  return `<div><div class="ttl">${title}</div>${svg(F,`<g clip-path="url(#${F.cid})">${s}</g>`)}<div class="lg">${list.map((v,i)=>`<span><i class="sw" style="background:${cols[i]}"></i>${lab(v)}</span>`).join('')}</div></div>`;
- }
- $('fig').innerHTML=`<div class="row">`+
-  panel('Разная сила α, отношение 1 : 1',S,(s,n)=>est(s/2,s,n),s=>`α = ${s}: αₕ = αₜ = ${f(s/2,1).replace(',0','')}`,0.55)+
-  panel(`Сила α = ${s0}, разное αₕ/α`,R,(r,n)=>est(r*s0,s0,n),r=>`αₕ/α = ${f(r,2)}: αₕ = ${f(r*s0,1).replace(',0','')}`,0.65)+'</div>';
-}
-
-// ---------- Fig 8.2: one long series, MLE vs Bayes ----------
-if(mode==='sequence'){
- const D='1000100010'+'0001001010001000000100100100110100101101',x=[...D].map(Number),N=x.length; // first 10 = running example D_10
- const A=[0.5,1,5,10],cols=[C(4),C(1),C(5),C(2)];
- const F=frame(430,225,{x0:1,x1:N,y0:0,y1:1,xt:[1,10,20,30,40,50],yt:[0,0.25,0.5,0.75,1],xl:'N — номер броска'});
- let cum=[],h=0;x.forEach(v=>{h+=v;cum.push(h)});
- const line=(fn,col,w,dash='')=>{let d='';for(let i=0;i<N;i++)d+=(i?'L':'M')+F.X(i+1).toFixed(1)+' '+F.Y(fn(cum[i],i+1)).toFixed(1);return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''}/>`};
- let s=`<line x1="${F.X(1)}" y1="${F.Y(0.3)}" x2="${F.X(N)}" y2="${F.Y(0.3)}" stroke="var(--foreground)" stroke-dasharray="4 3" opacity=".5"/>`;
- s+=line((k,n)=>k/n,'var(--foreground)',1.6);
- A.forEach((a,i)=>s+=line((k,n)=>(a+k)/(2*a+n),cols[i],2));
- // toss strip
- const sy=F.H+6;let st='';x.forEach((v,i)=>st+=`<rect x="${(F.X(i+1)-3.5).toFixed(1)}" y="${v?2:9}" width="7" height="${v?14:7}" rx="1.5" fill="${v?'var(--foreground)':'var(--border)'}"/>`);
- const ar=a=>f(a,1).replace(',0','');
- $('fig').innerHTML=`<div class="g"><div>${svg(F,s)}<svg width="${F.W}" height="20">${st}</svg><div class="note" style="margin-left:${F.L}px">высокий штрих — «голова», низкий — «хвост»</div></div>
- <div class="side" style="min-width:190px"><div class="lg"><span><i class="sw" style="background:var(--foreground)"></i>МП-оценка nₕ/N</span>${A.map((a,i)=>`<span><i class="sw" style="background:${cols[i]}"></i>Beta(${ar(a)}; ${ar(a)})</span>`).join('')}</div>
- Первые 10 бросков — D₁₀, остальные 40 сгенерированы при θ = 0,3 (пунктир).<br>
- После N = ${N}: МП ${f(cum[N-1]/N,2)}, Beta(10; 10) даёт ${f((10+cum[N-1])/(20+N),2)}.</div></div>`;
-}
-
-// ---------- Fig 9.1: mixture prior ----------
-if(mode==='mixture'){
- const w=[0.4,0.4,0.2],P=[[1,20],[20,1],[2,2]],nh=3,nt=7,names=['Y = 1: грузик на хвосте','Y = 2: грузик на голове','Y = 3: обычная'];
- const le=P.map(([a,b])=>lB(a+nh,b+nt)-lB(a,b)),ev=le.map(Math.exp); // evidence of each component
- const z=w.reduce((s,wi,i)=>s+wi*ev[i],0),wp=w.map((wi,i)=>wi*ev[i]/z);
- const Q=P.map(([a,b])=>[a+nh,b+nt]);
- const cols=[C(2),C(4),C(3)];
- function panel(title,W8,PP){
-  const F=frame(300,190,{x0:0,x1:1,y0:0,y1:8,xt:[0,0.25,0.5,0.75,1],yt:[0,4,8],xl:'θ'});
-  const mix=t=>W8.reduce((s,wi,i)=>s+wi*beta(t,...PP[i]),0);
-  let s='';PP.forEach((p,i)=>s+=`<path d="${path(F,t=>Math.min(W8[i]*beta(t,...p),9),0.0005,0.9995,400)}" fill="none" stroke="${cols[i]}" stroke-width="1.3" stroke-dasharray="4 3"/>`);
-  s+=`<path d="${path(F,t=>Math.min(mix(t),9),0.0005,0.9995,400)}" fill="none" stroke="${C(1)}" stroke-width="2.4"/>`;
-  return `<div><div class="ttl">${title}</div>${svg(F,`<g clip-path="url(#${F.cid})">${s}</g>`)}</div>`;
- }
- const mean=W8=>W8.reduce((s,wi,i)=>s+wi*Q[i][0]/(Q[i][0]+Q[i][1]),0);
- $('fig').innerHTML=`<div class="row">${panel('Априорное p(θ)',w,P)}${panel('Апостериорное p(θ | D₁₀)',wp,Q)}</div>
- <table class="wt"><tr><th></th><th>компонента до</th><th>вес до</th><th>P(D | Y)</th><th>компонента после</th><th>вес после</th></tr>
- ${P.map((p,i)=>`<tr><td><i class="sw" style="background:${cols[i]}"></i>${names[i]}</td><td class="mono">Beta(${p})</td><td class="n">${f(w[i],2)}</td><td class="n">${ev[i].toExponential(2).replace('.',',').replace('e-','·10⁻').replace(/⁻(\d+)/,(m,d)=>'⁻'+[...d].map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join(''))}</td><td class="mono">Beta(${Q[i]})</td><td class="n">${f(wp[i],4)}</td></tr>`).join('')}</table>
- <div class="note">Жирная — смесь, пунктир — слагаемые wᵢ·Beta(θ | ·). Высокие края обрезаны на 8. Прогноз «головы» после D₁₀: ${f(mean(wp),3)}.</div>`;
+// ===== mixture (Рис. 9.1): a mixture prior and its posterior after D₁₀
+if(mode=='mixture'){
+ const w0=[.4,.4,.2],P=[[1,20],[20,1],[2,2]],cls=['f-a','f-b','f-c'];
+ const ev=P.map(([a,b])=>Math.exp(lB(a+nh,b+nt)-lB(a,b)));         // P(D₁₀ | Y = y)
+ const Z=sum(w0.map((w,i)=>w*ev[i])),w1=w0.map((w,i)=>w*ev[i]/Z);
+ const Q=P.map(([a,b])=>[a+nh,b+nt]),pred=sum(w1.map((w,i)=>w*bMean(...Q[i])));
+ const ymax=8;let pid=0;
+ const panel=(ttl,W,PP)=>{pid++;
+  const pl=plot({x0:30,y0:8,w:210,h:150,ymax:8.4,yt:[0,2,4,6,8],xt:[0,.5,1],yd:0});
+  const mix=t=>sum(W.map((w,i)=>w*beta(t,...PP[i])));
+  let s=pl.s+`<defs><clipPath id="cp${pid}"><rect x="${pl.x0}" y="${pl.y0}" width="${pl.w}" height="${pl.H-pl.y0}"/></clipPath></defs><g clip-path="url(#cp${pid})">`;
+  PP.forEach((p,i)=>s+=`<path class="${cls[i]} f-given" d="${pl.area(t=>W[i]*beta(t,...p),0,1,600)}"/>`);
+  PP.forEach((p,i)=>s+=`<path class="${cls[i]} f-edge dsh" d="${pl.line(t=>W[i]*beta(t,...p),0,1,600)}"/>`);
+  s+=`<path class="f-ink f-edge thk" d="${pl.line(mix,0,1,600)}"/></g>`;
+  s+=`<text class="f-m" x="${pl.X(1)+8}" y="${pl.H+4}">θ</text>`;
+  return `<div><div class="f-ttl">${ttl}</div>${svg(256,pl.H+22,s)}</div>`;
+ };
+ const nm=([a,b])=>`Beta(${a}, ${b})`;
+ const rows=P.map((p,i)=>`<tr><td>${sw(cls[i],1)} ${i+1}</td><td>${nm(p)}</td><td>${f(w0[i],2)}</td><td>${sci(ev[i])}</td><td>${nm(Q[i])}</td><td><b>${fx(w1[i],4)}</b></td></tr>`).join('');
+ root.innerHTML=`<div class="pn2">${panel('до данных',w0,P)}${panel('после D₁₀',w1,Q)}</div>`.replace('после D₁₀','после <i>D</i><sub>10</sub>')+
+  `<div class="f-side under"><table class="tb"><tr><th><i>Y</i></th><th>до</th><th>вес до</th><th><i>P</i>(<i>D</i><sub>10</sub> | <i>Y</i>)</th><th>после</th><th>вес после</th></tr>${rows}</table>`+
+  `${sw('f-ink',0)} смесь; пунктир с подложкой — компоненты, умноженные на свой вес. Пики у краёв: ${f(w0[0],1)} · ${beta(0,...P[0])} = ${f(w0[0]*beta(0,...P[0]),2)}.<br>`+
+  `Прогноз следующей «головы»: Σ вес · среднее = <b>${fx(pred,3)}</b>.</div>`;
 }
 </script>

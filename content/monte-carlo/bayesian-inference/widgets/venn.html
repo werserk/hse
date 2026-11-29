@@ -1,80 +1,76 @@
-<!-- Fig 1.1: conditioning as restricting and renormalising. Region probabilities are the lecture's example;
-     every conditional probability is computed below. -->
-<meta charset="utf-8">
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.1 (stepper, 4 steps): conditioning as «the condition becomes the new whole».
+     Euler scheme in the frame Ω: event A, B₁ inside A, B₂ overlapping A, B₃ disjoint from A. Areas are NOT to scale
+     (the caption says «схема, площади не в масштабе»); the piece probabilities live only in the step texts.
+     Steps: pieces of Ω, P(A) · condition B₂ · condition B₁ · condition A (P(B₁ | A)).
+     A is f-a, the B's f-b, the new whole an ink outline, red only for the asked piece. Every number is computed here.
+     Style «Роли», kit/fig.css. -->
 <style>
-.w{font-family:var(--font-sans)}
-.top{display:flex;align-items:center;gap:6px;margin:0 0 14px}
-.top button{font:13px var(--font-sans);height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);cursor:pointer}
-.top button:disabled{opacity:.35;cursor:default}
-.top span{font-size:12px;color:var(--muted-foreground);margin-left:6px}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:start}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg .v{font-family:var(--font-mono);font-size:11px;fill:var(--foreground)}
-svg .rl{font-family:var(--font-mono);font-size:12px;fill:var(--muted-foreground)}
-.txt{padding:9px 6px 9px 0;border-top:1px solid var(--border);font-size:13px;line-height:1.5;color:var(--subtle-foreground);cursor:pointer;display:grid;grid-template-columns:22px 1fr;gap:8px}
-.txt:first-child{border-top:0;padding-top:0}
-.txt .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px}
-.txt b{display:block;color:inherit}
-.txt .d{display:none}
-.txt.done{color:var(--muted-foreground)}
-.txt.on{color:var(--foreground)}
-.txt.on .d{display:block}
-.txt.on .n{background:var(--brand);border-color:var(--brand);color:var(--background)}
-.txt.on b{color:var(--brand)}
+.dim{opacity:.28}
 </style>
-<div class="w">
-<div class="top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span id="cnt"></span></div>
-<div class="g"><svg id="fig" width="440" height="300" viewBox="0 0 440 300"></svg><div id="steps"></div></div>
-</div>
+<div id="root"></div>
 <script>
-// regions of Ω (lecture's picture): inside A: A∩B1, A∖(B1∪B2), A∩B2; outside A: B2∖A, B3, rest
-const R=[{p:.10,A:1,B:1,lab:'B₁'},{p:.30,A:1,B:0,lab:''},{p:.12,A:1,B:2,lab:''},{p:.04,A:0,B:2,lab:''},{p:.10,A:0,B:3,lab:'B₃'},{p:.34,A:0,B:0,lab:''}];
-const sum=ix=>ix.reduce((s,i)=>s+R[i].p,0);
-const f=(x,d=2)=>x.toFixed(d).replace('.',',');
-const inA=[0,1,2],inB1=[0],inB2=[2,3];
-const PA=sum(inA),PB2=sum(inB2),PB1=sum(inB1);
-const C=[{name:'B₂',ix:inB2,y:170},{name:'B₁',ix:inB1,y:215},{name:'A',ix:inA,y:260}];
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const p2=x=>Math.abs(x-1)<1e-12?'1':x.toFixed(2).replace('.',',');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const sub=(s,i)=>`${s}<tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan><tspan dy="-4">&#8203;</tspan>`;
+const root=document.getElementById('root');
+
+// ---- piece probabilities (they sum to 1)
+const P={AB1:.10,A0:.30,AB2:.12,B2o:.04,B3:.10,rest:.34};
+const PA=P.AB1+P.A0+P.AB2,PB1=P.AB1,PB2=P.AB2+P.B2o;
+const pAgB2=P.AB2/PB2,pAgB1=P.AB1/PB1,pB1gA=P.AB1/PA;
+
+// ---- geometry of the scheme (circles; not to scale)
+const W=400,H=236;
+const C={A:[150,122,88],B1:[118,96,30],B2:[254,150,50],B3:[338,70,34]};
+const circ=(k,cls,extra='')=>`<circle class="${cls}" cx="${C[k][0]}" cy="${C[k][1]}" r="${C[k][2]}"${extra}/>`;
+const iA=i=>`<tspan class="f-up">${i}</tspan>`;
+function scene(){
+ let s=circ('A','f-a f-given')+circ('B1','f-b f-given')+circ('B2','f-b f-given')+circ('B3','f-b f-given');
+ s+=circ('A','f-a f-edge')+circ('B1','f-b f-edge')+circ('B2','f-b f-edge')+circ('B3','f-b f-edge');
+ s+=`<text class="f-m f-a" x="118" y="182" text-anchor="middle">A</text>`;
+ s+=`<text class="f-m f-b" x="${C.B1[0]}" y="${C.B1[1]+5}" text-anchor="middle">${sub('B','1')}</text>`;
+ s+=`<text class="f-m f-b" x="${C.B2[0]+22}" y="${C.B2[1]+5}" text-anchor="middle">${sub('B','2')}</text>`;
+ s+=`<text class="f-m f-b" x="${C.B3[0]}" y="${C.B3[1]+5}" text-anchor="middle">${sub('B','3')}</text>`;
+ return s;
+}
+const defs=`<defs>${['A','B1','B2'].map(k=>`<clipPath id="c${k}">${circ(k,'')}</clipPath>`).join('')}</defs>`;
+const omega=`<rect class="f-frame" x="1" y="1" width="${W-2}" height="${H-2}" rx="4"/><text class="f-m f-up" x="14" y="24">Ω</text>`;
+function fig(st){
+ let s=defs+omega;
+ if(!st.cond)s+=scene()+circ('A','f-ans');
+ else{
+  s+=`<g class="dim">${scene()}</g><g clip-path="url(#c${st.cond})">${scene()}</g>`;
+  s+=circ(st.cond,'f-ink f-edge');
+  if(st.cond=='B2')s+=circ('B2','f-ans',' clip-path="url(#cA)"')+circ('A','f-ans',' clip-path="url(#cB2)"');
+  else s+=circ('B1','f-ans');
+ }
+ return svg(W,H,s);
+}
+
+const pieces=[[`<i>A</i>∩<i>B</i><sub>1</sub>`,P.AB1],[`<i>A</i> вне всех <i>B</i><sub>i</sub>`,P.A0],[`<i>A</i>∩<i>B</i><sub>2</sub>`,P.AB2],
+ [`<i>B</i><sub>2</sub> вне <i>A</i>`,P.B2o],[`<i>B</i><sub>3</sub>`,P.B3],['остальное',P.rest]];
 const S=[
- {t:'Пространство Ω',show:0,d:`Ширина куска — его вероятность, всего 1. A — три левых куска, B₁ лежит внутри A, B₂ задевает A, B₃ вне A. P(A) = ${f(R[0].p)} + ${f(R[1].p)} + ${f(R[2].p)} = ${f(PA)}.`},
- {t:'Условие B₂',show:1,d:`Знаем, что случилось B₂: остаются два куска (${f(R[2].p)} и ${f(R[3].p)}), делим их на P(B₂) = ${f(PB2)}. P(A | B₂) = ${f(R[2].p)} / ${f(PB2)} = ${f(R[2].p/PB2)}.`},
- {t:'Условие B₁',show:2,d:`B₁ целиком внутри A, поэтому P(A | B₁) = ${f(R[0].p)} / ${f(PB1)} = ${f(R[0].p/PB1,0)}.`},
- {t:'Обратный вопрос: P(B₁ | A)',show:3,d:`Теперь условие — A: делим три куска A на P(A) = ${f(PA)}. P(B₁ | A) = ${f(R[0].p)} / ${f(PA)} ≈ ${f(R[0].p/PA)}. Это формула Байеса: P(A | B₁)·P(B₁) / P(A) = 1·${f(PB1)} / ${f(PA)}.`}];
-let k=0;window.stepperBusy=false;
-const $=id=>document.getElementById(id);
-const X0=46,WB=380;
-function fill(r){return r.A?'color-mix(in srgb,var(--chart-1) 28%,transparent)':'var(--muted)'}
-function bar(ix,y,h,tot,dim){ // draw regions ix rescaled so that they fill the bar
- let x=X0,s='';
- ix.forEach(i=>{const w=WB*R[i].p/tot;
-  s+=`<rect x="${x+.5}" y="${y}" width="${w-1}" height="${h}" fill="${fill(R[i])}" stroke="var(--border)" opacity="${dim&&!dim.includes(i)?.3:1}"/>`;
-  if(R[i].lab)s+=`<text x="${x+w/2}" y="${y+14}" text-anchor="middle" font-size="10">${R[i].lab}</text>`;
-  s+=`<text class="v" x="${x+w/2}" y="${w<34?y+h+13:y+h-6}" text-anchor="middle" opacity="${dim&&!dim.includes(i)?.3:1}">${f(R[i].p/tot)}</text>`; // a narrow piece gets its value above the bar
-  x+=w});
- return s;
-}
-function brace(i0,i1,y,lab,up){ // bracket over regions i0..i1 of the Ω bar
- const xs=R.slice(0,i0).reduce((s,r)=>s+r.p,0),xe=R.slice(0,i1+1).reduce((s,r)=>s+r.p,0);
- const a=X0+WB*xs+2,b=X0+WB*xe-2,d=up?6:-6;
- return `<path d="M${a} ${y+d}V${y}H${b}V${y+d}" fill="none" stroke="var(--foreground)"/><text x="${(a+b)/2}" y="${up?y-4:y+13}" text-anchor="middle" fill="var(--foreground)">${lab}</text>`;
-}
-function fig(){
- const st=S[k];let s=`<text class="rl" x="${X0-8}" y="${62}" text-anchor="end">Ω</text>`;
- const dim=st.show?C[st.show-1].ix:null;
- s+=brace(0,2,24,'A',true)+bar([0,1,2,3,4,5],38,40,1,dim)+brace(2,3,100,'B₂',false);
- s+=`<text x="${X0}" y="${140}" fill="var(--subtle-foreground)" font-size="10">условные вероятности: те же куски, разделённые на вероятность условия</text>`;
- C.forEach((c,j)=>{
-  s+=`<text class="rl" x="${X0-8}" y="${c.y+20}" text-anchor="end">| ${c.name}</text>`;
-  if(j<st.show)s+=bar(c.ix,c.y,30,sum(c.ix),null);
-  else s+=`<rect x="${X0+.5}" y="${c.y}" width="${WB-1}" height="30" fill="none" stroke="var(--border)" stroke-dasharray="4 3"/>`;
- });
- return s;
-}
+ {t:'Куски Ω',st:{},d:`Вероятности кусков, в сумме ${f(pieces.reduce((a,p)=>a+p[1],0),2)}:<br>`+
+   pieces.slice(0,3).map(([n,v])=>`${n} ${p2(v)}`).join(' · ')+'<br>'+pieces.slice(3).map(([n,v])=>`${n} ${p2(v)}`).join(' · ')+
+   `<br>Вероятность события — сумма его кусков: <i>P</i>(<i>A</i>) = ${p2(P.AB1)} + ${p2(P.A0)} + ${p2(P.AB2)} = <b>${p2(PA)}</b>.`},
+ {t:'Условие B<sub>2</sub>',st:{cond:'B2'},d:`Известно, что случилось <i>B</i><sub>2</sub>. Всё вне <i>B</i><sub>2</sub> отпало, <i>B</i><sub>2</sub> — новое целое: <i>P</i>(<i>B</i><sub>2</sub>) = ${p2(P.AB2)} + ${p2(P.B2o)} = ${p2(PB2)}.<br>`+
+   `<i>P</i>(<i>A</i> | <i>B</i><sub>2</sub>) = ${p2(P.AB2)} / ${p2(PB2)} = <b>${p2(pAgB2)}</b>.`},
+ {t:'Условие B<sub>1</sub>',st:{cond:'B1'},d:`<i>B</i><sub>1</sub> лежит внутри <i>A</i>: если случилось <i>B</i><sub>1</sub>, то случилось и <i>A</i>.<br>`+
+   `<i>P</i>(<i>A</i> | <i>B</i><sub>1</sub>) = ${p2(P.AB1)} / ${p2(PB1)} = <b>${p2(pAgB1)}</b>.`},
+ {t:'Условие A',st:{cond:'A'},d:`Теперь новое целое — <i>A</i>, и спрашиваем про <i>B</i><sub>1</sub>.<br>`+
+   `<i>P</i>(<i>B</i><sub>1</sub> | <i>A</i>) = ${p2(P.AB1)} / ${p2(PA)} ≈ <b>${p2(pB1gA)}</b>, а <i>P</i>(<i>A</i> | <i>B</i><sub>1</sub>) = ${p2(pAgB1)}: от перестановки условия число меняется.`}];
+
+// ---- stepper (no animation)
+root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
 function draw(){
- $('fig').innerHTML=fig();
- $('steps').innerHTML=S.map((s,i)=>`<div class="txt ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><b>${s.t}</b><span class="d">${s.d}</span></span></div>`).join('');
+ $('fig').innerHTML=fig(S[k].st);
+ $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
 }
-function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
+const go=i=>{k=Math.max(0,Math.min(S.length-1,i));draw()};
 $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
 let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}

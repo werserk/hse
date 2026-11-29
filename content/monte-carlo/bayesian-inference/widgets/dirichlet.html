@@ -1,50 +1,75 @@
-<!-- Fig 7.1: Dirichlet prior and posterior on the simplex of three shares (θ1, θ2, θ3).
-     Data: 10 cases with counts (7, 2, 1), the multinomial example of the distributions case. -->
-<meta charset="utf-8">
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 7.1 (two panels, same layout): Dirichlet prior and posterior on the triangle of shares (θ₁, θ₂, θ₃):
+     лёгкий, средний, тяжёлый case. Data: 10 cases with counts (7, 2, 1) (the multinomial example of chapter 2).
+     Left Dir(1, 1, 1): flat tint over the whole triangle. Right Dir(8, 3, 2): density contour lines (f-a f-edge),
+     posterior mean ▲ (red: it is the prediction asked for) and the observed shares ● (ink).
+     Contours by marching triangles on a barycentric grid. Every number is computed here. Style «Роли», kit/fig.css. -->
 <style>
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:start;font-family:var(--font-sans)}
-.side{border-left:2px solid var(--border);padding-left:14px;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
-.side b{color:var(--foreground)}
-.ttl{font-size:14px;font-weight:600;color:var(--foreground);margin:0 0 4px}
-.row{display:flex;gap:16px}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-.mono{font-family:var(--font-mono)}
+.pn2{display:grid;grid-template-columns:repeat(2,max-content);column-gap:16px}
+.hi{color:var(--fig-hi)}
 </style>
-<div class="g"><div class="row" id="fig"></div><div class="side" id="side"></div></div>
+<div id="root"></div>
 <script>
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const fx=(x,d)=>x.toFixed(d).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const sub=(s,i)=>`${s}<tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan><tspan dy="-4">&#8203;</tspan>`;
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const frac=(p,q)=>{const g=gcd(p,q);return `${p/g}/${q/g}`};
+const sum=a=>a.reduce((s,v)=>s+v,0);
 function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
-const f=(x,d=2)=>x.toFixed(d).replace('.',',');
-const dir=(th,a)=>Math.exp(lgam(a.reduce((s,v)=>s+v,0))-a.reduce((s,v)=>s+lgam(v),0)+a.reduce((s,v,i)=>s+(v-1)*Math.log(th[i]),0));
-const A=[1,1,1],cnt=[7,2,1],Ap=A.map((a,i)=>a+cnt[i]),S=Ap.reduce((s,v)=>s+v,0),n=cnt.reduce((s,v)=>s+v,0);
-const mean=Ap.map(a=>a/S),mle=cnt.map(c=>c/n);
-const W=210,H=196,V=[[14,178],[196,178],[105,20]]; // vertices: θ1 (лёгкие), θ2 (средние), θ3 (тяжёлые)
+const dir=(th,a)=>th.some(v=>v<=0)?(a.every(v=>v==1)?Math.exp(lgam(sum(a))):0)
+ :Math.exp(lgam(sum(a))-sum(a.map(lgam))+sum(a.map((v,i)=>(v-1)*Math.log(th[i]))));
+const root=document.getElementById('root');
+
+// ---- data
+const A=[1,1,1],cnt=[7,2,1],Ap=A.map((a,i)=>a+cnt[i]),S=sum(Ap),n=sum(cnt);
+const mean=Ap.map(a=>a/S),share=cnt.map(c=>c/n);
+const flat=dir([1/3,1/3,1/3],A);
+
+// ---- geometry: vertices θ₁ = 1 (bottom left), θ₂ = 1 (bottom right), θ₃ = 1 (top)
+const PW=210,PH=200,V=[[20,176],[190,176],[105,176-170*Math.sqrt(3)/2]];
 const pt=th=>[0,1].map(d=>th[0]*V[0][d]+th[1]*V[1][d]+th[2]*V[2][d]);
-const N=40;
-function cells(a,vmax){ // small triangles of the barycentric grid, shaded by density at the centroid
- let s='';
- for(let i=0;i<N;i++)for(let j=0;j<N-i;j++){
-  const tri=[[i,j],[i+1,j],[i,j+1]],tri2=[[i+1,j],[i+1,j+1],[i,j+1]];
-  for(const T of (i+j<N-1?[tri,tri2]:[tri])){
-   const th=T.map(([p,q])=>[p/N,q/N,1-(p+q)/N]),c=[0,1,2].map(d=>(th[0][d]+th[1][d]+th[2][d])/3);
-   const v=Math.min(1,dir(c,a)/vmax),P=th.map(pt).map(p=>p.map(x=>x.toFixed(1)).join(',')).join(' ');
-   s+=`<polygon points="${P}" fill="var(--chart-1)" fill-opacity="${(v*0.92).toFixed(3)}" stroke="var(--chart-1)" stroke-opacity="${(v*0.92).toFixed(3)}" stroke-width=".3"/>`;
-  }}
- return s;
+const tri=V.map(p=>p.join(',')).join(' ');
+function frame(){
+ return `<polygon class="f-frame" points="${tri}"/>`+
+  `<text class="f-m" x="${V[0][0]-4}" y="${V[0][1]+18}" text-anchor="middle">${sub('θ','1')}</text>`+
+  `<text class="f-m" x="${V[1][0]+4}" y="${V[1][1]+18}" text-anchor="middle">${sub('θ','2')}</text>`+
+  `<text class="f-m" x="${V[2][0]}" y="${V[2][1]-8}" text-anchor="middle">${sub('θ','3')}</text>`;
 }
-let vmax=0;for(let i=1;i<N;i++)for(let j=1;j<N-i;j++)vmax=Math.max(vmax,dir([i/N,j/N,1-(i+j)/N],Ap));
-function tri(title,a,marks){
- let s=cells(a,vmax)+`<polygon points="${V.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--border)"/>`;
- s+=`<text x="${V[0][0]}" y="${V[0][1]+14}" text-anchor="start">θ₁ = 1</text><text x="${V[1][0]}" y="${V[1][1]+14}" text-anchor="end">θ₂ = 1</text><text x="${V[2][0]+8}" y="${V[2][1]+4}">θ₃ = 1</text>`;
- if(marks){const m=pt(mean),q=pt(mle);
-  s+=`<circle cx="${m[0]}" cy="${m[1]}" r="4" fill="var(--background)" stroke="var(--foreground)" stroke-width="2"/>`;
-  s+=`<path d="M${q[0]-4} ${q[1]-4}L${q[0]+4} ${q[1]+4}M${q[0]-4} ${q[1]+4}L${q[0]+4} ${q[1]-4}" stroke="var(--foreground)" stroke-width="2"/>`;}
- return `<div><div class="ttl">${title}</div><svg width="${W}" height="${H}">${s}</svg></div>`;
+// contour lines of the density by marching triangles on a barycentric grid
+const G=150;
+function contour(a,L){
+ const val=(i,j)=>dir([i/G,j/G,1-(i+j)/G],a),P=(i,j)=>pt([i/G,j/G,1-(i+j)/G]);
+ const cache={},v=(i,j)=>cache[i+','+j]??=val(i,j);
+ let d='';
+ const cell=T=>{
+  const pts=[];
+  for(let e=0;e<3;e++){const p=T[e],q=T[(e+1)%3],vp=v(...p),vq=v(...q);
+   if((vp-L)*(vq-L)<0){const t=(L-vp)/(vq-vp),A=P(...p),B=P(...q);pts.push([A[0]+t*(B[0]-A[0]),A[1]+t*(B[1]-A[1])])}}
+  if(pts.length==2)d+=`M${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}L${pts[1][0].toFixed(2)} ${pts[1][1].toFixed(2)}`;
+ };
+ for(let i=0;i<G;i++)for(let j=0;j<G-i;j++){
+  cell([[i,j],[i+1,j],[i,j+1]]);
+  if(i+j<G-1)cell([[i+1,j],[i+1,j+1],[i,j+1]]);
+ }
+ return d;
 }
-document.getElementById('fig').innerHTML=tri(`Dir(${A.join(', ')})`,A,false)+tri(`Dir(${Ap.join(', ')})`,Ap,true);
-document.getElementById('side').innerHTML=`Точка треугольника — набор долей (θ₁, θ₂, θ₃) с суммой 1: лёгкие, средние, тяжёлые случаи. Цвет — плотность (одна шкала на оба треугольника).<br>
-<b>До данных</b> Dir(${A.join(', ')}): плотность равна ${f(dir([1/3,1/3,1/3],A),0)} всюду — все наборы долей равноправны.<br>
-<b>Данные</b>: ${n} случаев, счётчики (${cnt.join(', ')}).<br>
-<b>После</b>: Dir(${A.map((a,i)=>a+'+'+cnt[i]).join(', ')}) = Dir(${Ap.join(', ')}).<br>
-○ апостериорное среднее (${Ap.map(a=>a+'/'+S).join(', ')}) ≈ (${mean.map(x=>f(x)).join('; ')})<br>
-✕ МП-оценка (${mle.map(x=>f(x,1)).join('; ')})`;
+let vmax=0;for(let i=1;i<G;i++)for(let j=1;j<G-i;j++)vmax=Math.max(vmax,dir([i/G,j/G,1-(i+j)/G],Ap));
+const nice=x=>{const p=10**Math.floor(Math.log10(x)),m=x/p;return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+const levels=[.1,.4,.75].map(q=>nice(q*vmax));
+
+const m=pt(mean),q=pt(share);
+const left=frame().replace('<polygon class="f-frame"',`<polygon class="f-a f-given" points="${tri}"/><polygon class="f-frame"`);
+let right=frame()+levels.map(L=>`<path class="f-a f-edge" d="${contour(Ap,L)}"/>`).join('');
+right+=`<circle class="f-ink f-obs" cx="${q[0]}" cy="${q[1]}" r="4.5"/>`;
+right+=`<path class="f-hi f-obs" d="M${m[0]} ${m[1]-7} l6.5 11 h-13 z"/>`;
+const panel=(ttl,body)=>`<div><div class="f-ttl">${ttl}</div>${svg(PW,PH,body)}</div>`;
+const tup=a=>`(${a.join(', ')})`,tupd=(a,d)=>`(${a.map(v=>fx(v,d)).join('; ')})`;
+root.innerHTML=`<div class="f-g"><div class="pn2">`+panel(`Dir${tup(A)}: до данных`,left)+panel(`Dir${tup(Ap)}: после`,right)+`</div>`+
+ `<div class="f-side">Точка треугольника — вероятности (θ<sub>1</sub>, θ<sub>2</sub>, θ<sub>3</sub>) лёгких, средних и тяжёлых случаев, сумма 1. В вершине θ<sub>1</sub> все случаи лёгкие.<br><br>`+
+ `<b>До:</b> плотность ${f(flat,2)} всюду.<br><b>Данные:</b> ${n} случаев, ${tup(cnt)}.<br>`+
+ `<b>После:</b> Dir(${A.map((a,i)=>`${a} + ${cnt[i]}`).join(', ')}); линии — плотность ${levels.join(', ')}.<br><br>`+
+ `<span class="hi">▲</span> среднее (${Ap.map(a=>frac(a,S)).join(', ')}) ≈ ${tupd(mean,2)}<br>● частоты в данных ${tupd(share,1)}<br><br>`+
+ `Прогноз «следующий тяжёлый»: <b class="hi">${frac(Ap[2],S)} ≈ ${fx(mean[2],2)}</b> против частоты ${fx(share[2],1)}.</div></div>`;
 </script>

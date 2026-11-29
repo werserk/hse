@@ -1,92 +1,93 @@
-<!-- Fig 4.1: updating B(θ|αh,αt) one toss at a time; the result equals the one-shot update with the counts.
-     Running example D10 = H T T T H T T T H T, prior B(θ|2,2). -->
-<meta charset="utf-8">
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 4.1 (stepper, 12 steps): updating Beta(α_h, α_t) one toss at a time on D₁₀ = HTTTHTTTHT.
+     Step 1: prior Beta(2, 2). Steps 2–11: one toss each (H adds 1 to α_h, T adds 1 to α_t); the current density is a solid
+     ink line, earlier ones stay faint. Step 12: all data at once, prior × θ³(1−θ)⁷ gives the same Beta(5, 9)
+     (red outline on the final label). Toss strip above: data role f-b (H solid, T tint), the current toss outlined in
+     the text colour. Curves are to scale. Every number is computed here. Style «Роли», kit/fig.css. -->
 <style>
-.w{font-family:var(--font-sans)}
-.top{display:flex;align-items:center;gap:6px;margin:0 0 14px}
-.top button{font:13px var(--font-sans);height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);cursor:pointer}
-.top button:disabled{opacity:.35;cursor:default}
-.top span{font-size:12px;color:var(--muted-foreground);margin-left:6px}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:start}
-.r{display:flex;align-items:center;gap:10px;margin:3px 0}
-.l{width:22px;text-align:right;font:12px var(--font-mono);color:var(--muted-foreground)}
-.s{display:flex;gap:3px;font-family:var(--font-mono);font-size:13px}
-.s span{box-sizing:border-box;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:4px}
-.idx span{height:14px;font-size:10px;color:var(--subtle-foreground)}
-.x span{border:1px solid var(--border);color:var(--subtle-foreground)}
-.x span.u{background:var(--foreground);border-color:var(--foreground);color:var(--background);font-weight:600}
-.x span.u.t{background:color-mix(in srgb,var(--foreground) 22%,transparent);color:var(--foreground);border-color:transparent}
-.x span.cur{outline:2px solid var(--brand);outline-offset:1px}
-.cnt{font:13px var(--font-mono);color:var(--foreground);margin:8px 0 2px 32px}
-.cnt b{color:var(--chart-1)}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg .ax{stroke:var(--border)}
-.txt{padding:9px 6px 9px 0;border-top:1px solid var(--border);font-size:13px;line-height:1.5;color:var(--subtle-foreground);cursor:pointer;display:grid;grid-template-columns:22px 1fr;gap:8px}
-.txt:first-child{border-top:0;padding-top:0}
-.txt .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px}
-.txt b{display:block;color:inherit}
-.txt .d{display:none}
-.txt.done{color:var(--muted-foreground)}
-.txt.on{color:var(--foreground)}
-.txt.on .d{display:block}
-.txt.on .n{background:var(--brand);border-color:var(--brand);color:var(--background)}
-.txt.on b{color:var(--brand)}
+.thk{stroke-width:2.5px}
+.old{opacity:.3}
+.halo{paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round}
 </style>
-<div class="w">
-<div class="top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span id="cnt"></span></div>
-<div class="g"><div id="fig"></div><div id="steps"></div></div>
-</div>
+<div id="root"></div>
 <script>
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const fx=(x,d)=>x.toFixed(d).replace('.',',').replace('-','−');
+const SUP={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const sup=n=>String(n).split('').map(c=>SUP[c]).join('');
+const approx=x=>Math.abs(+x.toFixed(3)-x)<1e-12?`= ${f(x,3)}`:`≈ ${fx(x,3)}`;
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ω]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const frac=(p,q)=>{const g=gcd(p,q);return q/g==1?`${p/g}`:`${p/g}/${q/g}`};
 function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
-const beta=(t,a,b)=>Math.exp((a-1)*Math.log(t)+(b-1)*Math.log(1-t)-(lgam(a)+lgam(b)-lgam(a+b)));
-const f=(x,d=2)=>x.toFixed(d).replace('.',',');
-const sup=n=>String(n).replace(/\d/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]);
-const D=[1,0,0,0,1,0,0,0,1,0],P=D.length,A0=[2,2];
-const ab=m=>{const h=D.slice(0,m).reduce((s,v)=>s+v,0);return [A0[0]+h,A0[1]+m-h]}; // counts after m tosses
-const fin=ab(P),nh=fin[0]-A0[0],nt=fin[1]-A0[1];
-const S=[
- {t:'Априорное',fill:0,d:`B(θ | ${A0[0]}, ${A0[1]}): до бросков. Параметры αₕ, αₜ — счётчики, которые будут копить «головы» и «хвосты».`},
- {t:'Бросок 1: H',fill:1,ms:900,d:`Правдоподобие одного броска H равно θ. Умножаем: θ · θ${sup(A0[0]-1)}(1−θ)${sup(A0[1]-1)} = θ${sup(A0[0])}(1−θ)${sup(A0[1]-1)}, то есть B(θ | ${ab(1).join(', ')}). Масса сдвинулась вправо.`},
- {t:'Бросок 2: T',fill:2,ms:900,d:`Правдоподобие T равно 1 − θ: растёт показатель у (1−θ), получаем B(θ | ${ab(2).join(', ')}). Апостериорное после броска 1 сработало как априорное для броска 2.`},
- {t:'Бросок 3: T',fill:3,ms:900,d:`Ещё один «хвост»: B(θ | ${ab(3).join(', ')}). Каждый бросок прибавляет 1 к одному счётчику, а кривая сужается: сумма αₕ + αₜ растёт.`},
- {t:'Броски 4–10',fill:P,ms:380,d:`Тем же правилом. Итог: B(θ | ${fin.join(', ')}), среднее ${fin[0]}/${fin[0]+fin[1]} ≈ ${f(fin[0]/(fin[0]+fin[1]),3)}.`},
- {t:'Весь D₁₀ сразу',fill:P,batch:1,d:`Одно умножение на θ${sup(nh)}(1−θ)${sup(nt)} даёт B(θ | ${A0[0]}+${nh}, ${A0[1]}+${nt}) — ту же кривую (пунктир). Порядок бросков не важен: нужны только nₕ = ${nh} и nₜ = ${nt}.`}];
-let k=0,fill=0,cur=-1,timer=null;window.stepperBusy=false;
-const $=id=>document.getElementById(id);
-const W=340,H=170,L=26,R=16,T=8,B=22,Y1=4;
-const X=x=>L+(W-L-R)*x,Y=y=>T+(H-T-B)*(1-y/Y1);
-const path=(a,b)=>{let d='';for(let i=1;i<240;i++){const x=i/240;d+=(i>1?'L':'M')+X(x).toFixed(1)+' '+Y(Math.min(beta(x,a,b),Y1+.2)).toFixed(1)}return d};
-function plot(){
- let s=`<line class="ax" x1="${L}" y1="${Y(0)}" x2="${W-R}" y2="${Y(0)}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${Y(0)}"/>`;
- [0,0.5,1].forEach(v=>s+=`<text x="${X(v)}" y="${Y(0)+14}" text-anchor="middle">${String(v).replace('.',',')}</text>`);
- [0,2,4].forEach(v=>s+=`<text x="${L-5}" y="${Y(v)+4}" text-anchor="end">${v}</text>`);
- s+=`<text x="${X(1)+9}" y="${Y(0)+4}" fill="var(--subtle-foreground)">θ</text>`;
- for(let m=0;m<fill;m++)s+=`<path d="${path(...ab(m))}" fill="none" stroke="${m==0?'var(--chart-2)':'var(--subtle-foreground)'}" stroke-width="${m==0?1.8:1}" opacity="${m==0?.8:.45}"/>`;
- s+=`<path d="${path(...ab(fill))}" fill="none" stroke="${fill?'var(--chart-1)':'var(--chart-2)'}" stroke-width="2.6"/>`;
- if(S[k].batch)s+=`<path d="${path(A0[0]+nh,A0[1]+nt)}" fill="none" stroke="var(--background)" stroke-width="1.6" stroke-dasharray="5 5"/>`;
- return `<svg width="${W}" height="${H}">${s}</svg>`;
+const lB=(a,b)=>lgam(a)+lgam(b)-lgam(a+b);
+const beta=(t,a,b)=>t<=0||t>=1?((t<=0&&a==1)?b:(t>=1&&b==1)?a:0):Math.exp((a-1)*Math.log(t)+(b-1)*Math.log(1-t)-lB(a,b));
+const root=document.getElementById('root');
+
+// ---- data: the states after each toss
+const D='HTTTHTTTHT',n=D.length,nh=[...D].filter(c=>c=='H').length,nt=n-nh;
+const st=[[2,2]];[...D].forEach(c=>{const [a,b]=st[st.length-1];st.push(c=='H'?[a+1,b]:[a,b+1])});
+const [aF,bF]=st[n];
+
+// ---- geometry
+const W=400,x0=36,w=330,cw=26,sx=x0,sy=22,py=sy+cw+30,ph=170,ymax=3.5;
+const X=t=>x0+t*w,Y=v=>py+ph-v/ymax*ph,HB=py+ph;
+const line=(a,b,m=300)=>{let d='';for(let i=0;i<=m;i++){const t=i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(beta(t,a,b)).toFixed(2)}return d};
+const area=(a,b)=>line(a,b)+`L${X(1)} ${HB}L${X(0)} ${HB}Z`;
+const nm=([a,b])=>`Beta(${a}, ${b})`;
+
+// j = number of tosses used (0…10); all = step 12
+function fig(j,all){
+ let s='';
+ // toss strip
+ [...D].forEach((c,i)=>{const x=sx+i*cw,used=i<j||all;
+  s+=`<text class="f-sm f-num" x="${x+cw/2-1}" y="${sy-6}" text-anchor="middle">${i+1}</text>`;
+  if(used){s+=`<rect class="f-b ${c=='H'?'f-obs':'f-given'}" x="${x}" y="${sy}" width="${cw-2}" height="${cw-2}" rx="3"/>`+
+   `<text class="f-m ${c=='H'?'f-inv':''}" x="${x+cw/2-1}" y="${sy+cw/2+4}" text-anchor="middle">${c}</text>`;}
+  else s+=`<rect class="f-guide" x="${x+.5}" y="${sy+.5}" width="${cw-3}" height="${cw-3}" rx="3"/>`;
+  if(!all&&i==j-1)s+=`<rect class="f-ink f-edge thk" x="${x-2}" y="${sy-2}" width="${cw+2}" height="${cw+2}" rx="4"/>`;
+ });
+ s+=`<text class="f-m" x="${sx+n*cw+8}" y="${sy+cw/2+4}">${mt('D₁₀')}</text>`;
+ // axes
+ for(const t of [0,1,2,3])s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(t)+4}" text-anchor="end">${t}</text>`;
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${HB}" y2="${HB}"/><line class="f-axis" x1="${x0}" x2="${x0}" y1="${py}" y2="${HB}"/>`;
+ for(const t of [0,.2,.4,.6,.8,1])s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${HB}" y2="${HB+3}"/><text class="f-sm f-num" x="${X(t)}" y="${HB+28}" text-anchor="middle">${t?f(t,1):'0'}</text>`;
+ s+=`<text class="f-m" x="${X(1)+10}" y="${HB+4}">θ</text>`;
+ // prior, earlier states faint, current solid
+ const cur=all?st[n]:st[j];
+ s+=`<path class="f-a f-given" d="${area(...st[0])}"/><path class="f-a f-edge" d="${line(...st[0])}"/>`;
+ for(let i=1;i<(all?n:j);i++)s+=`<path class="f-ink f-edge old" d="${line(...st[i])}"/>`;
+ if(all||j>0)s+=`<path class="f-ink f-edge thk" d="${line(...cur)}"/>`;
+ const [a,b]=cur,mean=a/(a+b),mo=(a-1)/(a+b-2);
+ s+=`<path class="f-ink f-obs" d="M${X(mean)} ${HB+3} l-6 10 h12 z"/>`;
+ const lx=X(mo),ly=Y(beta(mo,a,b))-10;
+ s+=`<text id="lab" class="f-st halo" x="${lx}" y="${ly}" text-anchor="middle">${nm(cur)}</text>`;
+ if(all){
+  s+=`<rect id="labbox" class="f-ans" x="0" y="${ly-15}" width="0" height="21" rx="4"/>`;
+  s+=`<text x="${X(1)}" y="${py-10}" text-anchor="end">${nm(st[0])} · <tspan class="f-m">${mt(`θ${sup(nh)}(1 − θ)${sup(nt)}`)}</tspan> → ${nm(st[n])}</text>`;
+ }
+ return svg(W,HB+36,s);
 }
-function fig(){
- const [a,b]=ab(fill);
- return `<div class="r"><div class="l"></div><div class="s idx">${D.map((_,j)=>`<span>${j+1}</span>`).join('')}</div></div>`+
-  `<div class="r"><div class="l">D</div><div class="s x">${D.map((v,j)=>`<span class="${j<fill?'u':''} ${v?'':'t'} ${j==cur?'cur':''}">${v?'H':'T'}</span>`).join('')}</div></div>`+
-  `<div class="cnt">B(θ | <b>${a}</b>, <b>${b}</b>)&nbsp;&nbsp; αₕ = ${A0[0]} + ${a-A0[0]},&nbsp; αₜ = ${A0[1]} + ${b-A0[1]}</div>`+plot();
-}
+
+const S=[{t:'Априорное',j:0,d:`До бросков: <b>${nm(st[0])}</b>, среднее ▲ ${frac(st[0][0],st[0][0]+st[0][1])} ${approx(st[0][0]/(st[0][0]+st[0][1]))}.`}];
+[...D].forEach((c,i)=>{const [a0,b0]=st[i],[a,b]=st[i+1];
+ S.push({t:`бросок ${i+1}: ${c}`,j:i+1,d:(c=='H'?`H: α<sub>h</sub> ${a0} → ${a}.`:`T: α<sub>t</sub> ${b0} → ${b}.`)+
+  ` Теперь <b>${nm([a,b])}</b>, среднее ▲ ${frac(a,a+b)} ${approx(a/(a+b))}.`})});
+S.push({t:'Все данные сразу',j:n,all:1,d:`Априорное × θ<sup>${nh}</sup>(1 − θ)<sup>${nt}</sup>: показатели складываются, сразу Beta(${st[0][0]} + ${nh}, ${st[0][1]} + ${nt}) = <b>${nm([aF,bF])}</b> — та же кривая, что после десяти шагов. Порядок бросков не важен.`});
+
+// ---- stepper (no animation)
+root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
 function draw(){
- $('fig').innerHTML=fig();
- $('steps').innerHTML=S.map((s,i)=>`<div class="txt ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><b>${s.t}</b><span class="d">${s.d}</span></span></div>`).join('');
+ $('fig').innerHTML=fig(S[k].j,S[k].all);
+ const l=$('lab'),bx=$('labbox');if(bx){const bb=l.getBBox();bx.setAttribute('x',bb.x-5);bx.setAttribute('width',bb.width+10)}
+ $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
 }
-function go(i){
- clearInterval(timer);window.stepperBusy=false;cur=-1;i=Math.max(0,Math.min(S.length-1,i));
- const fwd=i==k+1,s=S[i];k=i;
- if(fwd&&s.ms&&s.fill>fill){
-  window.stepperBusy=true;
-  const t=timer=setInterval(()=>{cur=fill;fill++;draw();if(fill>=s.fill){clearInterval(t);setTimeout(()=>{if(timer===t){cur=-1;draw();window.stepperBusy=false}},s.ms)}},s.ms);
-  draw();return;
- }
- fill=s.fill;draw();
-}
+const go=i=>{k=Math.max(0,Math.min(S.length-1,i));draw()};
 $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
 let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
