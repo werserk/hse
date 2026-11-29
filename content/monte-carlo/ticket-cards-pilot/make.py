@@ -30,7 +30,7 @@ def chapters():
 def _plain(s):
     """Markdown inline → plain text, as the toc extension sees a heading."""
     s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s)
-    return re.sub(r"[*_`]", "", s).strip()
+    return "".join(x if x.startswith("$") else re.sub(r"[*_`]", "", x) for x in re.split(r"(\$[^$]*\$)", s)).strip()
 
 
 def _slug(s):  # python-markdown toc.slugify_unicode
