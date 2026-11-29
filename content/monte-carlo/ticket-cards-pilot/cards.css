@@ -1,6 +1,4 @@
 /* Ticket-card pilot (make.py). Theme tokens only (kit/theme.css), so all site styles work. */
-.pl-note { font: 15px/1.5 var(--font-sans); color: var(--muted-foreground); border: 1px dashed var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 8px; }
-.pl-note p { margin: 0 !important; }
 
 /* the list of questions under «Билет N» headings */
 .tq { border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 6px; background: var(--card); }
@@ -19,8 +17,6 @@
 .tk-word { border-left: 3px solid var(--brand); background: var(--surface-recessed); border-radius: 0 var(--radius) var(--radius) 0; padding: 10px 16px; }
 .tk-word .tk-lbl { margin-top: 0 !important; }
 .tk-word .tk-q { font-size: 1.05em; margin: 0 0 6px !important; }
-.tk-src { font: 13px/1.4 var(--font-sans); color: var(--subtle-foreground); margin: 0 !important; }
-.tk-use { font: 14px/1.5 var(--font-sans); color: var(--muted-foreground); margin: 2px 0 8px !important; }
 
 /* a folded section: the hint, «ещё по теме» */
 .tk-sec { margin: 14px 0 0; }
@@ -54,6 +50,6 @@
 
 @media (max-width: 700px) { .hn { padding-left: 0; } .hn > summary { margin-left: 0; } }
 @media print {
-  .pl-note, .tq.stub, .tk-use { display: none !important; }
+  .tq.stub { display: none !important; }
   a { color: inherit !important; }
 }

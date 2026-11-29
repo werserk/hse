@@ -98,9 +98,8 @@ def card(q, qid, lab):
     hints = "\n\n".join(point(q, it, lab, i) for i, it in enumerate(q["hint"], 1))
     more = "\n\n".join(point(q, it, lab) for it in q["more"])
     return (f'<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">{q["wording"]}</p>'
-            f'<p class="tk-src">{q["source"]}</p></div>\n\n'
+            f'</div>\n\n'
             f'<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>{len(q["hint"])} пунктов</span></summary>\n\n'
-            f'<p class="tk-use">Вспомни и расскажи каждый пункт сам, потом раскрой его и сверься.</p>\n\n'
             f'<div class="hn-list" markdown="1">\n\n{hints}\n\n</div>\n\n</details>\n\n'
             f'<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>{len(q["more"])} пунктов</span></summary>\n\n'
             f'<div class="hn-list more" markdown="1">\n\n{more}\n\n</div>\n\n</details>')
@@ -114,12 +113,8 @@ def ch_links(qq, chs):
     return " ".join(out)
 
 
-NOTE = ('<div class="pl-note"><p><b>Пилот.</b> Заполнен только вопрос 1.1: подсказка из главных пунктов, каждый раскрывается по клику, '
-        'и короткий список «ещё по теме». У остальных вопросов пока тема своими словами и ссылка на главу.</p></div>')
-
-
-def page(t, cards, chs, lab):
-    out = ['<link rel="stylesheet" href="../ticket-cards-pilot/cards.css">\n', NOTE, "\n"]
+def page(t, cards, chs, lab):  # cards: id -> parsed question
+    out = ['<link rel="stylesheet" href="../ticket-cards-pilot/cards.css">\n']
     tickets = {}
     for qq in t["questions"]: tickets.setdefault(int(qq["id"].split(".")[0]), []).append(qq)
     for n, qs in tickets.items():
@@ -132,6 +127,8 @@ def page(t, cards, chs, lab):
             else:
                 out.append(f'<div class="tq stub"><span class="tq-id">{qid}</span><span class="tq-t">{qq["topic"]}'
                            f'{" — " + qq["note"] if qq.get("note") else ""}</span><span class="tq-c">{ch_links(qq, chs)}</span></div>\n')
+    src = sorted({q["source"] for q in cards.values()})
+    out.append("## Источники\n\n" + "\n".join(f"- {x}" for x in src) + "\n")
     return "\n".join(out)
 
 
