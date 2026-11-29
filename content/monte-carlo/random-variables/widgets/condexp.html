@@ -48,7 +48,7 @@ function row(y0,a,{pmf=cond[a],tri=true,spread=false,contrib=false,lab=true,line
   s+=`<path class="f-ink f-obs" d="M${xm} ${H+18} l-6 10 h12 z"/><text class="f-st f-num" x="${xm+10}" y="${H+28}">${f(mean[a])}</text>`;}
  if(spread){const sd=Math.sqrt(cvar[a]),x1=xp(mean[a]-sd),x2=xp(mean[a]+sd),yy=H-HB-8;
   s+=`<line class="f-axis" x1="${x1}" x2="${x2}" y1="${yy}" y2="${yy}"/><line class="f-axis" x1="${x1}" x2="${x1}" y1="${yy-4}" y2="${yy+4}"/><line class="f-axis" x1="${x2}" x2="${x2}" y1="${yy-4}" y2="${yy+4}"/>`;
-  s+=`<text class="f-sm" x="${x2+6}" y="${yy+4}">E ± σ</text>`;}
+  s+=`<text class="f-sm" x="${x2+6}" y="${yy+4}">▲ ± σ</text>`;}
  if(contrib){s+=`<text class="f-sm" x="${LX-12}" y="${H+52}" text-anchor="end">вклад</text>`;
   s+=`<text class="f-hi f-st f-num" x="${LX+AXW+8}" y="${H+52}">= ${f(cvar[a])}</text>`;}
  return s;
@@ -67,7 +67,7 @@ if(mode=='rows'){
 if(mode=='var'){
  const RH=176,body=row(24,0,{spread:true,contrib:true})+row(24+RH,1,{spread:true,contrib:true})+xname(24+HB+14)+xname(24+RH+HB+14);
  root.innerHTML=`<div class="f-g"><div>${svg(LX+AXW+60,2*RH+20,body)}</div><div class="f-side">`+
- `Строки рис. 7.1. Отрезок — от E − σ до E + σ, где E — среднее строки (▲), σ = √${f(cvar[0])} ≈ ${f(Math.sqrt(cvar[0]),2)}.<br><br>`+
+ `Строки рис. 7.1. Отрезок — от ▲ − σ до ▲ + σ, где ▲ — среднее строки, σ = √${f(cvar[0])} ≈ ${f(Math.sqrt(cvar[0]),2)}.<br><br>`+
  `Под значением x — его <b>вклад</b>: (x − E)², умноженное на высоту столбика. Сумма вкладов строки — условная дисперсия.<br><br>`+
  `Обе строки дают <b>${f(cvar[0])}</b>: форма одна, сдвиг разброс не меняет.</div></div>`;
 }
@@ -158,7 +158,7 @@ if(mode=='totalexp'){
 if(mode=='totalvar'){
  const S=[
   {t:'Строки и средние',d:`Строки рис. 7.1 на общей оси. ▲ — средние строк ${f(mean[0])} и ${f(mean[1])}; пунктир — общее среднее E(X) = ${f(EX)}. Вес строки — P(X<sub>1</sub> = 0) = ${f(P1[0])} и P(X<sub>1</sub> = 1) = ${f(P1[1])}.`},
-  {t:'Разброс внутри строк',d:`Отрезок E ± σ вокруг ▲ своей строки. Условные дисперсии ${f(cvar[0])} и ${f(cvar[1])}; их среднее с весами строк: ${f(P1[0])} · ${f(cvar[0])} + ${f(P1[1])} · ${f(cvar[1])} = <b>${f(within)}</b>.`},
+  {t:'Разброс внутри строк',d:`Отрезок ▲ ± σ вокруг среднего своей строки. Условные дисперсии ${f(cvar[0])} и ${f(cvar[1])}; их среднее с весами строк: ${f(P1[0])} · ${f(cvar[0])} + ${f(P1[1])} · ${f(cvar[1])} = <b>${f(within)}</b>.`},
   {t:'Разброс между строками',d:`Стрелки — отклонения средних строк от общего среднего: ${f(mean[0]-EX)} и ${f(mean[1]-EX)}. Средний квадрат с весами строк: ${f(P1[0])} · ${f((mean[0]-EX)**2)} + ${f(P1[1])} · ${f((mean[1]-EX)**2)} = <b>${f(between)}</b>.`},
   {t:'Сумма',d:`${f(within)} + ${f(between)} = <b>${f(within+between)}</b> — дисперсия X из § 5: ${f(VX)}.`}];
  const RH=172,y0=40,TOT=LX+AXW+120;

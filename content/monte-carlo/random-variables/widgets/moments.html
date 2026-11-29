@@ -44,7 +44,7 @@ if(mode=='mean'){
  let s=bars({vals:xs,probs:fX,pos,base,h,ymax,bw,ticks:[.2,.4]});
  [.2,.4].forEach(t=>s+=`<text class="f-sm f-num" x="${x0-16}" y="${base-t/ymax*h+4}" text-anchor="end">${f(t,1)}</text>`);
  s+=`<text class="f-m" x="${x0-14}" y="${base+17}" text-anchor="end">x</text>`;
- s+=tri(pos(mu),base+26)+`<text class="f-lb" x="${pos(mu)}" y="${base+52}" text-anchor="middle">${m('E')}(${m('X')}) = ${f(mu,2)}</text>`;
+ s+=tri(pos(mu),base+26)+`<text class="f-lb" x="${pos(mu)}" y="${base+52}" text-anchor="middle">опора ${f(mu,2)}</text>`;
  const W=pos(3)+bw/2+12,N=1000,cnt=fX.map(v=>Math.round(N*v)),tot=E(xs,cnt);
  root.innerHTML=side(svg(W,base+60,s),
   `Высота столбика над <b>x</b> — вероятность f<sub>X</sub>(x), высоты в масштабе.<br><br>`+
