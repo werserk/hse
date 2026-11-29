@@ -585,17 +585,80 @@ addEventListener('hashchange',show);show();})();</script>"""
     (out / "index.html").write_text(case_page(e, c, "code", "".join(views), style, cover, "../", f'<nav class="cf-list">{"".join(side)}</nav>', js=js), encoding="utf-8")
 
 
+def mp4_duration(path):
+    """Seconds of an mp4/mov from its moov/mvhd box (stdlib; ffprobe if that fails and it is installed); 0 when unknown,
+    then the player learns the length from the file in the browser."""
+    def find(f, pos, end, kind):
+        while pos + 8 <= end:
+            f.seek(pos); head = f.read(8); size, typ, hdr = int.from_bytes(head[:4], "big"), head[4:], 8
+            if size == 1: size, hdr = int.from_bytes(f.read(8), "big"), 16
+            elif size == 0: size = end - pos
+            if size < hdr: return None
+            if typ == kind: return pos + hdr, pos + size
+            pos += size
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2); end = f.tell()
+            moov = find(f, 0, end, b"moov"); mvhd = moov and find(f, moov[0], moov[1], b"mvhd")
+            if mvhd:
+                f.seek(mvhd[0]); ver = (f.read(1) or b"\0")[0]; f.seek(mvhd[0] + (20 if ver else 12))
+                scale = int.from_bytes(f.read(4), "big"); dur = int.from_bytes(f.read(8 if ver else 4), "big")
+                if scale and dur: return dur / scale
+    except (OSError, IndexError): pass
+    if shutil.which("ffprobe"):
+        try:
+            r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=30)
+            d = float(r.stdout)
+            if 0 < d < float("inf"): return d  # not nan, not inf
+        except (ValueError, subprocess.SubprocessError): pass
+    return 0
+
+
+def lesson_player(e, c, items):
+    """The player of a list of video files: the list of lessons on the right, the video and its controls on the left
+    (kit/lessons.js, kit/lessons.css). Progress is kept per case path in localStorage. -> (body, css, js)"""
+    lessons, rows = [], []
+    for i, it in enumerate(items, 1):
+        local = not URL.match(it["src"])
+        dur = round(mp4_duration(e["dir"] / it["src"])) if local else 0
+        title = re.sub(r"^Урок\s*\d+\.\s*", "", it["title"])
+        lessons.append({"n": i, "title": title, "src": "../" + urllib.parse.quote(it["src"]) if local else it["src"], "dur": dur})
+        rows.append(f'<li><a class="row" href="#lesson-{i}" data-i="{i - 1}"><span class="num">{i}</span><span class="t">{esc(title)}</span>'
+                    f'<span class="d">{f"{dur // 60}:{dur % 60:02d}" if dur else ""}</span><span class="bar"><i></i></span></a></li>')
+    data = json.dumps({"key": f'{c["slug"]}/{e["slug"]}', "lessons": lessons}, ensure_ascii=False).replace("<", "\\u003c")
+    body = f"""<div class="vl">
+ <div class="vl-main">
+  <div class="vl-stage"><video id="v" controls playsinline preload="metadata"></video><div class="vl-osd" id="osd"></div></div>
+  <div class="vl-bar">
+   <span class="vl-kick" id="kick"></span><h2 id="ttl"></h2>
+   <div class="vl-ctl">
+    <div class="vl-nav"><button class="btn" id="prev" type="button">← Назад</button><button class="btn pri" id="next" type="button">Далее →</button></div>
+    <span class="vl-lab">Скорость</span><div class="seg" id="speed" role="group" aria-label="Скорость"></div>
+    <label class="vl-auto"><input type="checkbox" id="auto"> Следующий урок сам</label>
+   </div>
+   <p class="vl-keys"><kbd>Пробел</kbd> пауза · <kbd>←</kbd> <kbd>→</kbd> ±5 с · <kbd>J</kbd> <kbd>L</kbd> ±10 с · <kbd>N</kbd> <kbd>P</kbd> урок · <kbd>&lt;</kbd> <kbd>&gt;</kbd> скорость · <kbd>F</kbd> экран · <kbd>1</kbd>–<kbd>{min(len(items), 9)}</kbd> урок по номеру</p>
+  </div>
+ </div>
+ <aside class="vl-list"><h3>Уроки <span id="sum"></span></h3><ol id="list">{"".join(rows)}</ol></aside>
+</div>"""
+    return body, "\n" + read(KIT / "lessons.css"), f'<script type="application/json" id="vl-data">{data}</script><script>{read(KIT / "lessons.js")}</script>'
+
+
 def video_page(e, c, p, dest, style, cover):
-    """video/index.html: a player for a video file, or an embed of a YouTube/Rutube link; a list shows its clips in order."""
+    """video/index.html: a list of video files is a lesson player; a single file is a <video>, a YouTube/Rutube link an embed
+    (a list with an embed shows its clips one under another)."""
     def player(v, title):
         src = v["src"] if URL.match(v["src"]) else "../" + urllib.parse.quote(v["src"])
         return (f'<video controls preload="metadata" src="{esc(src)}"></video>' if v["kind"] == "file" else
                 f'<iframe src="{esc(v["src"])}" title="{esc(title)}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>')
-    v = p["video"]
-    body = (f'<div class="cs-video">{player(v, e["title"])}</div>' if v["kind"] != "list" else
-            "".join(f'<div class="cs-video"><h2>{esc(i["title"])}</h2>{player(i, i["title"])}</div>' for i in v["items"]))
+    v, css, js = p["video"], "", ""
+    if v["kind"] == "list" and all(i["kind"] == "file" for i in v["items"]):
+        body, css, js = lesson_player(e, c, v["items"])
+    else:
+        body = (f'<div class="cs-video">{player(v, e["title"])}</div>' if v["kind"] != "list" else
+                "".join(f'<div class="cs-video"><h2>{esc(i["title"])}</h2>{player(i, i["title"])}</div>' for i in v["items"]))
     (dest / "video").mkdir(exist_ok=True)
-    (dest / "video" / "index.html").write_text(case_page(e, c, "video", body, style, cover, "../"), encoding="utf-8")
+    (dest / "video" / "index.html").write_text(case_page(e, c, "video", body, style, cover, "../", css=css, js=js), encoding="utf-8")
 
 
 def build_entry(cfg, c, e, dest, style, pdf):

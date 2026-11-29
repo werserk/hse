@@ -1,0 +1,60 @@
+/* Lesson player of a case's video page (kit/lessons.js; markup from build.py video_page): the video and its controls on the left, the lesson list on the right. */
+.cs-main:has(.vl) { max-width: none; }
+.cs-body:has(.vl) { padding-top: 16px; }
+.vl { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
+.vl button, .vl a { -webkit-tap-highlight-color: transparent; }
+.vl :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.vl-stage { position: relative; background: #000; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.vl-stage video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.vl-stage:fullscreen { display: flex; align-items: center; border: 0; border-radius: 0; }
+.vl-stage:fullscreen video { height: 100%; aspect-ratio: auto; object-fit: contain; }
+.vl-osd { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 4px 12px; border-radius: 99px; background: rgba(0,0,0,.72); color: #fff; font: 600 14px var(--font-sans); opacity: 0; transition: opacity .15s; pointer-events: none; z-index: 3; }
+.vl-osd.on { opacity: 1; }
+.vl-bar { padding: 14px 2px 0; }
+.vl-kick { font: 600 12.5px var(--font-mono); letter-spacing: .08em; color: var(--brand); }
+.vl-bar h2 { margin: 4px 0 12px; font: 600 22px/1.25 var(--font-heading); }
+.vl-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.vl-nav { display: flex; gap: 8px; }
+.vl .btn { appearance: none; padding: 7px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground); font: 500 14px var(--font-sans); cursor: pointer; }
+.vl .btn:hover:not(:disabled) { background: var(--surface-recessed); }
+.vl .btn:disabled { opacity: .4; cursor: default; }
+.vl .btn.pri { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.vl .btn.pri:hover:not(:disabled) { background: var(--primary); opacity: .9; }
+.vl .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--card); }
+.vl .seg button { appearance: none; border: 0; border-left: 1px solid var(--border); padding: 7px 10px; background: none; color: var(--muted-foreground); font: 500 13.5px var(--font-sans); cursor: pointer; font-variant-numeric: tabular-nums; }
+.vl .seg button:first-child { border-left: 0; }
+.vl .seg button:hover { color: var(--foreground); }
+.vl .seg button.on { background: var(--primary); color: var(--primary-foreground); }
+.vl-lab { font-size: 13px; color: var(--muted-foreground); }
+.vl-auto { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--muted-foreground); cursor: pointer; user-select: none; }
+.vl-keys { margin: 14px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--subtle-foreground); }
+.vl-keys kbd { padding: 0 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 3px; background: var(--card); font: 12px var(--font-mono); color: var(--muted-foreground); }
+.vl-list { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.vl-list h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--border); font: 600 15px var(--font-sans); }
+.vl-list h3 span { font: 400 13px var(--font-sans); color: var(--muted-foreground); }
+.vl-list ol { margin: 0; padding: 0; list-style: none; }
+.vl .row { position: relative; display: grid; grid-template-columns: 26px 1fr auto; gap: 4px 10px; align-items: center; padding: 11px 16px 13px 13px; border-left: 3px solid transparent; border-bottom: 1px solid var(--border); color: var(--foreground) !important; }
+.vl-list li:last-child .row { border-bottom: 0; }
+.vl .row:hover { background: var(--surface-recessed); }
+.vl .row.cur { border-left-color: var(--brand); background: var(--surface-recessed); }
+.row .num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border); font: 600 12px var(--font-mono); color: var(--muted-foreground); }
+.row.done .num { background: var(--success); border-color: var(--success); color: #fff; }
+.row.cur .num { border-color: var(--brand); color: var(--brand); background: var(--card); }
+.row .t { font-size: 14.5px; line-height: 1.3; }
+.row.cur .t { font-weight: 600; }
+.row .d { font: 12.5px var(--font-mono); color: var(--muted-foreground); }
+.row .bar { grid-column: 2 / 4; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.row .bar i { display: block; height: 100%; width: 0; background: var(--brand); }
+.row.done .bar i { background: var(--success); }
+@media (max-width: 900px) {  /* one column; the player sticks to the top while the list scrolls under it */
+  .vl { display: block; }
+  .vl-main { display: contents; }
+  .vl-stage { position: sticky; top: 0; z-index: 5; margin: 0 -18px; border-radius: 0; border-left: 0; border-right: 0; }
+  .vl-bar h2 { font-size: 19px; }
+  .vl-list { position: static; max-height: none; margin-top: 18px; }
+  .vl-keys { display: none; }
+  .vl-ctl { gap: 10px; }
+  .vl .seg button { padding: 8px 9px; }
+  .vl .btn { padding: 9px 14px; }
+  .vl .row { padding-top: 13px; }
+}
