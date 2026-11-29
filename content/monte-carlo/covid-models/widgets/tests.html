@@ -36,7 +36,7 @@ function fig(k){
  if(k>=2){
   s+=`<text class="f-lb" x="${x0}" y="${yD-10}">средняя дата в ${th(NS)} розыгрышах при <tspan class="f-m">H</tspan>${sub('0')}</text>`;
   for(const v of [0,500,1000])s+=`<path class="f-guide" d="M${x0} ${YD(v)}H${x0+w}"/><text class="f-sm f-num" x="${x0-6}" y="${YD(v)+4}" text-anchor="end">${th(v)}</text>`;
-  const bx=e=>X(e+.5);   // a mean date d sits at the same x as day d
+  const bx=e=>X(e);      // a mean date d sits at the same x as day d (axis ticks and the 16,75 line use X(d))
   M.hist.forEach((v,i)=>{const a=bx(M.edges[i]),b=bx(M.edges[i+1]);if(v>0)s+=`<rect class="f-b f-given" x="${a+.5}" y="${YD(v)}" width="${b-a-1}" height="${BD-YD(v)}"/>`;});
   // the tail, magnified: the same bars ×zoom in height, red outline
   let tl='';M.hist.forEach((v,i)=>{const e=M.edges[i];if(e>=16.5&&v>0){const a=bx(e),b=bx(M.edges[i+1]);tl+=`<rect class="f-ans" x="${a+.5}" y="${YD(v*zoom)}" width="${b-a-1}" height="${BD-YD(v*zoom)}"/>`}});
