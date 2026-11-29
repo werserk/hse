@@ -1,0 +1,76 @@
+<!doctype html><meta charset="utf-8">
+<!-- §3–§4 figures: the final size of the outbreak. One file, mode from the iframe's data-mode:
+       root (z = 1 − e^{−r0 z}: two panels, r0 = 0,8 and 2,5) · hit (final size z(r0) against the threshold 1 − 1/r0).
+     z is the fraction that ever falls ill (R role, f-c); red only for the answer. Curves are to scale.
+     Every number is computed here (fixed-point iteration for z). Style «Роли», kit/fig.css. -->
+<style>
+.pn{display:grid;grid-template-columns:repeat(2,272px);column-gap:16px}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'root';
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const sub=(s,i)=>`${s}<tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan><tspan dy="-4">&#8203;</tspan>`;
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+const root=document.getElementById('root');
+const N=2000,R0=2.5;
+const zOf=r=>{if(r<=1)return 0;let z=1;for(let i=0;i<5000;i++)z=1-Math.exp(-r*z);return z};
+const hit=r=>r<=1?0:1-1/r;
+
+function plot({x0=36,y0=24,w=200,h=200,xmin=0,xmax=1,ymax=1,xt,yt,xd=1,yd=1}){
+ const X=t=>x0+(t-xmin)/(xmax-xmin)*w,Y=v=>y0+h-v/ymax*h,H=y0+h;let s='';
+ for(const t of yt)s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(t)+4}" text-anchor="end">${f(t,yd)}</text>`;
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${H}" y2="${H}"/><line class="f-axis" x1="${x0}" x2="${x0}" y1="${y0}" y2="${H}"/>`;
+ for(const t of xt)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${H}" y2="${H+4}"/><text class="f-sm f-num" x="${X(t)}" y="${H+16}" text-anchor="middle">${f(t,xd)}</text>`;
+ const line=(fn,a,b,m=300)=>{let d='';for(let i=0;i<=m;i++){const t=a+(b-a)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(fn(t)).toFixed(2)}return d};
+ return {X,Y,H,s,line};
+}
+// the superscript −r0·z, with r and z italic
+const expo=`<tspan style="font-size:11px" dy="-7"><tspan class="f-up">−</tspan>r<tspan class="f-up">₀</tspan>z</tspan><tspan dy="7">&#8203;</tspan>`;
+
+// ---- roots of z = 1 − e^{−r0 z}
+if(mode=='root'){
+ const panel=r=>{
+  const pl=plot({xt:[0,.5,1],yt:[0,.5,1]}),c=z=>1-Math.exp(-r*z),z=zOf(r);
+  let s=pl.s+`<text class="f-m" x="${pl.X(0)}" y="14">${sub('r','0')} <tspan class="f-up">= ${f(r,1)}</tspan></text>`;
+  const zt=Math.min(.32,.6/r);   // tangent at 0, slope r0
+  s+=`<line class="f-guide" x1="${pl.X(0)}" y1="${pl.Y(0)}" x2="${pl.X(zt)}" y2="${pl.Y(r*zt)}"/>`;
+  s+=`<path class="f-ink f-edge" d="${pl.line(t=>t,0,1,2)}"/><path class="f-c f-edge" d="${pl.line(c,0,1)}"/>`;
+  s+=`<text class="f-m" x="${pl.X(.72)}" y="${pl.Y(.72)+18}">y <tspan class="f-up">=</tspan> z</text>`;
+  const lab=`y <tspan class="f-up">= 1 − e</tspan>${expo}`;
+  s+=r>1?`<text class="f-m f-c" x="${pl.X(.62)}" y="${pl.Y(.9)}" text-anchor="end">${lab}</text>`
+        :`<text class="f-m f-c" x="${pl.X(.42)}" y="${pl.Y(.1)}">${lab}</text>`;
+  s+=`<circle class="f-ink f-obs" cx="${pl.X(0)}" cy="${pl.Y(0)}" r="3.5"/>`;
+  if(z>0)s+=`<circle class="f-c f-obs" cx="${pl.X(z)}" cy="${pl.Y(z)}" r="3.5"/><circle class="f-ans" cx="${pl.X(z)}" cy="${pl.Y(z)}" r="7.5"/>`+
+   `<line class="f-guide" x1="${pl.X(z)}" x2="${pl.X(z)}" y1="${pl.Y(z)+8}" y2="${pl.H}"/><text class="f-hi f-st f-num" x="${pl.X(z)}" y="${pl.H+30}" text-anchor="middle">${f(z,3)}</text>`;
+  s+=`<text class="f-m" x="${pl.X(1)+12}" y="${pl.H+4}">z</text>`;
+  s+=`<text class="f-st" x="${pl.X(0)}" y="${pl.H+52}">${z>0?`второй корень z = ${f(z,3)}`:'только корень z = 0'}</text>`;
+  s+=`<text class="f-lb" x="${pl.X(0)}" y="${pl.H+70}">${z>0?`переболеют ${Math.round(z*100)}%; наклон кривой в 0: ${f(r,1)} &gt; 1`:`вспышки нет; наклон кривой в 0: ${f(r,1)} &lt; 1`}</text>`;
+  return svg(272,pl.H+78,s);
+ };
+ root.innerHTML=`<div class="pn">${[.8,R0].map(panel).join('')}</div>`;
+}
+
+// ---- final size against the herd immunity threshold
+if(mode=='hit'){
+ const pl=plot({x0:40,y0:14,w:320,h:200,xmin:.5,xmax:5,xt:[1,2,3,4,5],yt:[0,.25,.5,.75,1],xd:0,yd:2});
+ const z=zOf(R0),h=hit(R0),nz=Math.round(N*z),nh=Math.round(N*h);
+ let s=pl.s;
+ // the gap between z(r0) and HIT(r0) for r0 > 1: overshoot
+ const m=300,rs=Array.from({length:m+1},(_,i)=>1+4*i/m);
+ s+=`<path class="f-c f-given" d="M${rs.map(r=>pl.X(r).toFixed(2)+' '+pl.Y(zOf(r)).toFixed(2)).join('L')}L${rs.slice().reverse().map(r=>pl.X(r).toFixed(2)+' '+pl.Y(hit(r)).toFixed(2)).join('L')}Z"/>`;
+ s+=`<line class="f-guide" x1="${pl.X(R0)}" x2="${pl.X(R0)}" y1="${pl.Y(1)}" y2="${pl.H}"/>`;
+ s+=`<path class="f-ink f-edge" d="${pl.line(hit,.5,5,600)}"/><path class="f-c f-edge" d="${pl.line(zOf,.5,5,600)}"/>`;
+ s+=`<line class="f-ans" x1="${pl.X(R0)}" x2="${pl.X(R0)}" y1="${pl.Y(z)}" y2="${pl.Y(h)}"/>`;
+ s+=`<circle class="f-c f-obs" cx="${pl.X(R0)}" cy="${pl.Y(z)}" r="3.5"/><circle class="f-ink f-obs" cx="${pl.X(R0)}" cy="${pl.Y(h)}" r="3.5"/>`;
+ s+=`<text class="f-sm f-hi" x="${pl.X(R0)+8}" y="${pl.Y((z+h)/2)+4}">перелёт</text>`;
+ s+=`<text class="f-m f-c" x="${pl.X(1.25)-8}" y="${pl.Y(zOf(1.25))+4}" text-anchor="end">z</text>`;
+ s+=`<text class="f-m" x="${pl.X(4.2)}" y="${pl.Y(hit(4.2))+20}" text-anchor="middle"><tspan class="f-up">1 − 1/</tspan>${sub('r','0')}</text>`;
+ s+=`<text class="f-m" x="${pl.X(5)+10}" y="${pl.H+4}">${sub('r','0')}</text>`;
+ root.innerHTML=side(svg(400,244,s),
+  `Доля переболевших <b>z</b> и порог стадного иммунитета <b>1 − 1/r<sub>0</sub></b>. При r<sub>0</sub> ≤ 1 оба равны 0.<br><br>`+
+  `<b>Район, r<sub>0</sub> = ${f(R0,1)}:</b><br>переболеют z = <b>${f(z,3)}</b> — ${nz} из ${N};<br>порог 1 − 1/r<sub>0</sub> = <b>${f(h,2)}</b> — ${nh}.<br><br>`+
+  `Красный отрезок — <b>перелёт</b> (overshoot): ${f(z-h,3)}, ещё ${nz-nh} человек.`);
+}
+</script>
