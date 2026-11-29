@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 2.2: where «+1» in NB(O+1, p) comes from. Toy case O = 2 reported, y = 1 not reported. Static.
+     Style «Роли», kit/fig.css. Every number is computed here. -->
+<div id="root"></div>
+<script>
+const O=2,y=1,n=O+y,r=O+1;
+const C=(a,b)=>{let c=1;for(let i=1;i<=b;i++)c=c*(a-b+i)/i;return Math.round(c)};
+// every arrangement of y «not reported» among n places
+const rows=[];for(let j=0;j<n;j++)rows.push(Array.from({length:n},(_,i)=>i!=j));
+const R=9,dx=26,W=400,H=206,yr=j=>70+j*32;
+const xl=40,xr=228;
+const ball=(x,y_,on)=>on?`<circle class="f-a f-obs" cx="${x}" cy="${y_}" r="${R}"/>`:`<circle class="f-a f-edge" cx="${x}" cy="${y_}" r="${R}"/>`;
+let s='';
+s+=`<text class="f-st" x="${xl-R}" y="16"><tspan class="f-m">O</tspan> = ${O}, <tspan class="f-m">y</tspan> = ${y}: ${n} случая</text>`;
+s+=`<text class="f-st" x="${xr-R}" y="16">NB(<tspan class="f-m">r</tspan>, <tspan class="f-m">p</tspan>), <tspan class="f-m">r</tspan> = <tspan class="f-m">O</tspan> + 1 = ${r}</text>`;
+// place numbers over the columns
+for(let i=0;i<n;i++)s+=`<text class="f-sm f-num" x="${xl+i*dx}" y="44" text-anchor="middle">${i+1}</text>`;
+for(let i=0;i<=n;i++)s+=`<text class="f-sm f-num" x="${xr+i*dx}" y="44" text-anchor="middle">${i+1}</text>`;
+rows.forEach((rw,j)=>{
+ rw.forEach((on,i)=>{s+=ball(xl+i*dx,yr(j),on)+ball(xr+i*dx,yr(j),on)});
+ s+=`<circle class="f-guide" cx="${xr+n*dx}" cy="${yr(j)}" r="${R}"/>`;
+});
+const yb=yr(n-1)+R+8;
+const xu=xr+n*dx+R+8,ym=yr(1);
+s+=`<text class="f-lb" x="${xu}" y="${ym-3}">(<tspan class="f-m">O</tspan>+1)-й</text><text class="f-lb" x="${xu}" y="${ym+13}">успех</text>`;
+s+=`<text x="${xl-R}" y="${yb+18}">расстановок <tspan class="f-m">C</tspan>(${n}, ${O}) = <tspan class="f-st">${C(n,O)}</tspan></text>`;
+s+=`<text x="${xr-R}" y="${yb+18}">свободных мест <tspan class="f-m">y</tspan> + <tspan class="f-m">O</tspan> = ${n}</text>`;
+// legend
+const yl=H-10;
+s+=ball(xl,yl-4,true)+`<text class="f-sm" x="${xl+R+5}" y="${yl}">зарегистрирован</text>`+ball(xl+140,yl-4,false)+`<text class="f-sm" x="${xl+140+R+5}" y="${yl}">не зарегистрирован</text>`;
+document.getElementById('root').innerHTML=`<div class="f-g"><svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`+
+ `<div class="f-side">Слева: из ${n} настоящих случаев зарегистрированы ${O}. Незарегистрированный может стоять на любом из ${n} мест — <b>${C(n,O)}</b> расстановки.<br><br>`+
+ `Справа: в NB(<i>r</i>, <i>p</i>) ряд испытаний кончается на <i>r</i>-м успехе. При <i>r</i> = <i>O</i> + 1 последнее место занято этим успехом, остальные <i>y</i> + <i>O</i> мест свободны: `+
+ `<b><i>C</i>(<i>y</i>+<i>O</i>, <i>O</i>) = <i>C</i>(<i>y</i>+<i>r</i>−1, <i>r</i>−1)</b> — те же ${C(n,O)}.</div></div>`;
+</script>

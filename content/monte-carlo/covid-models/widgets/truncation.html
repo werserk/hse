@@ -1,82 +1,66 @@
-<style>
-.w{font-family:var(--font-sans)}
-.top{display:flex;align-items:center;gap:6px;margin:0 0 10px}
-.top button{font:13px var(--font-sans);height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);cursor:pointer}
-.top button:disabled{opacity:.35;cursor:default}
-.top span{font-size:12px;color:var(--muted-foreground);margin-left:6px}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:24px;align-items:start}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg text.k{fill:var(--foreground);font-weight:600}
-.ax{stroke:var(--border)}
-#steps{max-width:280px;min-height:330px}
-.txt{padding:9px 6px 9px 0;border-top:1px solid var(--border);font-size:13px;line-height:1.5;color:var(--subtle-foreground);cursor:pointer;display:grid;grid-template-columns:22px 1fr;gap:8px}
-.txt:first-child{border-top:0;padding-top:0}
-.txt .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px}
-.txt b{display:block;color:inherit}
-.txt .d{display:none}
-.txt.done{color:var(--muted-foreground)}
-.txt.on{color:var(--foreground)}
-.txt.on .d{display:block}
-.txt.on .n{background:var(--brand);border-color:var(--brand);color:var(--background)}
-.txt.on b{color:var(--brand)}
-</style>
-<div class="w">
-<div class="top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span id="cnt"></span></div>
-<div class="g"><svg id="s"></svg><div id="steps"></div></div>
-</div>
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 2.1: right truncation on the city, today t = 30, onset days 10…30. Stepper after the skill's assets/stepper.html;
+     style «Роли», kit/fig.css. Data: trunc.rows (i, N, O, k, p, m, lo, hi) from data.json (inject.py in the thread storage). -->
+<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div>
+<div class="f-g"><div id="fig"></div><div id="steps"></div></div>
 <script>
-// simulated data (calc_b.py, seed 7): true cases N_i ~ Pois(10 e^{0.1(i-1)}), each reported after a Gamma(5.48, rate 0.77) delay;
-// O_i = cases of day i already in the statistics on day t = 30
-const Ntrue=[13,9,16,11,12,16,14,22,22,26,27,33,31,43,36,45,52,43,61,63,56,77,100,103,116,120,131,185,171,200];
-const O=[13,9,16,11,12,16,14,22,22,26,27,33,31,43,35,44,50,39,57,53,39,45,59,40,36,15,4,1,0,0];
-const t=O.length,sh=5.48,rt=0.77,pmin=0.05;
-function lg(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,s0=x+5.5;s0-=(x+0.5)*Math.log(s0);let s=1.000000000190015;for(const q of c)s+=q/++y;return -s0+Math.log(2.5066282746310005*s/x)}
-const pdf=x=>x<=0?0:Math.exp(sh*Math.log(rt)+(sh-1)*Math.log(x)-rt*x-lg(sh));
-const cdf=x=>{let s=0,h=0.001;for(let u=h/2;u<x;u+=h)s+=pdf(u)*h;return s};
-const pk=Array.from({length:t},(_,k)=>cdf(k));               // p_k = F_G(k)
-// Y ~ NB(r = O+1, p): pmf recursion P(y+1) = P(y)(y+r)(1-p)/(y+1); quantile = smallest y with CDF >= q
-function nbq(r,p,q){let y=0,P=Math.pow(p,r),C=P;while(C<q){P*=(y+r)*(1-p)/(y+1);y++;C+=P}return y}
-const est=O.map((o,i)=>{const k=t-1-i,p=pk[k];if(p<pmin)return null;const r=o+1;
- return{k,p,m:o+r*(1-p)/p,lo:o+nbq(r,p,0.05),hi:o+nbq(r,p,0.95)}});
-const fr=(x,d)=>x.toFixed(d).replace('.',',');
-const W=470,L=36,R=34,T0=24,B0=250,Hs=B0+46,X=i=>L+(W-L-R)*(i-0.5)/t,ymax=200,Y=v=>B0-(B0-T0)*Math.min(v,ymax)/ymax,Yp=p=>B0-(B0-T0)*p;
-const d25=est[24],d27=est[26];
-const S=[
- {t:'Что видно на день t',st:{},d:`Столбцы — случаи каждого дня, уже попавшие в статистику к дню t = ${t}. Последние дни выглядят как спад, хотя эпидемия растёт: их случаи ещё не дошли до учёта.`},
- {t:'Доля уже учтённых',st:{p:1},d:`Задержка от симптомов до учёта ~ Gamma(5,48; интенсивность 0,77), в среднем ${fr(sh/rt,1)} дня. День t − k учтён с вероятностью p<sub>k</sub> = F<sub>G</sub>(k): k = 5 — ${fr(pk[5],2)}, k = 3 — ${fr(pk[3],3)}, k = 0 — 0.`},
- {t:'Поправка NB',st:{p:1,e:1},d:`Неучтённые Y ~ NB(O + 1, p<sub>k</sub>). Точка — O + E[Y], отрезок — 90% интервал. День 25: O = ${O[24]}, p<sub>5</sub> = ${fr(d25.p,2)} → ${fr(d25.m,0)} [${d25.lo}; ${d25.hi}]. Дни с p<sub>k</sub> < ${fr(pmin,2)} не оцениваем: интервал шире самой величины.`},
- {t:'Сверка с правдой',st:{p:1,e:1,n:1},d:`Данные смоделированы, поэтому истинные числа известны (контуры). Поправка возвращает рост; чем меньше p<sub>k</sub>, тем шире интервал: день 27 (k = 3) — [${d27.lo}; ${d27.hi}] при правде ${Ntrue[26]}.`}];
-let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
-function fig(){
- const st=S[k].st;let s='';
- s+=`<line class="ax" x1="${L}" y1="${B0}" x2="${W-R}" y2="${B0}"/><line class="ax" x1="${L}" y1="${T0}" x2="${L}" y2="${B0}"/>`;
- [0,50,100,150,200].forEach(v=>s+=`<text x="${L-4}" y="${Y(v)+4}" text-anchor="end">${v}</text>`);
- [1,5,10,15,20,25,30].forEach(v=>s+=`<text x="${X(v)}" y="${B0+14}" text-anchor="middle">${v}</text>`);
- s+=`<text x="${W-R}" y="${B0+28}" text-anchor="end">день заболевания i</text><text x="${L}" y="${T0-10}">случаев</text>`;
- const bw=X(2)-X(1)-3;
- O.forEach((o,i)=>s+=`<rect x="${X(i+1)-bw/2}" y="${Y(o)}" width="${bw}" height="${B0-Y(o)}" fill="color-mix(in srgb,var(--chart-6) 55%,transparent)"/>`);
- if(st.n)Ntrue.forEach((n,i)=>s+=`<rect x="${X(i+1)-bw/2}" y="${Y(n)}" width="${bw}" height="${B0-Y(n)}" fill="none" stroke="var(--chart-3)" stroke-width="1.4"/>`);
- if(st.p){
-  s+=`<line class="ax" x1="${W-R}" y1="${T0}" x2="${W-R}" y2="${B0}"/>`;
-  [0,0.5,1].forEach(v=>s+=`<text x="${W-R+4}" y="${Yp(v)+4}" style="fill:var(--chart-5)">${fr(v,1)}</text>`);
-  s+=`<text class="k" x="${X(9)}" y="${Yp(1)-6}" style="fill:var(--chart-5)">p<tspan baseline-shift="sub" font-size="8">k</tspan> = F<tspan baseline-shift="sub" font-size="8">G</tspan>(k)</text>`;
-  s+=`<path d="${O.map((_,i)=>(i?'L':'M')+X(i+1).toFixed(1)+' '+Yp(pk[t-1-i]).toFixed(1)).join('')}" fill="none" stroke="var(--chart-5)" stroke-width="1.8" stroke-dasharray="5 3"/>`;
-  [0,3,5,10].forEach(kk=>s+=`<text x="${X(t-kk)}" y="${B0+40}" text-anchor="middle" style="fill:var(--chart-5)">k=${kk}</text>`);
- }
- if(st.e){
-  est.forEach((e,i)=>{if(!e)return;const x=X(i+1);
-   s+=`<line x1="${x}" y1="${Y(e.lo)}" x2="${x}" y2="${Y(e.hi)}" stroke="var(--chart-1)" stroke-width="1.6"/><line x1="${x-3}" y1="${Y(e.hi)}" x2="${x+3}" y2="${Y(e.hi)}" stroke="var(--chart-1)" stroke-width="1.6"/><line x1="${x-3}" y1="${Y(e.lo)}" x2="${x+3}" y2="${Y(e.lo)}" stroke="var(--chart-1)" stroke-width="1.6"/><circle cx="${x}" cy="${Y(e.m)}" r="3" fill="var(--chart-1)"/>`});
-  s+=`<rect x="${X(28)-bw/2-2}" y="${T0-4}" width="${X(30)-X(28)+bw+4}" height="${B0-T0+4}" fill="color-mix(in srgb,var(--muted-foreground) 10%,transparent)"/><text x="${X(30)+bw/2+2}" y="${T0-10}" text-anchor="end">не оцениваем</text>`;
- }
- return s;
+const DATA=/*@DATA trunc*/{"trunc":{"today":30,"rows":[{"i":1,"N":0,"O":0,"k":29,"p":1.0,"m":0.0,"lo":0,"hi":0,"sd":0.0},{"i":2,"N":4,"O":4,"k":28,"p":1.0,"m":4.0,"lo":4,"hi":4,"sd":0.0},{"i":3,"N":4,"O":4,"k":27,"p":1.0,"m":4.0,"lo":4,"hi":4,"sd":0.0},{"i":4,"N":9,"O":9,"k":26,"p":1.0,"m":9.0,"lo":9,"hi":9,"sd":0.0},{"i":5,"N":11,"O":11,"k":25,"p":0.9999,"m":11.0,"lo":11,"hi":11,"sd":0.0},{"i":6,"N":17,"O":17,"k":24,"p":0.9999,"m":17.0,"lo":17,"hi":17,"sd":0.0},{"i":7,"N":14,"O":14,"k":23,"p":0.9998,"m":14.0,"lo":14,"hi":14,"sd":0.1},{"i":8,"N":15,"O":15,"k":22,"p":0.9996,"m":15.0,"lo":15,"hi":15,"sd":0.1},{"i":9,"N":32,"O":32,"k":21,"p":0.9993,"m":32.0,"lo":32,"hi":32,"sd":0.1},{"i":10,"N":28,"O":28,"k":20,"p":0.9988,"m":28.0,"lo":28,"hi":28,"sd":0.2},{"i":11,"N":32,"O":32,"k":19,"p":0.998,"m":32.1,"lo":32,"hi":33,"sd":0.3},{"i":12,"N":56,"O":56,"k":18,"p":0.9965,"m":56.2,"lo":56,"hi":57,"sd":0.4},{"i":13,"N":43,"O":43,"k":17,"p":0.994,"m":43.3,"lo":43,"hi":44,"sd":0.5},{"i":14,"N":60,"O":58,"k":16,"p":0.9899,"m":58.6,"lo":58,"hi":60,"sd":0.8},{"i":15,"N":75,"O":75,"k":15,"p":0.9832,"m":76.3,"lo":75,"hi":78,"sd":1.1},{"i":16,"N":104,"O":100,"k":14,"p":0.9725,"m":102.9,"lo":100,"hi":106,"sd":1.7},{"i":17,"N":114,"O":108,"k":13,"p":0.9557,"m":113.1,"lo":110,"hi":117,"sd":2.3},{"i":18,"N":129,"O":118,"k":12,"p":0.93,"m":127.0,"lo":122,"hi":132,"sd":3.1},{"i":19,"N":187,"O":164,"k":11,"p":0.8919,"m":184.0,"lo":177,"hi":192,"sd":4.7},{"i":20,"N":246,"O":206,"k":10,"p":0.8371,"m":246.3,"lo":235,"hi":258,"sd":6.9},{"i":21,"N":231,"O":175,"k":9,"p":0.7618,"m":230.0,"lo":217,"hi":244,"sd":8.5},{"i":22,"N":281,"O":196,"k":8,"p":0.6631,"m":296.1,"lo":276,"hi":317,"sd":12.3},{"i":23,"N":300,"O":155,"k":7,"p":0.5416,"m":287.0,"lo":262,"hi":313,"sd":15.6},{"i":24,"N":344,"O":139,"k":6,"p":0.4037,"m":345.8,"lo":310,"hi":384,"sd":22.6},{"i":25,"N":347,"O":85,"k":5,"p":0.2631,"m":325.8,"lo":278,"hi":377,"sd":30.3},{"i":26,"N":448,"O":66,"k":4,"p":0.1396,"m":478.8,"lo":393,"hi":572,"sd":54.4},{"i":27,"N":484,"O":26,"k":3,"p":0.0529,"m":509.3,"lo":363,"hi":676,"sd":95.6},{"i":28,"N":544,"O":10,"k":2,"p":0.0107},{"i":29,"N":607,"O":1,"k":1,"p":0.0005},{"i":30,"N":702,"O":0,"k":0,"p":0.0}],"pk":[0.0,0.0005,0.0107,0.0529,0.1396,0.2631,0.4037,0.5416,0.6631,0.7618,0.8371,0.8919,0.93,0.9557,0.9725,0.9832,0.9899,0.994,0.9965,0.998,0.9988,0.9993,0.9996,0.9998,0.9999,0.9999,1.0,1.0,1.0,1.0,1.0]}}/*@END*/;
+const T=DATA.trunc,t=T.today,A=10,R=T.rows.filter(r=>r.i>=A),row=i=>T.rows.find(r=>r.i==i);
+const f=(x,d=1)=>(+x).toFixed(d).replace('.',',');
+const est=R.filter(r=>r.m!=null),last=Math.max(...est.map(r=>r.i)),pmin=.05;
+const pk=k=>T.rows.find(r=>r.k==k).p;
+const peak=R.reduce((b,r)=>r.O>b.O?r:b,R[0]);
+const r25=row(25),r27=row(last),cover=est.filter(r=>r.lo<=r.N&&r.N<=r.hi).length;
+const x0=44,w=340,W=400,X=i=>x0+(i-A+.5)/(t-A+1)*w,dw=w/(t-A+1),bw=dw-4;
+const y0=54,h=170,H=y0+h,YM=750,Y=v=>H-v/YM*h,p0=266,ph=56,PB=p0+ph,PY=p=>PB-p*ph,HT=PB+30;
+const sub=s=>`<tspan baseline-shift="sub" class="f-sm">${s}</tspan>`;
+const Nh=`<tspan class="f-m">N̂</tspan>`;
+function fig(k){
+ let s='';
+ // legend: one entry per object, shown from its step
+ if(k>=0)s+=`<rect class="f-a f-obs" x="${x0}" y="4" width="10" height="12"/><text x="${x0+16}" y="15"><tspan class="f-m">O</tspan>${sub('i')} зарегистрировано</text>`;
+ if(k>=2)s+=`<path class="f-hi f-edge" d="M${x0+172} 3v14"/><circle class="f-hi f-obs" cx="${x0+172}" cy="10" r="3"/><text x="${x0+180}" y="15">${Nh}${sub('i')}, 90%</text>`;
+ if(k>=3)s+=`<rect class="f-guide" x="${x0+262}" y="4" width="10" height="12"/><text x="${x0+278}" y="15"><tspan class="f-m">N</tspan>${sub('i')} правда</text>`;
+ for(const v of [0,200,400,600])s+=`<path class="f-guide" d="M${x0} ${Y(v)}H${x0+w}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ if(k>=2){ // days without an estimate
+  const a=X(last+1)-dw/2,e=X(t)+dw/2;
+  s+=`<rect class="f-frame" x="${a}" y="${y0-4}" width="${e-a}" height="${H-y0+4}"/><text class="f-lb" x="${e}" y="${y0-10}" text-anchor="end">не оцениваем</text>`;}
+ R.forEach(r=>{const x=X(r.i)-bw/2;if(r.O>0)s+=`<rect class="f-a f-obs" x="${x}" y="${Y(r.O)}" width="${bw}" height="${H-Y(r.O)}"/>`;
+  if(k>=3)s+=`<rect class="f-guide" x="${x}" y="${Y(r.N)}" width="${bw}" height="${H-Y(r.N)}"/>`;});
+ s+=`<path class="f-axis" d="M${x0} ${H}H${x0+w}"/>`;
+ for(let i=A;i<=t;i+=5)s+=`<path class="f-axis" d="M${X(i)} ${H}v4"/><text class="f-sm f-num" x="${X(i)}" y="${H+16}" text-anchor="middle">${i==t?'t = '+t:i}</text>`;
+ s+=`<text class="f-m" x="${x0-6}" y="${H+16}" text-anchor="end">i</text>`;
+ if(k>=2){est.filter(r=>r.i>=A).forEach(r=>{const x=X(r.i);
+   s+=`<path class="f-hi f-edge" d="M${x} ${Y(r.lo)}V${Y(r.hi)}M${x-3} ${Y(r.lo)}h6M${x-3} ${Y(r.hi)}h6"/><circle class="f-hi f-obs" cx="${x}" cy="${Y(r.m)}" r="3"/>`;});
+  // callouts: a leader up from the interval's top, then left to the text
+  const call=(r,v,lines)=>{const x=X(r.i),y=Y(v);
+   return `<path class="f-guide" d="M${x} ${Y(r.hi)-3}V${y}H${x-10}"/>`+lines.map((l,j)=>`<text class="${j?'f-lb':'f-hi'}" x="${x-14}" y="${y+4+j*15}" text-anchor="end">${l}</text>`).join('')};
+  s+=call(r25,560,[`день ${r25.i}: ${Nh} = <tspan class="f-st f-num">${f(r25.m)}</tspan> [${r25.lo}; ${r25.hi}]`].concat(k>=3?[`правда ${r25.N}`]:[]));
+  if(k>=3)s+=call(r27,725,[`день ${r27.i}: [${r27.lo}; ${r27.hi}], правда ${r27.N}`]);}
+ if(k>=1){
+  s+=`<path class="f-frame" d="M${x0} ${p0}H${x0+w}"/><text class="f-sm f-num" x="${x0-6}" y="${p0+4}" text-anchor="end">1</text><text class="f-sm f-num" x="${x0-6}" y="${PB+4}" text-anchor="end">0</text>`;
+  s+=`<path class="f-axis" d="M${x0} ${PB}H${x0+w}"/>`;
+  R.forEach(r=>{const x=X(r.i);s+=`<path class="f-b f-edge" d="M${x} ${PB}V${PY(r.p)}"/><circle class="f-b f-obs" cx="${x}" cy="${PY(r.p)}" r="3"/>`;
+   const hl=[5,3,0].includes(r.k);s+=`<text class="f-sm f-num${hl?' f-st':''}" x="${x}" y="${PB+16}" text-anchor="middle">${r.k}</text>`;});
+  s+=`<text class="f-m" x="${x0-6}" y="${PB+16}" text-anchor="end">k</text>`;
+  s+=`<text class="f-b" x="${x0}" y="${p0-8}"><tspan class="f-m">p</tspan>${sub('k')} = <tspan class="f-m">F</tspan>${sub('o−r')}(<tspan class="f-m">k</tspan>)</text>`;
+  [5,3,0].forEach((kk,j)=>s+=`<text class="f-num" x="${x0+w}" y="${p0+12+j*14}" text-anchor="end"><tspan class="f-m">p</tspan>${sub(kk)} = <tspan class="f-st">${f(pk(kk),3).replace(/^0,000$/,'0')}</tspan></text>`);}
+ return `<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
 }
+const S=[
+ {t:'Что видно сегодня',d:`Сегодня <i>t</i> = ${t}. Столбец — <i>O<sub>i</sub></i>: сколько случаев с днём симптомов <i>i</i> уже зарегистрировано.<br>Ряд растёт до дня ${peak.i} (<b>${peak.O}</b>) и падает до ${row(t).O} к дню ${t}, хотя эпидемия растёт: случаи последних дней ещё не дошли до статистики.`},
+ {t:'Доля уже зарегистрированных',d:`С дня симптомов прошло <i>k</i> = <i>t</i> − <i>i</i> дней. Доля зарегистрированных за это время — <i>p<sub>k</sub></i> = <i>F<sub>o−r</sub></i>(<i>k</i>), функция распределения задержки регистрации.<br><b><i>p</i><sub>5</sub> = ${f(pk(5),3)}</b>, <i>p</i><sub>3</sub> = ${f(pk(3),3)}, <i>p</i><sub>0</sub> = 0.`},
+ {t:'Оценка',d:`Для дней с <i>p<sub>k</sub></i> ≥ ${f(pmin,2)} (до дня ${last}) оцениваем <i>N<sub>i</sub></i>: точка — оценка <i>N̂<sub>i</sub></i>, отрезок — 90%-ный интервал.<br>День ${r25.i}: <i>O</i> = ${r25.O} → <b><i>N̂</i> = ${f(r25.m)} [${r25.lo}; ${r25.hi}]</b>.<br>Дни ${last+1}–${t} не оцениваем: зарегистрировано меньше ${Math.round(pmin*100)}%.`},
+ {t:'Сверка с правдой',d:`Пунктир — настоящее <i>N<sub>i</sub></i>: оно известно, потому что город смоделирован. День ${r25.i}: правда ${r25.N}, внутри интервала. День ${r27.i}: интервал [${r27.lo}; ${r27.hi}] широкий, правда ${r27.N}.<br>Правда внутри интервала в <b>${cover}</b> днях из ${est.length}.`}];
+let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
 function draw(){
- const el=$('s');el.setAttribute('width',W);el.setAttribute('height',Hs);el.setAttribute('viewBox',`0 0 ${W} ${Hs}`);el.innerHTML=fig();
- $('steps').innerHTML=S.map((s,i)=>`<div class="txt ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><b>${s.t}</b><span class="d">${s.d}</span></span></div>`).join('');
+ $('fig').innerHTML=fig(k);
+ $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
 }
 function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
 $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
-draw();
+let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+k=0;$('steps').style.minHeight=hmax+'px';draw();
 </script>

@@ -1,44 +1,38 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 5.1: weekday effect on registrations in the city, days 1…70 (day 1 is Monday). Static. Style «Роли», kit/fig.css.
+     Data: week (om7, mu, lam, O) from data.json (inject.py in the thread storage). -->
 <style>
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;font-family:var(--font-sans);align-items:start}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg text.k{fill:var(--foreground);font-weight:600}
-.ax{stroke:var(--border)}
-.side{font-size:13px;line-height:1.55;color:var(--muted-foreground);border-left:2px solid var(--border);padding-left:14px;max-width:250px}
-.side b{color:var(--foreground)}
-.sw{display:inline-block;width:14px;height:3px;vertical-align:3px;margin-right:6px}
-table.o{border-collapse:collapse;font:12px var(--font-mono);margin:6px 0 8px}
-table.o td{padding:1px 3px;font-size:11px;text-align:center;border-bottom:1px solid var(--border)}
-table.o tr:first-child td{color:var(--subtle-foreground);font-family:var(--font-sans)}
+.dash{stroke-dasharray:5 3}
+.tb{border-collapse:collapse;margin-top:8px}
+.tb td{padding:1px 14px 1px 0;font-variant-numeric:tabular-nums}
+.tb td+td{text-align:right}
+.tb tr:last-child td{border-top:1px solid var(--border);padding-top:4px}
 </style>
-<div class="g"><svg id="s"></svg><div class="side" id="side"></div></div>
+<div id="root"></div>
 <script>
-// expected registrations mu_i = sum_tau I_{i-tau} xi_tau (xi: infection -> registration, slides 40-41);
-// lambda_i = 7*omega[weekday] * mu_i; one Poisson draw O_i ~ Pois(lambda_i)
-function lg(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,s0=x+5.5;s0-=(x+0.5)*Math.log(s0);let s=1.000000000190015;for(const q of c)s+=q/++y;return -s0+Math.log(2.5066282746310005*s/x)}
-const gpdf=(a,r)=>x=>x<=0?0:Math.exp(a*Math.log(r)+(a-1)*Math.log(x)-r*x-lg(a));
-const h=0.05,TT=45,M=Math.round(TT/h)+1,xs=Array.from({length:M},(_,i)=>i*h);
-const a1=xs.map(gpdf(1.352,0.265)),a2=xs.map(gpdf(5.48,0.77)),fr_=xs.map((_,i)=>{let s=0;for(let j=0;j<=i;j++)s+=a1[j]*a2[i-j]*h;return s});
-const F=[0];for(let i=1;i<M;i++)F.push(F[i-1]+(fr_[i-1]+fr_[i])/2*h);
-const xi=Array.from({length:TT},(_,s)=>s==0?0:F[Math.round(s/h)]-F[Math.round((s-1)/h)]);
-const nD=56,inf=j=>j<15?30*Math.exp(0.1*j):30*Math.exp(1.5-0.06*(j-15));   // infections on day j (j may be negative)
-const mu=Array.from({length:nD},(_,i)=>xi.reduce((a,x,t)=>a+x*inf(i+1-t),0));
-const names=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],om7=[1.10,1.15,1.10,1.05,1.00,0.85,0.75];   // 7*omega, mean 1
-const lam=mu.map((m,i)=>m*om7[i%7]);                                                       // day 1 = Monday
-let seed=7;const u=()=>{seed=(seed*1664525+1013904223)%4294967296;return(seed+0.5)/4294967296};
-const pois=l=>{if(l>30){const z=Math.sqrt(-2*Math.log(u()))*Math.cos(2*Math.PI*u());return Math.max(0,Math.round(l+Math.sqrt(l)*z))}let k=0,p=1;const L=Math.exp(-l);do{k++;p*=u()}while(p>L);return k-1};
-const O=lam.map(pois);
-const fr=(x,d)=>x.toFixed(d).replace('.',',');
-const W=460,L=36,R=10,T0=10,B0=230,X=i=>L+(W-L-R)*(i-0.5)/nD,ymax=Math.ceil(Math.max(...O,...lam)/50)*50,Y=v=>B0-(B0-T0)*v/ymax;
-let s=`<line class="ax" x1="${L}" y1="${B0}" x2="${W-R}" y2="${B0}"/><line class="ax" x1="${L}" y1="${T0}" x2="${L}" y2="${B0}"/>`;
-for(let v=0;v<=ymax;v+=50)s+=`<text x="${L-4}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
-for(let wk=0;wk<8;wk++){const i=wk*7+1;s+=`<text x="${X(i)}" y="${B0+14}" text-anchor="middle">${i}</text>`;if(wk)s+=`<line x1="${X(i)-(X(2)-X(1))/2}" y1="${T0}" x2="${X(i)-(X(2)-X(1))/2}" y2="${B0}" stroke="var(--border)" stroke-dasharray="1 3"/>`}
-s+=`<text x="${W-R}" y="${B0+28}" text-anchor="end">день регистрации (1 — понедельник)</text>`;
-const bw=X(2)-X(1)-1.5;
-O.forEach((o,i)=>s+=`<rect x="${(X(i+1)-bw/2).toFixed(1)}" y="${Y(o).toFixed(1)}" width="${bw.toFixed(1)}" height="${(B0-Y(o)).toFixed(1)}" fill="color-mix(in srgb,var(--chart-6) 45%,transparent)"/>`);
-const path=a=>a.map((v,i)=>(i?'L':'M')+X(i+1).toFixed(1)+' '+Y(v).toFixed(1)).join('');
-s+=`<path d="${path(mu)}" fill="none" stroke="var(--foreground)" stroke-width="1.6" stroke-dasharray="5 3"/><path d="${path(lam)}" fill="none" stroke="var(--chart-1)" stroke-width="2"/>`;
-const el=document.getElementById('s');el.setAttribute('width',W);el.setAttribute('height',B0+32);el.setAttribute('viewBox',`0 0 ${W} ${B0+32}`);el.innerHTML=s;
-document.getElementById('side').innerHTML=`<div><i class="sw" style="background:var(--foreground)"></i>Σ I<sub>i−τ</sub>ξ<sub>τ</sub> — без дня недели</div><div><i class="sw" style="background:var(--chart-1)"></i>λ<sub>i</sub> — с множителем дня</div><div><i class="sw" style="background:color-mix(in srgb,var(--chart-6) 45%,transparent);height:9px;vertical-align:0"></i>O<sub>i</sub> ~ Pois(λ<sub>i</sub>)</div>
-<table class="o"><tr>${names.map(n=>`<td>${n}</td>`).join('')}</tr><tr>${om7.map(v=>`<td>${fr(v,2)}</td>`).join('')}</tr></table>
-<b>Множитель дня</b> 7ω: веса ω ~ Dirichlet в сумме дают 1, поэтому в среднем за неделю множитель равен ${fr(om7.reduce((a,b)=>a+b,0)/7,2)}. Выходные регистрируют меньше, будни — больше; общее число случаев за неделю почти не меняется.`;
+const DATA=/*@DATA week*/{"week":{"om7":[1.1,1.15,1.1,1.05,1.0,0.85,0.75],"mu":[0.0,0.0,0.0,0.0,0.1,0.3,0.8,1.7,2.9,4.4,6.1,8.0,10.3,12.9,16.1,20.1,24.9,31.0,38.4,47.6,59.1,73.3,90.7,111.8,135.9,162.3,190.5,220.2,251.6,285.2,321.6,361.4,405.3,454.0,508.2,568.5,635.3,706.5,775.8,835.9,880.6,907.4,916.6,910.8,893.5,867.9,837.0,803.1,767.6,731.7,696.1,661.3,627.5,594.9,563.6,533.6,505.0,477.7,451.8,427.2,403.8,381.6,360.6,340.7,321.9,304.1,287.2,271.3,256.2,242.0,228.6,215.9,203.9,192.5,181.8,171.7,162.1,153.1,144.6,136.5,128.9,121.8,115.0,108.6,102.5,96.8,91.4,86.3,81.5,77.0,72.7],"lam":[0.0,0.0,0.0,0.0,0.1,0.3,0.7,1.3,3.2,5.0,6.7,8.4,10.3,11.0,12.1,22.1,28.7,34.0,40.3,47.6,50.2,54.9,99.8,128.5,149.5,170.4,190.5,187.2,188.7,313.7,369.8,397.5,425.6,454.0,431.9,426.4,698.9,812.4,853.4,877.7,880.6,771.3,687.4,1001.9,1027.5,954.7,878.9,803.1,652.5,548.8,765.7,760.5,690.2,624.6,563.6,453.6,378.7,525.5,519.6,469.9,424.0,381.6,306.5,255.5,354.1,349.7,316.0,284.9,256.2,205.7,171.4,237.4,234.4,211.8,190.9,171.7,137.8,114.8,159.0,157.0,141.8,127.8,115.0,92.3,76.9,106.5,105.1,95.0,85.6,77.0,61.8],"O":[0,0,0,0,0,0,0,1,4,8,3,7,7,8,8,29,35,38,41,57,52,52,88,131,154,155,179,175,180,322,400,373,463,432,440,419,678,851,857,900,870,784,689,987,1045,956,926,857,672,519,794,771,691,603,554,444,383,510,516,471,455,386,330,284,350,392,333,296,251,174,193,215,233,219,227,177,126,112,172,158,114,119,117,95,82,101,106,99,76,57,57],"mpeak":42}}/*@END*/;
+const K=DATA.week,N=70,om=K.om7,mean=om.reduce((a,v)=>a+v,0)/om.length;
+const f=(x,d=2)=>(+x).toFixed(d).replace('.',',');
+const DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const x0=44,w=344,W=400,X=i=>x0+(i-.5)/N*w,bw=w/N;
+const y0=14,h=190,H=y0+h,YM=1200,Y=v=>H-v/YM*h,HT=H+26;
+const sub=s=>`<tspan baseline-shift="sub" class="f-sm">${s}</tspan>`;
+const path=a=>a.slice(1,N+1).map((v,j)=>(j?'L':'M')+X(j+1).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+let s='';
+for(const v of [0,400,800,1200])s+=`<text class="f-sm f-num" x="${x0-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+// Mondays: a guide before each week
+for(let i=1;i<=N;i+=7)s+=`<path class="f-guide" d="M${X(i)-bw/2} ${y0}V${H}"/>`;
+for(let i=1;i<=N;i++){const v=K.O[i];if(v>0)s+=`<rect class="f-b f-given" x="${X(i)-bw/2+.4}" y="${Y(v)}" width="${bw-.8}" height="${H-Y(v)}"/>`}
+s+=`<path class="f-axis dash" d="${path(K.mu)}"/><path class="f-b f-edge" d="${path(K.lam)}"/>`;
+s+=`<path class="f-axis" d="M${x0} ${H}H${x0+w}"/>`;
+for(const i of [1,15,29,43,57,70])s+=`<path class="f-axis" d="M${X(i)} ${H}v4"/><text class="f-sm f-num" x="${X(i)}" y="${H+16}" text-anchor="middle">${i}</text>`;
+s+=`<text class="f-lb" x="0" y="${H+16}">день</text>`;
+// legend, top left (the epidemic is still small there)
+const lx=x0+8,ly=y0+12;
+s+=`<path class="f-axis dash" d="M${lx} ${ly-4}h18"/><text x="${lx+24}" y="${ly}"><tspan class="f-m">μ</tspan>${sub('i')} без дня недели</text>`;
+s+=`<path class="f-b f-edge" d="M${lx} ${ly+16}h18"/><text x="${lx+24}" y="${ly+20}"><tspan class="f-m">λ</tspan>${sub('i')} = 7<tspan class="f-m">ω</tspan>·<tspan class="f-m">μ</tspan>${sub('i')}</text>`;
+s+=`<rect class="f-b f-given" x="${lx+5}" y="${ly+30}" width="8" height="12"/><text x="${lx+24}" y="${ly+40}"><tspan class="f-m">O</tspan>${sub('i')} зарегистрировано</text>`;
+const tb=`<table class="tb">`+om.map((v,j)=>`<tr><td>${DN[j]}</td><td>${f(v)}</td></tr>`).join('')+`<tr><td>в среднем за неделю</td><td><b>${f(mean)}</b></td></tr></table>`;
+document.getElementById('root').innerHTML=`<div class="f-g"><svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`+
+ `<div class="f-side">День 1 — понедельник; пунктир по вертикали — начало недели.<br>Множитель дня недели 7<i>ω</i>:${tb}</div></div>`;
 </script>

@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 6.1: models m1 and m2 of active contact tracing, the same layout side by side (scheme). Static.
+     Style «Роли», kit/fig.css. -->
+<div id="root"></div>
+<script>
+const W=264,H=196,cx=W/2;
+// r with a superscript and a subscript stacked: the subscript is moved back under the superscript after layout
+const rr=(sup,x,y,cls='')=>`<text class="rr ${cls}" x="${x}" y="${y}" text-anchor="middle"><tspan class="f-m">r</tspan><tspan class="f-sm sp" baseline-shift="super">${sup}</tspan><tspan class="f-sm sb" baseline-shift="sub">t</tspan></text>`;
+const arrow=(x1,y1,x2,y2)=>{const a=Math.atan2(y2-y1,x2-x1),L=7,ex=x2-Math.cos(a)*L,ey=y2-Math.sin(a)*L,nx=-Math.sin(a)*4,ny=Math.cos(a)*4;
+ return `<path class="f-axis" d="M${x1} ${y1}L${ex} ${ey}"/><path class="f-ink f-obs" d="M${x2} ${y2}L${ex+nx} ${ey+ny}L${ex-nx} ${ey-ny}Z"/>`};
+const box=(x,y,w,h,cls,lines,r)=>`<rect class="${cls} f-given" x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/><rect class="${cls} f-edge" x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`+
+ lines.map((l,j)=>`<text x="${x+w/2}" y="${y+18+j*15}" text-anchor="middle">${l}</text>`).join('')+rr(r,x+w/2,y+h-10,cls);
+const head=lab=>`<rect class="f-frame" x="${cx-110}" y="4" width="220" height="28" rx="4"/><text x="${cx}" y="22" text-anchor="middle">${lab}</text>`;
+const yq=60,yb=118,hb=72;
+let m1=head('новый зарегистрированный случай')+arrow(cx,32,cx,yq-1);
+m1+=`<rect class="f-frame" x="${cx-104}" y="${yq}" width="208" height="26" rx="13"/><text x="${cx}" y="${yq+17}" text-anchor="middle">источник заражения известен?</text>`;
+m1+=arrow(cx-40,yq+26,64,yb-1)+arrow(cx+40,yq+26,W-64,yb-1);
+m1+=`<text class="f-lb" x="${(cx-40+64)/2-8}" y="${(yq+26+yb)/2+4}" text-anchor="end">да</text><text class="f-lb" x="${(cx+40+W-64)/2+8}" y="${(yq+26+yb)/2+4}">нет</text>`;
+m1+=box(4,yb,120,hb,'f-a',['поднадзорная','группа'],'spv')+box(W-124,yb,120,hb,'f-b',['общая','группа'],'usv');
+let m2=head('все зарегистрированные случаи')+arrow(cx,32,cx,yb-1);
+m2+=box(4,yb,W-8,hb,'f-ink',['всё население'],'mixed');
+const panel=(ttl,svg,note)=>`<div><div class="f-ttl">${ttl}</div><svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg><p class="f-side" style="margin:8px 0 0">${note}</p></div>`;
+document.getElementById('root').innerHTML=`<div class="f-cmp" style="--w:${W}px">`+
+ panel('m1: две группы',m1,'Данные: расследованные случаи — завозные, местные с известным источником и местные с неизвестным.')+
+ panel('m2: одна группа',m2,'Данные: все зарегистрированные случаи.')+`</div>`;
+// stack the subscript under the superscript
+document.querySelectorAll('text.rr').forEach(t=>{const sp=t.querySelector('.sp'),sb=t.querySelector('.sb');sb.setAttribute('dx',-sp.getComputedTextLength())});
+</script>

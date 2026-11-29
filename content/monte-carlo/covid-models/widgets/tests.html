@@ -1,81 +1,66 @@
-<style>
-.w{font-family:var(--font-sans)}
-.top{display:flex;align-items:center;gap:6px;margin:0 0 10px}
-.top button{font:13px var(--font-sans);height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);cursor:pointer}
-.top button:disabled{opacity:.35;cursor:default}
-.top span{font-size:12px;color:var(--muted-foreground);margin-left:6px}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:24px;align-items:start}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg text.k{fill:var(--foreground);font-weight:600}
-svg text.h{font-size:12px;font-weight:600;fill:var(--foreground)}
-.ax{stroke:var(--border)}
-#steps{max-width:280px;min-height:330px}
-.txt{padding:9px 6px 9px 0;border-top:1px solid var(--border);font-size:13px;line-height:1.5;color:var(--subtle-foreground);cursor:pointer;display:grid;grid-template-columns:22px 1fr;gap:8px}
-.txt:first-child{border-top:0;padding-top:0}
-.txt .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px}
-.txt b{display:block;color:inherit}
-.txt .d{display:none}
-.txt.done{color:var(--muted-foreground)}
-.txt.on{color:var(--foreground)}
-.txt.on .d{display:block}
-.txt.on .n{background:var(--brand);border-color:var(--brand);color:var(--background)}
-.txt.on b{color:var(--brand)}
-</style>
-<div class="w">
-<div class="top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span id="cnt"></span></div>
-<div class="g"><svg id="s"></svg><div id="steps"></div></div>
-</div>
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 3.2: Monte Carlo test of the mean date of 12 sporadic cases against the PCR tests per day. Stepper after the skill's
+     assets/stepper.html; style «Роли», kit/fig.css. Data: mc (tests, cases, one, hist, edges, …) from data.json
+     (inject.py in the thread storage). -->
+<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div>
+<div class="f-g"><div id="fig"></div><div id="steps"></div></div>
 <script>
-// toy data in the spirit of slide 27: PCR tests per day and days of the 12 sporadic cases
-const tests=[26000,4000,2000,0,0,0,0,0,9500,3500,4800,4200,4200,3100,3000,4200,6200,17900,10000,5000];
-const cases=[12,13,14,15,16,17,18,18,19,19,20,20],n=cases.length,D=tests.length;
-const tot=tests.reduce((a,b)=>a+b,0),w=tests.map(v=>v/tot);
-const obs=cases.reduce((a,b)=>a+b,0)/n;
-// H0: each case falls on day d with probability proportional to tests on d; exact law of the sum = n-fold convolution
-let dist=[1];for(let j=0;j<n;j++){const nx=new Array(dist.length+D).fill(0);dist.forEach((p,s)=>w.forEach((q,d)=>nx[s+d+1]+=p*q));dist=nx}
-const S0=cases.reduce((a,b)=>a+b,0),pval=dist.slice(S0).reduce((a,b)=>a+b,0),nullMean=w.reduce((a,q,d)=>a+q*(d+1),0);
-// one random set under H0 (seeded generator, fixed picture)
-let seed=12345;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
-const draw1=()=>{let u=rnd(),c=0;for(let d=0;d<D;d++){c+=w[d];if(u<c)return d+1}return D};
-const sim=Array.from({length:n},draw1).sort((a,b)=>a-b),simMean=sim.reduce((a,b)=>a+b,0)/n;
-const fr=(x,d)=>x.toFixed(d).replace('.',',');
-const W=470,L=40,R=34,X=d=>L+(W-L-R)*(d-0.5)/D;
-const T1=22,B1=150,Yt=v=>B1-(B1-T1)*v/30000,Yc=c=>B1-6-(c-1)*11;
-const T2=196,B2=256,T3=288,B3=396,Hs=B3+34;
-const S=[
- {t:'Тесты и случаи',st:{},d:`Синие столбцы — число ПЦР-тестов за день, красные точки — ${n} спорадических случаев (без связи с поездками). Средняя дата случаев ${fr(obs,2)}. Случаи сгрудились в конце, но и тестов в конце больше.`},
- {t:'Один набор при H<sub>0</sub>',st:{s:1},d:`H<sub>0</sub>: случаи появляются только потому, что их ищут; тогда каждый из ${n} случаев попадает на день с вероятностью, пропорциональной числу тестов. Один такой случайный набор — серые точки, его средняя дата ${fr(simMean,2)}.`},
- {t:'Распределение средней даты',st:{s:1,h:1},d:`Средняя дата по всем возможным наборам при H<sub>0</sub>: в среднем ${fr(nullMean,2)}. Наблюдаемая ${fr(obs,2)} лежит далеко в хвосте: P(среднее ≥ ${fr(obs,2)}) = ${fr(pval,4)}. Рост тестов не объясняет рост случаев.`}];
-let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
-function axis(y,lab){let s=`<line class="ax" x1="${L}" y1="${y}" x2="${W-R}" y2="${y}"/>`;if(lab)[1,5,10,15,20].forEach(v=>s+=`<text x="${X(v)}" y="${y+14}" text-anchor="middle">${v}</text>`);return s}
-function fig(){
- const st=S[k].st;let s='';
- s+=`<text class="h" x="${L}" y="12">Наблюдение</text>`+axis(B1,1)+`<line class="ax" x1="${L}" y1="${T1}" x2="${L}" y2="${B1}"/>`;
- [0,10000,20000,30000].forEach(v=>s+=`<text x="${L-4}" y="${Yt(v)+4}" text-anchor="end" style="fill:var(--chart-2)">${v?v/1000+'k':0}</text>`);
- const bw=X(2)-X(1)-4;
- tests.forEach((v,d)=>s+=`<rect x="${X(d+1)-bw/2}" y="${Yt(v)}" width="${bw}" height="${B1-Yt(v)}" fill="color-mix(in srgb,var(--chart-2) 35%,transparent)"/>`);
- const dots=(arr,y0,c)=>{const cnt={};let r='';arr.forEach(d=>{cnt[d]=(cnt[d]||0)+1;r+=`<circle cx="${X(d)}" cy="${y0-(cnt[d]-1)*11}" r="4.2" fill="${c}"/>`});return r};
- s+=dots(cases,B1-6,'var(--chart-1)');
- s+=`<line x1="${X(obs)}" y1="${T1}" x2="${X(obs)}" y2="${st.h?B3:st.s?B2:B1}" stroke="var(--chart-1)" stroke-width="1.5" stroke-dasharray="4 3"/><text class="k" x="${X(obs)-4}" y="${T1+6}" text-anchor="end" style="fill:var(--chart-1)">среднее ${fr(obs,2)}</text>`;
- if(st.s){s+=`<text class="h" x="${L}" y="${T2-6}">Случайный набор при H<tspan baseline-shift="sub" font-size="8">0</tspan></text>`+axis(B2,0);
-  s+=dots(sim,B2-6,'var(--chart-6)');
-  s+=`<line x1="${X(simMean)}" y1="${T2}" x2="${X(simMean)}" y2="${B2}" stroke="var(--chart-6)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${X(simMean)+4}" y="${T2+8}">среднее ${fr(simMean,2)}</text>`}
- if(st.h){s+=`<text class="h" x="${L}" y="${T3-8}">Средняя дата при H<tspan baseline-shift="sub" font-size="8">0</tspan>: все наборы</text>`+axis(B3,1);
-  const pm=Math.max(...dist),bx=(X(2)-X(1))/n;
-  dist.forEach((p,sm)=>{if(p<1e-6)return;const m=sm/n,x=X(m)-bx/2,y=B3-(B3-T3-10)*p/pm;
-   s+=`<rect x="${x.toFixed(2)}" y="${y.toFixed(1)}" width="${Math.max(bx-0.6,0.8).toFixed(2)}" height="${(B3-y).toFixed(1)}" fill="${sm>=S0?'var(--chart-1)':'color-mix(in srgb,var(--chart-3) 55%,transparent)'}"/>`});
-  s+=`<text class="k" x="${X(obs)+4}" y="${B3-24}" style="fill:var(--chart-1)">p = ${fr(pval,4)}</text>`;
-  s+=`<text x="${W-R}" y="${B3+28}" text-anchor="end">день</text>`}
- else s+=`<text x="${W-R}" y="${B1+28}" text-anchor="end">день</text>`;
- return s;
+const DATA=/*@DATA mc*/{"mc":{"tests":[26000,4000,2000,0,0,0,0,0,9500,3500,4800,4200,4200,3100,3000,4200,6200,17900,10000,5000],"cases":[12,13,14,15,16,17,18,18,19,19,20,20],"obs":16.75,"m0":11.07,"sd0":2.05,"p_exact":0.0013,"p_mc":0.0012,"hist":[4,11,14,35,89,101,182,265,356,498,643,695,870,962,954,874,870,749,616,387,329,240,128,58,41,21,4,0,1,0,0,0],"edges":[4.0,4.5,5.0,5.5,6.0,6.5,7.0,7.5,8.0,8.5,9.0,9.5,10.0,10.5,11.0,11.5,12.0,12.5,13.0,13.5,14.0,14.5,15.0,15.5,16.0,16.5,17.0,17.5,18.0,18.5,19.0,19.5,20.0],"one":[1,1,2,9,9,10,16,17,17,18,19,19],"one_mean":11.5,"sumdist":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1e-06,1e-06,1e-06,1e-06,1e-06,1e-06,1e-06,2e-06,3e-06,4e-06,4e-06,4e-06,4e-06,4e-06,5e-06,7e-06,1e-05,1.4e-05,1.6e-05,1.9e-05,2e-05,2.1e-05,2.3e-05,2.7e-05,3.5e-05,4.4e-05,5.4e-05,6.2e-05,6.8e-05,7.3e-05,7.8e-05,8.8e-05,0.000105,0.000127,0.000152,0.000176,0.000197,0.000214,0.00023,0.000251,0.000282,0.000326,0.000379,0.000435,0.000486,0.000531,0.000572,0.000617,0.000674,0.000753,0.00085,0.000959,0.001066,0.001165,0.001255,0.001342,0.001441,0.001565,0.00172,0.001899,0.002087,0.002268,0.002433,0.002589,0.002748,0.002933,0.003157,0.003418,0.003701,0.003983,0.004247,0.00449,0.004724,0.004971,0.005254,0.005583,0.005947,0.006323,0.006684,0.007015,0.007321,0.007622,0.007945,0.00831,0.008718,0.009146,0.009564,0.009949,0.010292,0.010607,0.01092,0.011257,0.011631,0.012031,0.012431,0.0128,0.01312,0.013393,0.013639,0.013885,0.014151,0.014438,0.014728,0.014993,0.015208,0.015367,0.015479,0.015567,0.015653,0.01575,0.015851,0.015938,0.015986,0.015982,0.015926,0.015832,0.015722,0.01561,0.015499,0.015381,0.015238,0.015056,0.014828,0.014563,0.014275,0.013979,0.013686,0.013393,0.013092,0.012772,0.012426,0.012053,0.011663,0.011267,0.010875,0.010489,0.010107,0.009723,0.00933,0.008926,0.008516,0.008105,0.007702,0.007312,0.006935,0.006568,0.006208,0.005852,0.0055,0.005154,0.00482,0.0045,0.004195,0.003905,0.003628,0.003361,0.003104,0.002857,0.002622,0.0024,0.002193,0.002,0.001821,0.001654,0.001497,0.001351,0.001214,0.001088,0.000972,0.000866,0.00077,0.000683,0.000603,0.00053,0.000464,0.000404,0.00035,0.000302,0.00026,0.000223,0.000191,0.000162,0.000137,0.000115,9.6e-05,8e-05,6.6e-05,5.4e-05,4.5e-05,3.6e-05,2.9e-05,2.3e-05,1.8e-05,1.4e-05,1.1e-05,8e-06,6e-06,4e-06,3e-06,2e-06,1e-06,1e-06,1e-06,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]}}/*@END*/;
+const M=DATA.mc,ND=M.tests.length,n=M.cases.length,NS=10000;   // simulations in sim.py (the histogram covers 4…20, a few fall outside)
+const f=(x,d=2)=>(+x).toFixed(d).replace('.',',');
+const th=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+const tail=Math.round(M.p_mc*NS),zoom=20;
+const x0=50,w=336,W=400,X=d=>x0+(d-.5)/ND*w,dw=w/ND;
+const yA=28,hA=76,BA=yA+hA,TM=30000,YA=v=>BA-v/TM*hA;            // tests
+const BB=168,BC=230,R=4.5,step=10;                               // case rows: baselines
+const yD=278,hD=84,BD=yD+hD,HM=1000,YD=v=>BD-v/HM*hD,HT=BD+46;   // histogram of the mean date
+const sub=s=>`<tspan baseline-shift="sub" class="f-sm">${s}</tspan>`;
+function dots(days,cls,base){let s='';const c={};days.forEach(d=>{c[d]=(c[d]||0)+1;s+=`<circle class="${cls} f-obs" cx="${X(d)}" cy="${base-R-1-(c[d]-1)*step}" r="${R}"/>`});return s}
+function meanMark(m,cls,base,lab){const x=X(m);return `<path class="${cls} f-obs" d="M${x} ${base+3}l-5 9h10z"/><text class="${cls} f-num f-st" x="${x+8}" y="${base+12}">${lab}</text>`}
+function fig(k){
+ let s='';
+ // panel A: tests per day
+ s+=`<text class="f-lb" x="${x0}" y="12">ПЦР-тесты в день</text>`;
+ for(const v of [0,10000,20000,30000])s+=`<path class="f-guide" d="M${x0} ${YA(v)}H${x0+w}"/><text class="f-sm f-num" x="${x0-6}" y="${YA(v)+4}" text-anchor="end">${v?th(v):0}</text>`;
+ M.tests.forEach((v,i)=>{if(v>0)s+=`<rect class="f-a f-given" x="${X(i+1)-dw/2+1.5}" y="${YA(v)}" width="${dw-3}" height="${BA-YA(v)}"/>`});
+ s+=`<path class="f-axis" d="M${x0} ${BA}H${x0+w}"/>`;
+ for(const d of [1,5,10,15,20])s+=`<path class="f-axis" d="M${X(d)} ${BA}v4"/><text class="f-sm f-num" x="${X(d)}" y="${BA+16}" text-anchor="middle">${d}</text>`;
+ s+=`<text class="f-lb" x="${x0+w+6}" y="${BA+16}">день</text>`;
+ // row B: the observed cases
+ s+=`<text class="f-lb" x="${x0}" y="${BB-32}">${n} спорадических случаев; ▲ — средняя дата</text>`;
+ s+=`<path class="f-frame" d="M${x0} ${BB}H${x0+w}"/>`+dots(M.cases,'f-hi',BB)+meanMark(M.obs,'f-hi',BB,f(M.obs));
+ // row C: one random set under H0
+ if(k>=1){s+=`<text class="f-lb" x="${x0}" y="${BC-32}">один розыгрыш при <tspan class="f-m">H</tspan>${sub('0')}</text>`;
+  s+=`<path class="f-frame" d="M${x0} ${BC}H${x0+w}"/>`+dots(M.one,'f-b',BC)+meanMark(M.one_mean,'f-b',BC,f(M.one_mean,1));}
+ // panel D: histogram of the mean date
+ if(k>=2){
+  s+=`<text class="f-lb" x="${x0}" y="${yD-10}">средняя дата в ${th(NS)} розыгрышах при <tspan class="f-m">H</tspan>${sub('0')}</text>`;
+  for(const v of [0,500,1000])s+=`<path class="f-guide" d="M${x0} ${YD(v)}H${x0+w}"/><text class="f-sm f-num" x="${x0-6}" y="${YD(v)+4}" text-anchor="end">${th(v)}</text>`;
+  const bx=e=>X(e+.5);   // a mean date d sits at the same x as day d
+  M.hist.forEach((v,i)=>{const a=bx(M.edges[i]),b=bx(M.edges[i+1]);if(v>0)s+=`<rect class="f-b f-given" x="${a+.5}" y="${YD(v)}" width="${b-a-1}" height="${BD-YD(v)}"/>`;});
+  // the tail, magnified: the same bars ×zoom in height, red outline
+  let tl='';M.hist.forEach((v,i)=>{const e=M.edges[i];if(e>=16.5&&v>0){const a=bx(e),b=bx(M.edges[i+1]);tl+=`<rect class="f-ans" x="${a+.5}" y="${YD(v*zoom)}" width="${b-a-1}" height="${BD-YD(v*zoom)}"/>`}});
+  s+=tl+`<text class="f-hi f-sm" x="${bx(17)+4}" y="${YD(Math.max(...M.hist.filter((v,i)=>M.edges[i]>=16.5))*zoom)+10}">×${zoom}</text>`;
+  s+=`<path class="f-axis" d="M${x0} ${BD}H${x0+w}"/>`;
+  for(const d of [5,10,15,20])s+=`<path class="f-axis" d="M${X(d)} ${BD}v4"/><text class="f-sm f-num" x="${X(d)}" y="${BD+16}" text-anchor="middle">${d}</text>`;
+  s+=`<text class="f-lb" x="${x0+w+6}" y="${BD+16}">день</text>`;
+  s+=`<path class="f-ans" d="M${X(M.obs)} ${yD}V${BD}"/><text class="f-hi f-num f-st" x="${X(M.obs)-6}" y="${yD+12}" text-anchor="end">${f(M.obs)}</text>`;
+  s+=`<path class="f-b f-obs" d="M${X(M.m0)} ${BD+20}l-5 9h10z"/><text class="f-b f-num" x="${X(M.m0)}" y="${BD+42}" text-anchor="middle">${f(M.m0)}</text>`;}
+ return `<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
 }
+const S=[
+ {t:'Тесты и случаи',d:`Столбцы — ПЦР-тесты по дням 1–${ND}. Точки — ${n} спорадических случаев (без связи с поездками и известными больными), по дню выявления.<br>Их средняя дата <b>${f(M.obs)}</b>: случаи скопились в конце, хотя больше всего тестов было в день 1 (${th(M.tests[0])}).`},
+ {t:'Один розыгрыш при H<sub>0</sub>',d:`<i>H</i><sub>0</sub>: случай — просто один из тестов, поэтому день <i>d</i> выпадает с вероятностью <i>w<sub>d</sub></i>, пропорциональной числу тестов в этот день.<br>Один розыгрыш ${n} дат: средняя дата <b>${f(M.one_mean,1)}</b>.`},
+ {t:`${th(NS)} розыгрышей`,d:`Гистограмма — средняя дата в ${th(NS)} розыгрышах при <i>H</i><sub>0</sub>: в среднем ${f(M.m0)}, стандартное отклонение ${f(M.sd0)}.<br>Средняя дата не меньше ${f(M.obs)} — в <b>${tail}</b> розыгрышах из ${th(NS)}: <b><i>p</i> ≈ ${f(M.p_mc,4)}</b>. Точный расчёт даёт <i>p</i> = ${f(M.p_exact,4)}. Красный контур — хвост, увеличенный в ${zoom} раз по высоте. <i>H</i><sub>0</sub> отвергаем.`}];
+let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
 function draw(){
- const el=$('s');el.setAttribute('width',W);el.setAttribute('height',Hs);el.setAttribute('viewBox',`0 0 ${W} ${Hs}`);el.innerHTML=fig();
- $('steps').innerHTML=S.map((s,i)=>`<div class="txt ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><b>${s.t}</b><span class="d">${s.d}</span></span></div>`).join('');
+ $('fig').innerHTML=fig(k);
+ $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
 }
 function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
 $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
-draw();
+let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+k=0;$('steps').style.minHeight=hmax+'px';draw();
 </script>

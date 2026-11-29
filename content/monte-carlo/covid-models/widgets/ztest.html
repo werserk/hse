@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 3.1: z-test of equal slopes for four countries on the standard normal density. Static. Style «Роли», kit/fig.css.
+     Data: slopes (c, z, p) from data.json (inject.py in the thread storage). -->
+<style>
+.tb{border-collapse:collapse;margin-top:8px}
+.tb td,.tb th{padding:2px 10px 2px 0;text-align:right;font-variant-numeric:tabular-nums;font-weight:400}
+.tb td:first-child,.tb th:first-child{text-align:left}
+.tb .ok{color:var(--fig-ok)}.tb .bad{color:var(--fig-bad)}
+</style>
+<div id="root"></div>
+<script>
+const DATA=/*@DATA slopes*/{"slopes":[{"c":"Италия","b1":0.147,"s1":0.01,"b2":0.16,"s2":0.028,"z":-0.44,"p":0.662,"ps":0.681},{"c":"Франция","b1":0.233,"s1":0.017,"b2":0.178,"s2":0.046,"z":1.12,"p":0.262,"ps":0.284},{"c":"Германия","b1":0.224,"s1":0.026,"b2":0.123,"s2":0.047,"z":1.88,"p":0.06,"ps":0.076},{"c":"Швейцария","b1":0.18,"s1":0.034,"b2":0.06,"s2":0.033,"z":2.53,"p":0.011,"ps":0.022}]}/*@END*/;
+const C=DATA.slopes,zc=1.96,lev=.05;
+const f=(x,d=2)=>(+x).toFixed(d).replace('.',',').replace('-','−');
+const phi=z=>Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);
+const x0=16,w=368,ZM=3.5,X=z=>x0+(z+ZM)/(2*ZM)*w,y0=24,h=120,YM=.42,Y=v=>y0+h-v/YM*h,H=y0+h,W=400;
+const line=(a,b,m=200)=>Array.from({length:m+1},(_,i)=>{const z=a+(b-a)*i/m;return (i?'L':'M')+X(z).toFixed(1)+' '+Y(phi(z)).toFixed(1)}).join('');
+const area=(a,b)=>line(a,b)+`L${X(b)} ${H}L${X(a)} ${H}Z`;
+let s='';
+s+=`<path class="f-hi f-given" d="${area(-ZM,-zc)}"/><path class="f-hi f-given" d="${area(zc,ZM)}"/>`;
+s+=`<path class="f-ink f-edge" d="${line(-ZM,ZM)}"/>`;
+for(const z of [-zc,zc])s+=`<path class="f-guide" d="M${X(z)} ${y0+20}V${H}"/><text class="f-sm f-num" x="${X(z)}" y="${y0+14}" text-anchor="middle">${f(z)}</text>`;
+s+=`<text class="f-hi" x="${X(2.75)}" y="${Y(.1)}" text-anchor="middle">${f(lev/2,3)}</text><text class="f-hi" x="${X(-2.75)}" y="${Y(.1)}" text-anchor="middle">${f(lev/2,3)}</text>`;
+s+=`<path class="f-axis" d="M${x0} ${H}H${x0+w}"/>`;
+for(let z=-3;z<=3;z++)s+=`<path class="f-axis" d="M${X(z)} ${H}v4"/><text class="f-sm f-num" x="${X(z)}" y="${H+16}" text-anchor="middle">${f(z,0)}</text>`;
+s+=`<text class="f-m" x="${x0+w+6}" y="${H+4}">z</text>`;
+// countries: a marker on the axis, the name below; Germany one row lower to clear France and Switzerland
+const rowOf=c=>c=='Германия'?1:0;
+C.forEach(c=>{const x=X(c.z),out=Math.abs(c.z)>zc,cls=out?'f-hi':'f-ink',yl=H+40+rowOf(c.c)*16;
+ s+=`<path class="f-guide" d="M${x} ${H+21}V${yl-12}"/><path class="${cls} f-obs" d="M${x} ${H}l-5 -9h10z"/>`;
+ const anc=c.c=='Швейцария'?'start':'middle',dx=anc=='start'?-6:0;
+ s+=`<text class="${out?'f-hi':''}" x="${x+dx}" y="${yl}" text-anchor="${anc}">${c.c}</text>`;});
+const HT=H+64;
+const tb=`<table class="tb"><tr><th>страна</th><th><i>z</i></th><th><i>p</i></th><th><i>H</i><sub>0</sub> не<br>отвергнута</th></tr>`+
+ C.map(c=>{const ok=Math.abs(c.z)<=zc;return `<tr><td>${c.c}</td><td>${f(c.z)}</td><td>${f(c.p,3)}</td><td><b class="${ok?'ok':'bad'}">${ok?'✓':'✗'}</b></td></tr>`}).join('')+`</table>`;
+document.getElementById('root').innerHTML=`<div class="f-g"><svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`+
+ `<div class="f-side"><i>z</i> = разность наклонов, делённая на её стандартную ошибку. Если наклоны совпадают (<i>H</i><sub>0</sub>), <i>z</i> ≈ N(0, 1).<br>`+
+ `Красные хвосты |<i>z</i>| &gt; ${f(zc)} — уровень <b>${f(lev,2)}</b>: туда <i>z</i> попадает с вероятностью ${f(lev,2)}, если <i>H</i><sub>0</sub> верна.${tb}</div></div>`;
+</script>

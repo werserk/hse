@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.1: one infected person on a time axis, mean delays to scale. Static. Style «Роли», kit/fig.css.
+     Data: delays.mean_* from data.json (inject.py in the thread storage). -->
+<div id="root"></div>
+<script>
+const DATA=/*@DATA delays.mean_io,delays.mean_or,delays.mean_od,delays.mean_ir,delays.mean_id*/{"delays":{"mean_io":5.1,"mean_or":7.12,"mean_od":18.8,"mean_ir":12.22,"mean_id":23.9}}/*@END*/;
+const L=DATA.delays,f=(x,d=1)=>(+x).toFixed(d).replace('.',',');
+const tO=L.mean_io,tR=L.mean_ir,tD=L.mean_id;          // onset, report, death (days from infection)
+const x0=40,w=330,TM=24,X=t=>x0+t/TM*w,W=400;
+const yAx=44,rh=14,r1=64,r2=90,r3=116,yB1=146,yB2=184,H=212;
+const sub=(s,cls='')=>`<tspan baseline-shift="sub" class="f-sm ${cls}">${s}</tspan>`;
+let s='';
+// event names and days
+[[0,'заражение'],[tO,'симптомы'],[tR,'регистрация'],[tD,'смерть']].forEach(([t,n])=>{
+ s+=`<text x="${X(t)}" y="14" text-anchor="middle">${n}</text><text class="f-sm f-num" x="${X(t)}" y="29" text-anchor="middle">${t?f(t):'0'}</text>`;
+ s+=`<path class="f-guide" d="M${X(t)} ${yAx}V${t==0?yB2:t==tR?yB1:t==tD?yB2:r3+rh}"/>`;
+});
+s+=`<path class="f-axis" d="M${X(0)} ${yAx}H${X(TM)}"/>`;
+[0,tO,tR,tD].forEach(t=>s+=`<circle class="f-ink f-obs" cx="${X(t)}" cy="${yAx}" r="4"/>`);
+// segments: incubation (A), onset → report (B), onset → death (B, outline)
+const seg=(a,b,y,cls)=>`<rect class="${cls}" x="${X(a)}" y="${y}" width="${X(b)-X(a)}" height="${rh}"/>`;
+s+=seg(0,tO,r1,'f-a f-obs');
+s+=`<text x="${X(tO)+6}" y="${r1+11}">инкубационный период · <tspan class="f-st f-num">${f(tO)}</tspan></text>`;
+s+=seg(tO,tR,r2,'f-b f-obs');
+s+=`<text x="${X(tR)+6}" y="${r2+11}">симптомы → регистрация · <tspan class="f-st f-num">${f(L.mean_or)}</tspan></text>`;
+s+=seg(tO,tD,r3,'f-b f-given')+seg(tO,tD,r3,'f-b f-edge');
+s+=`<text x="${(X(tO)+X(tD))/2}" y="${r3+11}" text-anchor="middle">симптомы → смерть · <tspan class="f-st f-num">${f(L.mean_od)}</tspan></text>`;
+// braces for the totals
+const brace=(b,y,lab)=>{const a=X(0),e=X(b),m=(a+e)/2;
+ return `<path class="f-hi f-edge" d="M${a} ${y-6}v6H${m-6}l6 6l6 -6H${e}v-6"/><text class="f-hi" x="${m}" y="${y+24}" text-anchor="middle">${lab}</text>`};
+s+=brace(tR,yB1,`заражение → регистрация · <tspan class="f-st f-num">${f(tR)}</tspan>`);
+s+=brace(tD,yB2,`заражение → смерть · <tspan class="f-st f-num">${f(tD)}</tspan>`);
+document.getElementById('root').innerHTML=`<div class="f-g"><svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`+
+ `<div class="f-side">Числа — дни от заражения.<br><br>Отрезки — средние задержки, в масштабе. У каждого человека задержки свои, случайные.<br><br>`+
+ `Средние складываются: <b>${f(tO)} + ${f(L.mean_or)} = ${f(tR)}</b> до регистрации, <b>${f(tO)} + ${f(L.mean_od)} = ${f(tD)}</b> до смерти.</div></div>`;
+</script>

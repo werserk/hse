@@ -1,43 +1,79 @@
-<style>
-.w{font-family:var(--font-sans)}
-.p{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;max-width:700px}
-.t{font-size:14px;font-weight:600;color:var(--foreground);margin:0 0 2px}
-.c{font-size:13px;line-height:1.5;color:var(--muted-foreground);margin:0 0 6px;min-height:58px}
-.c i{display:inline-block;width:14px;height:3px;vertical-align:3px;margin-right:5px}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg text.k{fill:var(--foreground);font-weight:600}
-.ax{stroke:var(--border)}
-</style>
-<div class="w"><div class="p" id="p"></div></div>
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.2 (default, stepper): infection → report = incubation + onset → report, density of the sum and daily weights ξ_s.
+     Рис. 1.3 (data-mode="death", static): infection → death, daily weights q_s.
+     Curves to scale from data.json (delays.*; inject.py in the thread storage). Stepper after the skill's assets/stepper.html;
+     style «Роли», kit/fig.css. -->
+<div id="root"></div>
 <script>
-// gamma densities given as (shape, rate); sum of two delays = numeric convolution
-function lg(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
-const gpdf=(a,r)=>x=>x<=0?0:Math.exp(a*Math.log(r)+(a-1)*Math.log(x)-r*x-lg(a));
-const mcv=(m,cv)=>{const a=1/(cv*cv);return[a,a/m]};            // (mean, CV) -> (shape, rate)
-const h=0.05,M=1600,xs=Array.from({length:M},(_,i)=>i*h);
-function conv(f1,f2){const a=xs.map(f1),b=xs.map(f2),c=new Array(M).fill(0);for(let i=0;i<M;i++)for(let j=0;j<=i;j++)c[i]+=a[j]*b[i-j]*h;return c}
-function stats(c){let m=0,F=[],s=0;c.forEach((v,i)=>{m+=xs[i]*v*h;s+=(i?(v+c[i-1])/2:0)*h;F.push(s)});
- const day=Array.from({length:80},(_,k)=>k==0?0:F[Math.round(k/h)]-F[Math.round((k-1)/h)]);
- let am=0;day.forEach((v,k)=>{if(v>day[am])am=k});return{m,day,am,pk:Math.max(...c)}}
-const io=gpdf(1.352,0.265);                                  // incubation, slide 40 (= mean 5.1, CV 0.86)
-const or=gpdf(5.48,0.77);                                    // onset -> registration, slide 40
-const od=gpdf(...mcv(18.8,0.45));                            // onset -> death, slides 32-33
-const ir=conv(io,or),id=conv(io,od),Sr=stats(ir),Sd=stats(id);
-const fr=(x,d)=>x.toFixed(d).replace('.',',');
-function panel(T,top,f1,f2,sum,S,lab){
- const W=330,H=190,L=30,R=8,T0=10,B=30,X=t=>L+(W-L-R)*t/T,Y=v=>T0+(H-T0-B)*(1-v/top);
- let s=`<line class="ax" x1="${L}" y1="${Y(0)}" x2="${W-R}" y2="${Y(0)}"/><line class="ax" x1="${L}" y1="${T0}" x2="${L}" y2="${Y(0)}"/>`;
- for(let v=0;v<=T;v+=10)s+=`<text x="${X(v)}" y="${Y(0)+14}" text-anchor="middle">${v}</text>`;
- s+=`<text x="${W-R}" y="${H-2}" text-anchor="end">дни от заражения</text>`;
- const bw=X(1)-X(0)-1;
- for(let k=1;k<=T;k++)s+=`<rect x="${X(k-1)+0.5}" y="${Y(S.day[k])}" width="${bw}" height="${Y(0)-Y(S.day[k])}" fill="color-mix(in srgb,var(--chart-1) 20%,transparent)"/>`;
- const line=(fn,c,w,d)=>{let p='';for(let i=0;i<M&&xs[i]<=T;i+=4)p+=(i?'L':'M')+X(xs[i]).toFixed(1)+' '+Y(fn(i)).toFixed(1);return`<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}" ${d?'stroke-dasharray="5 3"':''}/>`};
- s+=line(i=>f1(xs[i]),'var(--chart-4)',1.8,1)+line(i=>f2(xs[i]),'var(--chart-2)',1.8,1)+line(i=>sum[i],'var(--chart-1)',2.4);
- s+=`<line x1="${X(S.m)}" y1="${Y(S.pk)-4}" x2="${X(S.m)}" y2="${Y(0)}" stroke="var(--chart-1)" stroke-dasharray="2 3"/><text class="k" x="${X(S.m)+5}" y="${Y(S.pk)-8}">${lab} ${fr(S.m,1)}</text>`;
- return`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${s}</svg>`;
+const DATA=/*@DATA delays*/{"delays":{"x":[0.0,0.5,1.0,1.5,2.0,2.5,3.0,3.5,4.0,4.5,5.0,5.5,6.0,6.5,7.0,7.5,8.0,8.5,9.0,9.5,10.0,10.5,11.0,11.5,12.0,12.5,13.0,13.5,14.0,14.5,15.0,15.5,16.0,16.5,17.0,17.5,18.0,18.5,19.0,19.5,20.0,20.5,21.0,21.5,22.0,22.5,23.0,23.5,24.0,24.5,25.0,25.5,26.0,26.5,27.0,27.5,28.0,28.5,29.0,29.5,30.0,30.5,31.0,31.5,32.0,32.5,33.0,33.5,34.0,34.5,35.0,35.5,36.0,36.5,37.0,37.5,38.0,38.5,39.0,39.5,40.0],"io":[0.0,0.1279,0.143,0.1445,0.14,0.1327,0.1239,0.1146,0.1052,0.096,0.0873,0.0791,0.0714,0.0643,0.0578,0.0519,0.0465,0.0416,0.0372,0.0332,0.0296,0.0264,0.0235,0.0209,0.0186,0.0165,0.0147,0.013,0.0115,0.0102,0.0091,0.008,0.0071,0.0063,0.0056,0.0049,0.0044,0.0039,0.0034,0.003,0.0027,0.0024,0.0021,0.0018,0.0016,0.0014,0.0013,0.0011,0.001,0.0009,0.0008,0.0007,0.0006,0.0005,0.0005,0.0004,0.0004,0.0003,0.0003,0.0002,0.0002,0.0002,0.0002,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"orr":[0.0,0.0001,0.0022,0.0091,0.0225,0.0417,0.0642,0.0871,0.1078,0.1244,0.1357,0.1415,0.1422,0.1385,0.1313,0.1217,0.1106,0.0987,0.0868,0.0752,0.0644,0.0545,0.0457,0.038,0.0313,0.0255,0.0207,0.0167,0.0134,0.0106,0.0084,0.0066,0.0052,0.0041,0.0032,0.0025,0.0019,0.0015,0.0011,0.0009,0.0007,0.0005,0.0004,0.0003,0.0002,0.0002,0.0001,0.0001,0.0001,0.0001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"ir":[0.0,0.0,0.0,0.0003,0.0011,0.003,0.0063,0.0111,0.0175,0.0252,0.0338,0.0429,0.0519,0.0604,0.068,0.0745,0.0797,0.0834,0.0858,0.0869,0.0867,0.0855,0.0834,0.0806,0.0771,0.0732,0.0691,0.0647,0.0603,0.0559,0.0516,0.0475,0.0435,0.0397,0.0361,0.0327,0.0296,0.0268,0.0241,0.0217,0.0195,0.0175,0.0156,0.014,0.0125,0.0111,0.0099,0.0088,0.0079,0.007,0.0062,0.0055,0.0049,0.0043,0.0039,0.0034,0.003,0.0027,0.0024,0.0021,0.0019,0.0016,0.0015,0.0013,0.0011,0.001,0.0009,0.0008,0.0007,0.0006,0.0005,0.0005,0.0004,0.0004,0.0003,0.0003,0.0003,0.0002,0.0002,0.0002,0.0002],"od":[0.0,0.0,0.0,0.0002,0.0006,0.0012,0.0021,0.0034,0.0051,0.0071,0.0094,0.0121,0.0149,0.0179,0.021,0.0242,0.0273,0.0304,0.0334,0.0363,0.0389,0.0414,0.0436,0.0455,0.0472,0.0486,0.0498,0.0506,0.0512,0.0516,0.0517,0.0516,0.0513,0.0507,0.0501,0.0492,0.0482,0.0471,0.0459,0.0446,0.0432,0.0417,0.0402,0.0387,0.0372,0.0356,0.034,0.0325,0.031,0.0294,0.028,0.0265,0.0251,0.0237,0.0224,0.0211,0.0199,0.0187,0.0175,0.0165,0.0154,0.0144,0.0135,0.0126,0.0118,0.011,0.0102,0.0095,0.0088,0.0082,0.0076,0.0071,0.0065,0.0061,0.0056,0.0052,0.0048,0.0044,0.0041,0.0038,0.0035,0.0032,0.0029,0.0027,0.0025,0.0023,0.0021,0.0019,0.0018,0.0016,0.0015,0.0014,0.0012,0.0011,0.001,0.0009,0.0009,0.0008,0.0007,0.0007,0.0006,0.0005,0.0005,0.0005,0.0004,0.0004,0.0003,0.0003,0.0003,0.0003,0.0002,0.0002,0.0002,0.0002,0.0002,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"xd":[0.0,0.5,1.0,1.5,2.0,2.5,3.0,3.5,4.0,4.5,5.0,5.5,6.0,6.5,7.0,7.5,8.0,8.5,9.0,9.5,10.0,10.5,11.0,11.5,12.0,12.5,13.0,13.5,14.0,14.5,15.0,15.5,16.0,16.5,17.0,17.5,18.0,18.5,19.0,19.5,20.0,20.5,21.0,21.5,22.0,22.5,23.0,23.5,24.0,24.5,25.0,25.5,26.0,26.5,27.0,27.5,28.0,28.5,29.0,29.5,30.0,30.5,31.0,31.5,32.0,32.5,33.0,33.5,34.0,34.5,35.0,35.5,36.0,36.5,37.0,37.5,38.0,38.5,39.0,39.5,40.0,40.5,41.0,41.5,42.0,42.5,43.0,43.5,44.0,44.5,45.0,45.5,46.0,46.5,47.0,47.5,48.0,48.5,49.0,49.5,50.0,50.5,51.0,51.5,52.0,52.5,53.0,53.5,54.0,54.5,55.0,55.5,56.0,56.5,57.0,57.5,58.0,58.5,59.0,59.5,60.0,60.5,61.0,61.5,62.0,62.5,63.0,63.5,64.0,64.5,65.0,65.5,66.0,66.5,67.0,67.5,68.0,68.5,69.0,69.5,70.0,70.5,71.0,71.5,72.0,72.5,73.0,73.5,74.0,74.5,75.0,75.5,76.0,76.5,77.0,77.5,78.0,78.5,79.0,79.5,80.0],"id":[0.0,0.0,0.0,0.0,0.0,0.0001,0.0002,0.0003,0.0006,0.001,0.0015,0.0022,0.0031,0.0041,0.0053,0.0067,0.0083,0.01,0.0119,0.0139,0.016,0.0181,0.0203,0.0225,0.0247,0.0269,0.029,0.0311,0.033,0.0349,0.0366,0.0381,0.0395,0.0408,0.0419,0.0428,0.0436,0.0441,0.0446,0.0448,0.0449,0.0449,0.0447,0.0444,0.0439,0.0434,0.0427,0.042,0.0411,0.0402,0.0392,0.0382,0.0371,0.036,0.0348,0.0337,0.0325,0.0312,0.03,0.0288,0.0276,0.0264,0.0252,0.0241,0.023,0.0218,0.0208,0.0197,0.0187,0.0177,0.0167,0.0158,0.0149,0.0141,0.0133,0.0125,0.0117,0.011,0.0104,0.0097,0.0091,0.0085,0.008,0.0075,0.007,0.0065,0.0061,0.0056,0.0053,0.0049,0.0046,0.0042,0.0039,0.0036,0.0034,0.0031,0.0029,0.0027,0.0025,0.0023,0.0021,0.002,0.0018,0.0017,0.0016,0.0014,0.0013,0.0012,0.0011,0.001,0.0009,0.0009,0.0008,0.0007,0.0007,0.0006,0.0006,0.0005,0.0005,0.0004,0.0004,0.0004,0.0003,0.0003,0.0003,0.0003,0.0002,0.0002,0.0002,0.0002,0.0002,0.0002,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"xi":[0.0,0.0,0.0004,0.0032,0.0114,0.0254,0.0429,0.0603,0.0743,0.0832,0.0867,0.0854,0.0804,0.0732,0.0647,0.0559,0.0475,0.0397,0.0328,0.0268,0.0217,0.0175,0.014,0.0112,0.0089,0.007,0.0055,0.0044,0.0034,0.0027,0.0021,0.0016,0.0013,0.001,0.0008,0.0006,0.0005,0.0004,0.0003,0.0002,0.0002],"P":[0.0,0.0,0.0,0.0001,0.0004,0.001,0.0022,0.0041,0.0068,0.0101,0.0139,0.0181,0.0225,0.0269,0.0311,0.0348,0.0381,0.0408,0.0428,0.0441,0.0448,0.0449,0.0444,0.0434,0.042,0.0402,0.0382,0.036,0.0336,0.0312,0.0288,0.0264,0.0241,0.0218,0.0197,0.0177,0.0158,0.0141,0.0125,0.011,0.0097,0.0085,0.0075,0.0065,0.0057,0.0049,0.0042,0.0037,0.0031,0.0027,0.0023,0.002,0.0017,0.0014,0.0012,0.001,0.0009,0.0007,0.0006,0.0005,0.0004,0.0004,0.0003,0.0003,0.0002,0.0002,0.0002,0.0001,0.0001,0.0001,0.0001,0.0001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"mean_ir":12.22,"mean_id":23.9,"mean_io":5.1,"mean_or":7.12,"mean_od":18.8}}/*@END*/;
+const L=DATA.delays,mode=(window.frameElement&&window.frameElement.dataset.mode)||'report';
+const f=(x,d=1)=>(+x).toFixed(d).replace('.',',');
+const argmax=a=>a.reduce((b,v,i)=>v>a[b]?i:b,0);
+const death=mode=='death';
+const C=death
+ ?{xs:L.xd,a:L.io,b:L.od,s:L.id,bars:L.P,TM:80,xt:[0,20,40,60,80],ma:L.mean_io,mb:L.mean_od,ms:L.mean_id,
+   na:'i−o',nb:'o−d',ns:'i−d',la:'инкубационный период',lb:'симптомы → смерть',ls:'заражение → смерть',bn:'q',bi:'s',bl:'по дням'}
+ :{xs:L.x,a:L.io,b:L.orr,s:L.ir,bars:L.xi,TM:40,xt:[0,10,20,30,40],ma:L.mean_io,mb:L.mean_or,ms:L.mean_ir,
+   na:'i−o',nb:'o−r',ns:'i−r',la:'инкубационный период',lb:'симптомы → регистрация',ls:'заражение → регистрация',bn:'ξ',bi:'s',bl:'по дням'};
+const bt=argmax(C.bars),bv=C.bars[bt];
+const x0=40,w=330,y0=10,h=176,YM=.15,X=t=>x0+t/C.TM*w,Y=v=>y0+h-v/YM*h,H=y0+h,W=400,HT=H+56;
+const sub=s=>`<tspan baseline-shift="sub" class="f-sm">${s}</tspan>`;
+const gname=(c,n)=>`<tspan class="f-m">${c}</tspan>${sub(n)}`;
+const path=a=>a.map((v,i)=>(i?'L':'M')+X(C.xs[i]).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+// legend rows (top right), one per object
+const LX=X(C.TM*.43),leg=[
+ y=>`<path class="f-a f-edge" d="M${LX} ${y}h18"/><text x="${LX+24}" y="${y+4}">${gname('g',C.na)} ${C.la}</text>`,
+ y=>`<path class="f-b f-edge" d="M${LX} ${y}h18"/><text x="${LX+24}" y="${y+4}">${gname('g',C.nb)} ${C.lb}</text>`,
+ y=>`<path class="f-hi f-edge" d="M${LX} ${y}h18"/><text x="${LX+24}" y="${y+4}">${gname('f',C.ns)} ${C.ls}</text>`,
+ y=>`<rect class="f-hi f-given" x="${LX+5}" y="${y-6}" width="8" height="12"/><text x="${LX+24}" y="${y+4}"><tspan class="f-m">${C.bn}</tspan>${C.bn!='P'?sub(C.bi):`(<tspan class="f-m">${C.bi}</tspan>)`} ${C.bl}</text>`];
+function fig(k){ // k = how many objects are shown (1…4)
+ let s='';
+ for(const t of [0,.05,.1,.15])s+=`<path class="f-guide" d="M${x0} ${Y(t)}H${x0+w}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(t)+4}" text-anchor="end">${t?f(t,2):'0'}</text>`;
+ for(const t of C.xt)s+=`<path class="f-axis" d="M${X(t)} ${H}v4"/><text class="f-sm f-num" x="${X(t)}" y="${H+16}" text-anchor="middle">${t}</text>`;
+ s+=`<text class="f-lb" x="${x0+w+6}" y="${H+4}">дни</text>`;
+ const bw=w/C.TM;
+ if(k>=4){C.bars.forEach((v,t)=>{if(t>0&&v>0)s+=`<rect class="f-hi f-given" x="${X(t-1)+.5}" y="${Y(v)}" width="${bw-1}" height="${H-Y(v)}"/>`});
+  s+=`<rect class="f-ans" x="${X(bt-1)-.5}" y="${Y(bv)-1}" width="${bw+1}" height="${H-Y(bv)+1}"/>`;
+  const lx=X(death?30:16),ly=Y(death?.075:.062);
+  s+=`<path class="f-guide" d="M${X(bt-.5)} ${Y(bv)-3}L${lx-4} ${ly+3}"/>`;
+  s+=`<text class="f-hi" x="${lx}" y="${ly}"><tspan class="f-m">${C.bn}</tspan>${C.bn!='P'?sub(bt):`(<tspan class="f-up">${bt}</tspan>)`} = <tspan class="f-st f-num">${f(bv,3)}</tspan></text>`;}
+ s+=`<path class="f-axis" d="M${x0} ${H}H${x0+w}"/>`;
+ const cur=[['f-a',C.a,C.ma],['f-b',C.b,C.mb],['f-hi',C.s,C.ms]];
+ cur.slice(0,Math.min(k,3)).forEach(([c,a,m],i)=>{
+  s+=`<path class="${c} f-edge" d="${path(a)}"/>`;
+  // mean: a triangle under the axis and its value
+  // two close means: the left label ends at its mark, the right one starts there
+  const ms=cur.map(c=>X(c[2])),xm=ms[i],nl=i>0&&xm-ms[i-1]<30,nr=i<2&&ms[i+1]-xm<30;
+  const anc=nr?'end':nl?'start':'middle',dx=nr?3:nl?-3:0;
+  s+=`<path class="${c} f-obs" d="M${xm} ${H+21}l-5 9h10z"/><text class="${c} f-num${i==2?' f-st':''}" x="${xm+dx}" y="${H+44}" text-anchor="${anc}">${f(m)}</text>`;
+ });
+ s+=`<text class="f-lb" x="0" y="${H+44}">среднее</text>`;
+ leg.slice(0,k).forEach((g,i)=>s+=g(y0+8+i*20));
+ return `<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
 }
-const sw=c=>`<i style="background:var(${c})"></i>`;
-document.getElementById('p').innerHTML=
- `<div><div class="t">До регистрации случая (слайды 40–41)</div><div class="c">${sw('--chart-4')}инкубация, среднее 5,1<br>${sw('--chart-2')}симптомы → статистика, среднее ${fr(5.48/0.77,1)}<br>${sw('--chart-1')}сумма: заражение → статистика</div>${panel(40,0.16,io,or,ir,Sr,'среднее')}</div>`+
- `<div><div class="t">До смерти (слайды 32–33)</div><div class="c">${sw('--chart-4')}инкубация, среднее 5,1<br>${sw('--chart-2')}симптомы → смерть, среднее 18,8<br>${sw('--chart-1')}сумма: заражение → смерть</div>${panel(60,0.16,io,od,id,Sd,'среднее')}</div>`;
+const root=document.getElementById('root');
+if(death){
+ const P=C.bars,ps=P.reduce((a,v)=>a+v,0);
+ root.innerHTML=`<div class="f-g">${fig(4)}<div class="f-side">Те же два шага, но второй — от симптомов до смерти: среднее <b>${f(C.mb)}</b> дня, разброс больше.<br><br>`+
+  `Сумма задержек: среднее <b>${f(C.ma)} + ${f(C.mb)} = ${f(C.ms)}</b> дня.<br><br>`+
+  `Столбцы — <i>q</i><sub>s</sub>: вероятность умереть на <i>s</i>-й день после заражения (среди тех, кто умрёт). Самый вероятный день <b>${bt}</b>: <i>q</i><sub>${bt}</sub> = <b>${f(bv,3)}</b>.</div></div>`;
+}else{
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ const S=[
+  {t:'Инкубационный период',d:`Плотность <i>g</i><sub>i−o</sub> времени от заражения до симптомов. Среднее <b>${f(C.ma)}</b> дня; хвост длинный: у части людей симптомы появляются через две недели и позже.`},
+  {t:'От симптомов до регистрации',d:`Плотность <i>g</i><sub>o−r</sub> времени от симптомов до регистрации: обращение к врачу, тест, внесение в статистику. Среднее <b>${f(C.mb)}</b> дня.`},
+  {t:'Сумма задержек',d:`Время от заражения до регистрации — сумма двух задержек. Её плотность <i>f</i><sub>i−r</sub> — свёртка <i>g</i><sub>i−o</sub> и <i>g</i><sub>o−r</sub>.<br>Среднее <b>${f(C.ma)} + ${f(C.mb)} = ${f(C.ms)}</b> дня. Кривая правее и шире обеих.`},
+  {t:'Веса по дням',d:`Данные идут по дням, поэтому плотность режем на дни: <i>ξ</i><sub>s</sub> — площадь под <i>f</i><sub>i−r</sub> за <i>s</i>-е сутки, то есть вероятность, что случай зарегистрируют на <i>s</i>-е сутки после заражения.<br>Чаще всего <i>s</i> = ${bt}: <b><i>ξ</i><sub>${bt}</sub> = ${f(bv,3)}</b>.`}];
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ function draw(){
+  $('fig').innerHTML=fig(k+1);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
 </script>
