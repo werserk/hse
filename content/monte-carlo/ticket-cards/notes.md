@@ -171,7 +171,134 @@ $E\big((X-b)^2\big)=\mathrm{Var}(X)+(\mu-b)^2$, поэтому средний к
 
 </details>
 
-<div class="tq stub"><span class="tq-id">1.2</span><span class="tq-t">Идея метода Монте-Карло, вычисление интегралов</span><span class="tq-c"><a class="tk-ch" href="../monte-carlo-methods/" title="Методы Монте-Карло: IS и выбор с отказами">гл. 14</a></span></div>
+<details class="tq has-card" id="q-1-2" open markdown="1"><summary><span class="tq-id">1.2</span><span class="tq-t">Идея метода Монте-Карло, вычисление интегралов</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Введение в методы Монте-Карло (МК): идея метода МК, вычисление интегралов.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>6 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Идея метода: случайные точки в прямоугольнике</span></summary>
+
+Интеграл, который не берётся аналитически, — это площадь под кривой. Бросим в прямоугольник, содержащий кривую, $n$ случайных точек: доля точек под кривой примерно равна доле площади, поэтому площадь $\approx$ площадь прямоугольника $\times$ эту долю.
+
+Пример на весь ответ: $I=\int_0^{\pi/2}\sin x\,dx=1$ в прямоугольнике $[0,\pi/2]\times[0,1]$. В одном прогоне из 100 точек под синусом оказалось 69, оценка $\frac\pi2\cdot0{,}69\approx1{,}084$. Ответ известен, поэтому видно, насколько метод ошибается.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#idea-darts">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Интеграл как ожидание</span></summary>
+
+То же без рисунка: усредняем значения функции в случайных точках области. $\Omega$ — область конечного объёма $|\Omega|$ (длина, площадь или объём), $U_\Omega$ — равномерное распределение на ней с плотностью $1/|\Omega|$, $E_{U_\Omega}$ — среднее при $X\sim U_\Omega$. Умножим и разделим на $|\Omega|$:
+
+$$
+I=\int_\Omega f(x)\,dx=|\Omega|\int_\Omega f(x)\frac1{|\Omega|}\,dx=|\Omega|\,E_{U_\Omega}[f(X)] .
+$$
+
+Последнее равенство — определение ожидания функции случайной величины. **Метод Монте-Карло:** ожидание приближаем средним по независимым розыгрышам,
+
+$$
+I_n=\frac{|\Omega|}n\sum_{i=1}^nf(X_i),\qquad X_i\overset{iid}\sim U_\Omega .
+$$
+
+Доля точек под кривой — частный случай: $\Omega$ — сам прямоугольник, $f$ — индикатор области под кривой (1 под кривой, 0 над).
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#eq-integral-expectation">разд. 1, общая схема в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Несмещённость и сходимость</span></summary>
+
+Ожидание линейно, поэтому $E\,I_n=\frac{|\Omega|}n\cdot n\,E_{U_\Omega}f(X)=I$: в среднем оценка не промахивается (**несмещённая**). По закону больших чисел $I_n\to I$ с ростом $n$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-unbiased">разд. 1, несмещённость и сходимость в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Дисперсия оценки и скорость $1/\sqrt n$</span></summary>
+
+Слагаемые независимы: дисперсия суммы равна сумме дисперсий, постоянный множитель выносится в квадрате.
+
+$$
+\mathrm{Var}(I_n)=\frac{|\Omega|^2}{n^2}\cdot n\,\mathrm{Var}_{U_\Omega}(f(X))=\frac{|\Omega|^2\,\mathrm{Var}_{U_\Omega}(f(X))}n .
+$$
+
+По центральной предельной теореме при большом $n$ оценка $I_n\approx\mathcal N\big(I,\ \mathrm{Var}(I_n)\big)$. Стандартная ошибка (разброс оценки вокруг $I$) — корень из дисперсии, она пропорциональна $1/\sqrt n$: чтобы уменьшить её вдвое, нужно вчетверо больше точек.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#thm-var-mc">разд. 1, дисперсия в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Пример: одна площадь, две функции</span></summary>
+
+Один интеграл можно записать двумя способами, и ошибка получится разной. Дисперсия одного слагаемого $|\Omega|f(X)$:
+
+- **Индикатор** ($\Omega$ — прямоугольник, $|\Omega|=\pi/2$; доля площади $s=2/\pi$): $\frac{\pi^2}4\,s(1-s)=\frac\pi2-1\approx0{,}571$.
+- **Среднее синуса** ($\Omega=[0,\pi/2]$, $f=\sin$): $\frac{\pi^2}4\big(E_U\sin^2X-(E_U\sin X)^2\big)=\frac{\pi^2}4\big(\frac12-\frac4{\pi^2}\big)=\frac{\pi^2}8-1\approx0{,}234$.
+
+При $n=100$ стандартные ошибки $\sqrt{0{,}571/100}\approx0{,}076$ и $\sqrt{0{,}234/100}\approx0{,}048$. Точка в первом варианте сообщает только «под кривой или над», во втором — высоту кривой. Прогон со $100$ точками ($69$ под кривой) дал ошибку $0{,}084$ — порядка одной стандартной ошибки.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#ex-two-functions">разд. 1, две функции для одной площади в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Достоинство: порядок ошибки не зависит от размерности</span></summary>
+
+В формуле дисперсии нет размерности $d$: при любом $d$ ошибка убывает как $1/\sqrt n$. Сетке с 10 узлами по каждой оси при $d=10$ нужно $10^{10}$ значений функции; Монте-Карло даёт оценку с ошибкой порядка $1/\sqrt n$ при любом $n$.
+
+Оговорка: сама дисперсия зависит от $d$ через $|\Omega|$ и $\mathrm{Var}_{U_\Omega}(f)$ (пример: шар в кубе).
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-dimension-free">разд. 2, скорость не зависит от размерности в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Ошибка по той же выборке</span></summary>
+
+$\mathrm{Var}_U(f)$ — тоже интеграл, обычно неизвестный. Его заменяют выборочной дисперсией слагаемых $\hat\sigma^2=\frac1n\sum_i\big(|\Omega|f(X_i)-I_n\big)^2$; стандартная ошибка $\approx\hat\sigma/\sqrt n$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-stderr">разд. 1, ошибка по той же выборке в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Узкий пик: дисперсия решает</span></summary>
+
+Интеграл от узкого пика (нормальная плотность с центром 1 и стандартным отклонением $0{,}08$, обрезанная на $[0,\pi/2]$ и нормированная до площади 1) равен 1, как и интеграл от синуса. Но равномерные точки почти не попадают в пик: дисперсия слагаемого $4{,}54$ против $0{,}234$ у синуса — в 19 раз больше, и для той же точности нужно в 19 раз больше точек.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-peaky">разд. 2, точность зависит от функции под интегралом в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Шар в кубе: размерность возвращается через $f$</span></summary>
+
+Относительная ошибка оценки объёма шара по доле точек в кубе $[-1,1]^d$ равна $\sqrt{(1-s)/(n\,s)}$, $s$ — доля объёма шара. При $n=10^4$: $d=2$ — 0,5 %, $d=5$ — 2,3 %, $d=10$ — 20 %, $d=20$ — около 6400 %. Порядок $1/\sqrt n$ тот же, но почти все точки попадают туда, где $f=0$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#ex-ball-cube">разд. 2, размерность возвращается через $f$ в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Конечный объём и выбор по важности</span></summary>
+
+Равномерное распределение есть только на области конечного объёма, поэтому метод требует $|\Omega|<\infty$. Точки выгоднее ставить там, где $f$ велика: это делает выбор по важности, $I=E_q[f/q]$ при розыгрыше из плотности $q$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#thm-is-integral">разд. 3, формула в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 2
 
@@ -663,7 +790,171 @@ $\text{Pois}(\lambda_1)+\text{Pois}(\lambda_2)=\text{Pois}(\lambda_1+\lambda_2)$
 
 </details>
 
-<div class="tq stub"><span class="tq-id">3.2</span><span class="tq-t">Importance sampling и дисперсия его оценки</span><span class="tq-c"><a class="tk-ch" href="../monte-carlo-methods/" title="Методы Монте-Карло: IS и выбор с отказами">гл. 14</a></span></div>
+<details class="tq has-card" id="q-3-2" open markdown="1"><summary><span class="tq-id">3.2</span><span class="tq-t">Importance sampling и дисперсия его оценки</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Метод случайного выбора по важности (Importance Sampling). Дисперсия оценки IS.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Идея выбора по важности</span></summary>
+
+Равномерные точки часто падают туда, где функция $f$ почти нулевая, и дисперсия велика. **Выбор по важности** (importance sampling, IS): разыгрывать точки не равномерно, а из плотности $q$, которая чаще ставит их туда, где $f$ велика, а перекос исправить весом.
+
+Пример на весь ответ: $I=\int_0^{\pi/2}\sin x\,dx=1$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#idea-is">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Формула и оценка для интеграла</span></summary>
+
+Пусть $q$ — плотность на области $\Omega$, $E_q$ — среднее при $X\sim q$. Если $q=0$ там, где $f\ne0$, эта часть интеграла теряется и оценка сходится к неверному числу; поэтому требуем $q(x)>0$ везде, где $f(x)\ne0$. Тогда умножим и разделим на $q$:
+
+$$
+I=\int_\Omega\frac{f(x)}{q(x)}\,q(x)\,dx=E_q[f(X)w(X)],\qquad w(x)=\frac1{q(x)} .
+$$
+
+Оценка — среднее по розыгрышам из $q$:
+
+$$
+I_n=\frac1n\sum_{i=1}^nf(X_i)w(X_i),\qquad X_i\overset{iid}\sim q .
+$$
+
+Она несмещённая, потому что $E_q[fw]=I$. Равномерная $q=1/|\Omega|$ даёт обычный метод Монте-Карло с весом $w=|\Omega|$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#thm-is-integral">разд. 3, формула в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Дисперсия оценки IS</span></summary>
+
+$\mathrm{Var}(I_n)=\mathrm{Var}_q(f(X)w(X))/n$, а дисперсия одного слагаемого — по формуле $\mathrm{Var}\,Z=EZ^2-(EZ)^2$ при $EZ=I$:
+
+$$
+\mathrm{Var}_q(f(X)w(X))=\int_\Omega\frac{f^2(x)}{q^2(x)}\,q(x)\,dx-I^2=\int_\Omega\frac{f^2(x)}{q(x)}\,dx-I^2 .
+$$
+
+От $q$ зависит только $\int f^2/q$. Подынтегральное $f^2/q$ велико там, где $q$ мала, а $f$ нет; значит, $q$ должна быть большой там, где велика $|f|$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#thm-is-variance">разд. 3, дисперсия в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Оптимальная плотность</span></summary>
+
+Пусть $f\ge0$ и $q=f/I$ — это плотность: она неотрицательна и $\int f/I=1$. Тогда $f(x)w(x)=I$ в каждой точке: любая точка даёт точный ответ, дисперсия равна нулю, ведь
+
+$$
+\int_\Omega\frac{f^2}{f/I}\,dx-I^2=I\int_\Omega f\,dx-I^2=0 .
+$$
+
+Но чтобы построить такую $q$, нужно знать $I$ — то, что ищем. Практический вывод: $q$ должна повторять форму $|f|$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#thm-is-optimal">разд. 3, оптимальная $q$ в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Пример: три плотности для $\sin x$</span></summary>
+
+Все три плотности — на $[0,\pi/2]$:
+
+- $q=2/\pi$, равномерная: дисперсия $\pi^2/8-1\approx0{,}234$.
+- $q=8x/\pi^2$ — прямая через 0, похожая на синус; разыгрывается через обратную функцию распределения. Дисперсия $\frac{\pi^2}8\int_0^{\pi/2}\frac{\sin^2x}x\,dx-1\approx0{,}0167$ (интеграл считается численно, он равен $0{,}824$). Это в 14 раз меньше: для той же дисперсии нужно в 14 раз меньше точек.
+- $q=\sin x=f/I$, ведь $I=1$: все $fw=1$, дисперсия 0.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#ex-is-sin">разд. 3, пример в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Плохая $q$: хвост убывает быстрее $f$</span></summary>
+
+Если $q$ на хвосте убывает быстрее $|f|$, редкие точки получают огромный вес $f/q$, а интеграл $\int f^2/q$ может быть бесконечным. Пример на $[0,\infty)$: $f=e^{-x}$, $q=2e^{-2x}$ даёт $f^2/q\equiv\frac12$, интеграл расходится. Оценка остаётся несмещённой, но дисперсия бесконечна и центральная предельная теорема не работает. Хвосты $q$ должны быть не легче хвостов $|f|$: тогда $f^2/q\le C|f|$ и интеграл конечен.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-bad-q">разд. 3, плохая $q$ в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">IS для ожидания по плотности $p$</span></summary>
+
+Чаще нужно не $\int f$, а среднее $f$ по плотности $p$: $\mu_f=\int f\,p=E_p[f(X)]$ (так считают, например, апостериорные средние). Разыгрывать из $p$ не умеем, а из $q$ умеем ($q>0$ везде, где $fp\ne0$). Тот же приём:
+
+$$
+\mu_f=E_q[f(X)w(X)],\quad w=\frac pq,\qquad \hat\mu_f=\frac1n\sum_{i=1}^nf(x_i)w(x_i),\ x_i\sim q .
+$$
+
+Случай интеграла — частный: вместо $fp$ стоит $f$, вес $w=1/q$. Дисперсия оценки:
+
+$$
+\mathrm{Var}_q[\hat\mu_f]=\frac1n\Big(\int_\Omega\frac{f^2(x)p^2(x)}{q(x)}\,dx-\mu_f^2\Big).
+$$
+
+Это формула дисперсии для интеграла с $fp$ вместо $f$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#thm-is-expectation">разд. 4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>5 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Оптимум при $f$ любого знака</span></summary>
+
+Из неравенства Коши–Буняковского $\big(\int|f|\big)^2\le\int f^2/q\cdot\int q=\int f^2/q$, поэтому $\mathrm{Var}_q(fw)\ge\big(\int|f|\big)^2-I^2$, и равенство при $q^*=|f|/\int|f|$. При $f\ge0$ граница равна нулю, при знакопеременной $f$ положительна: даже лучшая $q$ оставляет дисперсию.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#thm-is-optimal-sign">разд. 3, оптимальная $q$ при $f$ любого знака в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Оптимум для ожидания по $p$</span></summary>
+
+Для одной $f$ оптимальна $q^*\propto|f|p$. Для нескольких $f$ сразу или неизвестной $f$ берут $q$ как можно ближе к $p$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-is-optimal-expectation">разд. 4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Только веса: $f\equiv1$</span></summary>
+
+При $f\equiv1$ ожидание $E_qw=1$ и $\mathrm{Var}_q[\hat\mu]=\big(E_q[w^2]-1\big)/n$: дисперсия измеряет только неравномерность весов; ноль при $q=p$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-weights-only">разд. 4, только веса в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Ненормированная $p$: нормированные веса</span></summary>
+
+Если $p=\Pi/c$ с неизвестной константой $c=\int\Pi$, берут веса $w=\Pi/q$ и
+
+$$
+\tilde\mu_f=\frac{\sum_if(x_i)w(x_i)}{\sum_iw(x_i)}=\sum_i\tilde w_if(x_i),\qquad\tilde w_i=\frac{w(x_i)}{\sum_jw(x_j)} .
+$$
+
+Константа $c$ сокращается.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#def-snis">разд. 4, ненормированная $p$ в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Свойства нормированной оценки</span></summary>
+
+Состоятельна: числитель $\to c\mu_f$, знаменатель $\to c$ по закону больших чисел. При конечном $n$ смещена, смещение порядка $1/n$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-snis-props">разд. 4, свойства в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 4
 
@@ -1079,7 +1370,141 @@ $$
 
 </details>
 
-<div class="tq stub"><span class="tq-id">5.2</span><span class="tq-t">Адаптивный параметрический IS</span><span class="tq-c"><a class="tk-ch" href="../monte-carlo-methods/" title="Методы Монте-Карло: IS и выбор с отказами">гл. 14</a></span></div>
+<details class="tq has-card" id="q-5-2" open markdown="1"><summary><span class="tq-id">5.2</span><span class="tq-t">Адаптивный параметрический IS</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Адаптивный параметрический IS.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>6 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Зачем адаптировать предложение</span></summary>
+
+Нужно ожидание $\mu_f=E_p[f]$, где $p=\Pi/c$: $\Pi$ вычисляется в любой точке, константа $c=\int\Pi$ неизвестна. В выборе по важности (IS) веса $w=\Pi/q$ ровные, только если $q$ похожа на $p$; иначе оценка держится на немногих точках с огромным весом.
+
+Идея: взять семейство $q_\lambda$, из которого умеем разыгрывать, и подобрать параметр $\lambda$ так, чтобы $q_\lambda$ было как можно ближе к $p$.
+
+Пример на весь ответ: апостериорное кнопки $\Pi(\theta)=\theta^4(1-\theta)^8$ на $(0,1)$, то есть $\text{Beta}(5,9)$ с $c=\int\Pi=1/6435$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#idea-adaptive">разд. 5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Мера качества: квадрат коэффициента вариации весов</span></summary>
+
+Нужно одно число, которое измеряет разброс весов: стандартное отклонение весов, делённое на их среднее, в квадрате:
+
+$$
+cv^2=\frac{\mathrm{Var}_q[w(X)]}{E_q^2[w(X)]}=\frac{E_q[w^2(X)]}{E_q^2[w(X)]}-1 .
+$$
+
+Умножение $w$ на константу $cv^2$ не меняет, поэтому оно одинаково для $w=p/q$ и $w=\Pi/q$. При $w=p/q$ имеем $E_qw=1$ и
+
+$$
+cv^2=\int_\Omega\frac{p^2(x)}{q(x)}\,dx-1. \qquad(1)
+$$
+
+Смысл: при $f\equiv1$ дисперсия оценки равна $cv^2/n$ — измеряется только неравномерность весов. $cv^2=0$ только при $w\equiv\text{const}$, то есть при $q=p$. Для кнопки с равномерной $q$ по (1) $cv^2\approx1{,}25$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#def-cv2">разд. 5, мера качества $q$ в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Семейство предложений: распределение Стьюдента</span></summary>
+
+Минимизируем (1) по параметру семейства:
+
+$$
+\lambda=\arg\min_\lambda\Big\{\int_\Omega\frac{p^2(x)}{q_\lambda(x)}\,dx-1\Big\}.
+$$
+
+Берут **многомерное распределение Стьюдента** $q_\lambda(x)=t_\nu(x\mid\boldsymbol\mu,\Sigma)$, $\lambda=(\boldsymbol\mu,\Sigma)$: центр $\boldsymbol\mu$, матрица масштаба $\Sigma$ (в размерности 1 это $\sigma^2$); число степеней свободы $\nu$ фиксируют. Его умеют разыгрывать через нормальную величину и хи-квадрат.
+
+Почему именно оно: хвосты Стьюдента убывают степенным образом, медленнее нормальных, а хвосты апостериорного обычно не тяжелее нормальных. Тогда вес $w=p/q$ в хвостах ограничен и интеграл (1) конечен. Нормальное предложение опасно: для $p=\mathcal N(0,\sigma^2)$ и $q=\mathcal N(0,s^2)$ интеграл $\int p^2/q$ конечен только при $s^2>\sigma^2/2$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#def-proposal-family">разд. 5, семейство предложений в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Как оценить $cv^2$: по выборке из пробного предложения</span></summary>
+
+Интеграл (1) не берётся аналитически и труден для численного счёта: $p$ известна только как $\Pi$, размерность может быть большой. Но он сам похож на ожидание, поэтому его оценивают выбором по важности с пробным предложением $q'=q_{\lambda'}$:
+
+$$
+\int\frac{p^2}{q_\lambda}\,dx=E_{q'}\bigg[\frac{[p(X)/q'(X)]^2}{q_\lambda(X)/q'(X)}\bigg],\qquad c=E_{q'}\Big[\frac{\Pi(X)}{q'(X)}\Big].
+$$
+
+Подставляем $p=\Pi/c$; $c$ уходит из $cv^2(\lambda)$, остаётся ожидание, делённое на квадрат другого ожидания по $q'$. Оба заменяем средними по выборке $x^{(1)},\dots,x^{(m)}\sim q'$:
+
+$$
+\widetilde{cv}^2(\lambda;\lambda')=\frac{\frac1m\sum_{j}\Pi^2(x^{(j)})\big/\big(q'(x^{(j)})\,q_\lambda(x^{(j)})\big)}{\Big[\frac1m\sum_{j}\Pi(x^{(j)})/q'(x^{(j)})\Big]^2}-1 .
+$$
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-adaptive-difficulty">разд. 5, трудность в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Алгоритм</span></summary>
+
+Одна выборка из $q'$ служит для всех $\lambda$: от $\lambda$ зависит только множитель $q'/q_\lambda$.
+
+1. Выбрать любое $\lambda'$, $q'=q_{\lambda'}$.
+2. Разыграть $x^{(1)},\dots,x^{(m)}\sim q'$.
+3. Для любого $\lambda$ посчитать $\widetilde{cv}^2(\lambda;\lambda')$ по этой выборке.
+4. $\lambda^*=\arg\min_\lambda\widetilde{cv}^2(\lambda;\lambda')$: подойдёт любой численный оптимизатор. Знаменатель от $\lambda$ не зависит, достаточно минимизировать числитель.
+5. Разыграть новую выборку $x_i\sim q_{\lambda^*}$ и посчитать нормированную оценку $\tilde\mu_f=\sum_if(x_i)w_i\big/\sum_iw_i$, $w_i=\Pi(x_i)/q_{\lambda^*}(x_i)$ ($c$ сокращается).
+
+Шаги 2–4 повторяют с $\lambda'\leftarrow\lambda^*$ до стабилизации, отсюда слово «адаптивный». Чем хуже $q'$, тем шумнее $\widetilde{cv}^2$: веса стоят в квадрате.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-adaptive-key">разд. 5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Пример: кнопка</span></summary>
+
+Семейство $t_5(\theta\mid\mu,\sigma)$, $\lambda=(\mu,\sigma)$, $m=200$. Начальное $\lambda'=(0{,}5;\,0{,}3)$ даёт $cv^2=1{,}21$, почти как равномерная $q$. По одной выборке найдено $\lambda^*=(0{,}343;\,0{,}109)$ с точным $cv^2=0{,}059$ — в 20 раз меньше начального.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#ex-adaptive-button">разд. 5, кнопка на рис. 5.1 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>3 пункта</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Условие $\nu>2$</span></summary>
+
+Нужно, чтобы существовала ковариация, она равна $\frac\nu{\nu-2}\Sigma$. Для самого IS важнее тяжёлые хвосты: они ограничивают вес $p/q$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-why-student">разд. 5, почему Стьюдент в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Для одной $f$ оптимум другой</span></summary>
+
+$cv^2$ от $f$ не зависит: критерий «как можно ближе к $p$» нужен, когда одной выборкой оценивают много $f$. Для одной $f$ оптимальна $q^*\propto|f|p$.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-is-optimal-expectation">разд. 4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Предложение чуть шире цели</span></summary>
+
+Точный минимум (1) — $(0{,}351;\,0{,}113)$ с $cv^2=0{,}054$. У найденной $q_{\lambda^*}$ стандартное отклонение $\sigma\sqrt{\nu/(\nu-2)}=0{,}109\sqrt{5/3}\approx0{,}140$, у цели $\text{Beta}(5,9)$ — $0{,}124$: $cv^2$ штрафует за лёгкие хвосты $q$ сильнее, чем за лишнюю ширину.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#ex-adaptive-button">разд. 5, кнопка на рис. 5.1 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 6
 
@@ -1217,7 +1642,172 @@ $$
 
 </details>
 
-<div class="tq stub"><span class="tq-id">6.2</span><span class="tq-t">Выбор с отказами, идея MCMC, Метрополис–Гастингс</span><span class="tq-c"><a class="tk-ch" href="../monte-carlo-methods/" title="Методы Монте-Карло: IS и выбор с отказами">гл. 14</a> <a class="tk-ch" href="../mcmc/" title="MCMC: Метрополис–Гастингс и Гиббс">гл. 15</a></span></div>
+<details class="tq has-card" id="q-6-2" open markdown="1"><summary><span class="tq-id">6.2</span><span class="tq-t">Выбор с отказами, идея MCMC, Метрополис–Гастингс</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Выбор с отказами (Rejection Sampling). МК Марковскими цепями (MCMC). Идея метода. Агоритм Метрополиса-Гастингса.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Выбор с отказами: задача и алгоритм</span></summary>
+
+Нужна точная независимая выборка из $\pi(x)=\Pi(x)/c$, когда вычислить можно только $\Pi$ (константа $c=\int\Pi$ неизвестна). Дано: умеем разыгрывать из **инструментального распределения** $q(x)$ и знаем $M>0$ с $Mq(x)\ge\Pi(x)$ при всех $x$ — кривая $Mq$ (огибающая) лежит над $\Pi$.
+
+**Алгоритм** (фон Нейман):
+
+1. Разыграть $y\sim q$ и $u\sim U(0,1)$ независимо.
+2. Если $u\le A(y)=\dfrac{\Pi(y)}{Mq(y)}$, принять: $x=y$. Иначе отбросить $y$ и вернуться к шагу 1.
+
+Картинка: точка $(y,\,u\,Mq(y))$ равномерна под огибающей; оставляем те, что под $\Pi$. Они равномерно заполняют область под $\Pi$, а абсцисса равномерной точки под кривой распределена пропорционально высоте кривой, то есть по $\pi$. При отказе в выборку ничего не записывается.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#alg-rejection">разд. 6, алгоритм в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Теорема и доказательство</span></summary>
+
+**Теорема.** Принятые значения независимы и имеют плотность $\pi$.
+
+Доказательство. Вероятность принятия — по формуле полной вероятности по $y$ ($q$ сокращается):
+
+$$
+P(\text{accept})=\int_\Omega\frac{\Pi(y)}{Mq(y)}\,q(y)\,dy=\frac1M\int_\Omega\Pi(y)\,dy=\frac cM .
+$$
+
+Плотность принятого значения пропорциональна $A(x)q(x)=\Pi(x)/M$, то есть $\Pi$; после деления на $P(\text{accept})$ получается $\Pi(x)/c=\pi(x)$. Каждое принятое значение получено из своей свежей независимой пары $(y,u)$, поэтому значения независимы.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#thm-rejection">разд. 6, теорема в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Цена и выбор $M$</span></summary>
+
+Попытки независимы и успешны с вероятностью $c/M$, число попыток на одно значение геометрическое со средним $M/c$. Выгодно наименьшее допустимое $M=\max_x\Pi(x)/q(x)$ и $q$, похожая по форме на $\Pi$. Если $Mq<\Pi$ в какой-то области, там принимается всё, и выборка получит плотность $\propto\min(\Pi,Mq)$, а не $\pi$.
+
+Пример: кнопка, $\Pi=\theta^4(1-\theta)^8$, $q=U(0,1)$, $c=1/6435$. Максимум в моде $\theta=1/3$, поэтому $M=\Pi(1/3)=2^8/3^{12}\approx4{,}82\cdot10^{-4}$ и
+
+$$
+P(\text{accept})=\frac{c}{M}=\frac{1/6435}{2^8/3^{12}}\approx0{,}323,
+$$
+
+в среднем $M/c\approx3{,}1$ попытки на значение.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-rejection-cost">разд. 6, цена в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Почему с ростом размерности отказов слишком много</span></summary>
+
+Нужна одна $q$, близкая к цели сразу во всём пространстве. Для $d$ независимых одинаковых множителей (как кнопка $\times\,d$ параметров) и $q$ — произведения равномерных $M=M_1^d$ и $P(\text{accept})=0{,}323^d$: при $d=10$ это $1{,}2\cdot10^{-5}$, около 82 000 попыток на значение.
+
+<p class="hn-ref"><a href="../monte-carlo-methods/#prop-curse-dimension">разд. 7 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Идея MCMC и детальный баланс</span></summary>
+
+Выход — **Монте-Карло по цепям Маркова:** строим цепь (следующая точка зависит только от текущей), у которой стационарная плотность — заданная $\pi$, гоняем её и усредняем функцию $g$ по траектории. При условиях, что цепь сходится, значения со временем распределены по $\pi$, а среднее по траектории стремится к $E_\pi g$. Предложение теперь зависит от текущей точки и делает локальные шаги, поэтому не нужна одна $q$ на всё пространство. Значения выборки зависимы.
+
+Как задать ядро $T(y\mid x)$ (плотность перехода из $x$ в $y$) со стационарным $\pi$? Достаточно **детального баланса**:
+
+$$
+T(y\mid x)\,\pi(x)=T(x\mid y)\,\pi(y)\qquad\forall x,y .
+$$
+
+Тогда шаг из $\pi$ оставляет $\pi$: $\int T(y\mid x)\pi(x)\,dx=\pi(y)\int T(x\mid y)\,dx=\pi(y)$ — поток из $x$ в $y$ равен встречному, а ядро нормировано: $\int T(x\mid y)\,dx=1$.
+
+<p class="hn-ref"><a href="../mcmc/#1-идея-mcmc-и-детальный-баланс">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Алгоритм Метрополиса–Гастингса</span></summary>
+
+Дано $\Pi$, $\pi=\Pi/c$ и предложение $q(y\mid x)$ — распределение кандидата $y$ при текущей точке $x$, которое умеем разыгрывать. Идея: предложили шаг, принимаем с вероятностью, зависящей от отношения высот $\Pi$.
+
+1. Взять любое $x_0$ с $\Pi(x_0)>0$.
+2. На шаге $i$ разыграть $y\sim q(\cdot\mid x_i)$.
+3. Принять ($x_{i+1}=y$) с вероятностью $A(y\mid x_i)$ (формула ниже), иначе $x_{i+1}=x_i$. Практически: $u\sim U(0,1)$, принять при $u<A$.
+
+$$
+A(y\mid x_i)=\min\Big\{1,\ \frac{q(x_i\mid y)\,\Pi(y)}{q(y\mid x_i)\,\Pi(x_i)}\Big\}.
+$$
+
+Частный случай Метрополиса — симметричное $q(y\mid x)=q(x\mid y)$: $A=\min\{1,\Pi(y)/\Pi(x)\}$, шаг вверх по $\pi$ принимается всегда, вниз — с вероятностью отношения высот. $c$ сокращается в отношении $\Pi(y)/\Pi(x)$, нормировка не нужна. **При отказе цепь повторяет $x_i$**, и повтор входит в выборку (в отличие от выбора с отказами).
+
+<p class="hn-ref"><a href="../mcmc/#2-алгоритм-метрополисагастингса">разд. 2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Почему стационарное — $\pi$</span></summary>
+
+При $y\ne x$ имеем $T(y\mid x)=A(y\mid x)\,q(y\mid x)$. Умножим на $\Pi(x)$ и внесём множитель под минимум:
+
+$$
+\Pi(x)\,q(y\mid x)\,A(y\mid x)=\min\big\{\Pi(x)\,q(y\mid x),\ \Pi(y)\,q(x\mid y)\big\} .
+$$
+
+Правая часть симметрична по $x\leftrightarrow y$, значит, $\Pi(x)T(y\mid x)=\Pi(y)T(x\mid y)$ — детальный баланс для $\pi=\Pi/c$. При отказе цепь остаётся в $x$ с ненулевой вероятностью, и плотности перехода у этого шага нет; поэтому стационарность проверяют для множеств: если $X_n\sim\pi$, то $P(X_{n+1}\in B)=\pi(B)$ для любого $B$ — выкладка та же.
+
+Пример: $\Pi=(2,3,5)$ на состояниях $1,2,3$, то есть $\pi=\Pi/10=(0{,}2;\,0{,}3;\,0{,}5)$; предложение — одно из двух других состояний с вероятностью $\tfrac12$ (симметрично). Из 1 в 2: $\tfrac12\min\{1,\tfrac32\}=\tfrac12$; из 2 в 1: $\tfrac12\min\{1,\tfrac23\}=\tfrac13$. Баланс на этом ребре: $0{,}2\cdot\tfrac12=0{,}1=0{,}3\cdot\tfrac13$; так же на остальных рёбрах.
+
+<p class="hn-ref"><a href="../mcmc/#2-алгоритм-метрополисагастингса">разд. 2 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>5 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Поправка Гастингса</span></summary>
+
+Для несимметричного $q$ множитель $q(x\mid y)/q(y\mid x)$ исправляет предложения, которые чаще ведут в одну сторону. Пример: из 1 и 3 всегда предлагают 2, из 2 — 1 или 3 с вероятностью $\tfrac12$. Тогда $A(2\mid1)=\min\{1,\tfrac{\frac12\cdot3}{1\cdot2}\}=\tfrac34$, а без множителя вышло бы 1 и баланс на ребре $1\leftrightarrow2$ нарушился бы.
+
+<p class="hn-ref"><a href="../mcmc/#2-алгоритм-метрополисагастингса">разд. 2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Независимое предложение</span></summary>
+
+При $q(y\mid x)=q(y)$ имеем $A=\min\{1,w(y)/w(x)\}$, где $w=\Pi/q$ — вес выбора по важности.
+
+<p class="hn-ref"><a href="../mcmc/#2-алгоритм-метрополисагастингса">разд. 2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Сравнение с выбором с отказами</span></summary>
+
+Выбор с отказами: предложение $q(y)$ не зависит от прошлого, нужна огибающая $Mq\ge\Pi$, при отказе значение не записывается, выборка независимая и точно из $\pi$. Метрополис–Гастингс: предложение $q(y\mid x_i)$ локальное, огибающей нет, при отказе повторяется $x_i$, выборка зависимая и из $\pi$ только в пределе.
+
+<p class="hn-ref"><a href="../mcmc/#2-алгоритм-метрополисагастингса">разд. 2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Сходимость и масштаб шага</span></summary>
+
+Баланс даёт только стационарность. Если $q(y\mid x)>0$ при всех $x,y$, цепь неразложима, и этого обычно достаточно для предельной теоремы. Первые значения смещены, пока цепь «забывает» старт. Больше шаг — больше отказов; меньше — медленнее блуждание.
+
+<p class="hn-ref"><a href="../mcmc/#2-алгоритм-метрополисагастингса">разд. 2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Точность среднего по цепи</span></summary>
+
+Из-за зависимости соседних значений среднее по цепи разбросано сильнее, чем по независимой выборке; для оценки ошибки нужны метод непересекающихся групп (batch means) и эффективный размер выборки.
+
+<p class="hn-ref"><a href="../mcmc/#3-дисперсия-среднего-независимая-выборка-и-цепь">разд. 3 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 7
 
@@ -1644,7 +2234,184 @@ $p$-значение — вероятность при $H_0$ получить с
 
 </details>
 
-<div class="tq stub"><span class="tq-id">8.2</span><span class="tq-t">Эволюция как марковский процесс: стационарное, предельное, GTR</span><span class="tq-c"><a class="tk-ch" href="../substitution-models/" title="Модели замен: CTMC, Джукс–Кантор и GTR">гл. 16</a></span></div>
+<details class="tq has-card" id="q-8-2" open markdown="1"><summary><span class="tq-id">8.2</span><span class="tq-t">Эволюция как марковский процесс: стационарное, предельное, GTR</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Эволюционная модель, как Марковский процесс с непрерывным временем. Стационарное и предельное распределения. Изменение распределения состояний со временем. GTR модель.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>8 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Сайт как марковский процесс с непрерывным временем</span></summary>
+
+Следим за одним сайтом вдоль линии потомков: состояние $X(t)\in\{A,C,G,T\}$. Замена может случиться в любой момент, поэтому время непрерывно. Будущее зависит от прошлого только через текущую букву, и закон не меняется со временем.
+
+Процесс задают **скорости** $\mu_{i,j}$, $i\ne j$ (среднее число замен $i\to j$ за единицу времени): за малое $\Delta t$ из $i$ в $j$ он переходит с вероятностью $\mu_{i,j}\Delta t+o(\Delta t)$, где $o(\Delta t)$ мало по сравнению с $\Delta t$. Скорость ухода $\mu_i=\sum_{j\ne i}\mu_{i,j}$. Отсюда время пребывания в $i$ — $\mathrm{Exp}(\mu_i)$, а уходит процесс в $j$ с вероятностью $\mu_{i,j}/\mu_i$.
+
+<p class="hn-ref"><a href="../substitution-models/#def-ctmc">разд. 1, марковский процесс с непрерывным временем в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Матрица скоростей и уравнение Колмогорова</span></summary>
+
+Пусть $\mathbf p(t)=(p_A,p_G,p_C,p_T)$ — строка вероятностей букв, $p_i(t)=P(X(t)=i)$. Буква в момент $t+\Delta t$ равна $i$, если была $i$ и не ушла или пришла из $k\ne i$: $p_i(t+\Delta t)=p_i(t)-p_i(t)\mu_i\Delta t+\sum_{k\ne i}p_k(t)\mu_{k,i}\Delta t+o(\Delta t)$. Деля на $\Delta t$ и устремляя его к нулю, получаем **прямое уравнение Колмогорова**:
+
+$$
+\frac{d}{dt}\mathbf p(t)=\mathbf p(t)\,Q,\qquad Q_{i,j}=\mu_{i,j}\ (i\ne j),\quad Q_{i,i}=-\mu_i .
+$$
+
+$Q$ — **матрица скоростей**; сумма каждой строки равна нулю.
+
+<p class="hn-ref"><a href="../substitution-models/#def-rate-matrix">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Матрица переходов и матричная экспонента</span></summary>
+
+$P_{i,j}(t)=P\big(X(s+t)=j\mid X(s)=i\big)$ (строка — откуда). Разрезание пути в промежуточный момент (Колмогоров–Чепмен) даёт $P(t+\tau)=P(t)P(\tau)$. Строка $i$ матрицы $P(t)$ — это $\mathbf p(t)$ при старте из $i$, поэтому $\frac{d}{dt}P=PQ$, $P(0)=I$. Как $y'=qy$ даёт $e^{qt}$, так здесь, с матрицей:
+
+$$
+P(t)=\exp(Qt)=I+\sum_{k\ge1}\frac{t^k}{k!}Q^k,\qquad \mathbf p(t)=\mathbf p(0)P(t).
+$$
+
+<p class="hn-ref"><a href="../substitution-models/#thm-matrix-exp">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Стационарное распределение</span></summary>
+
+Стационарность значит: сколько в среднем уходит из каждой буквы, столько и приходит. Точно: распределение $\boldsymbol\pi$ **стационарно**, если старт из него сохраняется: $\mathbf p(0)=\boldsymbol\pi\Rightarrow\mathbf p(t)=\boldsymbol\pi$ при всех $t$. Производная постоянного вектора нулевая, поэтому
+
+$$
+\boldsymbol\pi Q=\mathbf 0,\qquad \sum_i\pi_i=1 ,
+$$
+
+и это то же самое, что $\boldsymbol\pi P(t)=\boldsymbol\pi$ при всех $t$ (в ряду $\boldsymbol\pi\exp(Qt)$ все слагаемые, кроме первого, нулевые).
+
+Покоординатно это **баланс потоков**: $\pi_j\mu_j=\sum_{i\ne j}\pi_i\mu_{i,j}$. Поток из $j$ (доля времени в $j$, умноженная на скорость ухода) равен потоку в $j$ из остальных букв.
+
+<p class="hn-ref"><a href="../substitution-models/#def-stationary">разд. 2, стационарное в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Предельное распределение</span></summary>
+
+**Предельное** — то, к которому $\mathbf p(t)$ сходится из любого старта; оно стационарно, обратное в общем случае неверно. **Теорема.** Если конечная цепь неразложима (любая пара состояний взаимно достижима), то $\boldsymbol\pi$ единственно и предельно: $\mathbf p(0)\exp(Qt)\to\boldsymbol\pi$ при любом $\mathbf p(0)$.
+
+Идея доказательства: при $h>0$ все элементы $P(h)$ положительны (диагональ $\ge e^{-\mu_ih}$, остальные — по цепочке скачков), то есть $P(h)$ — регулярная цепь (какая-то её степень имеет все элементы положительными), и по эргодической теореме $P(nh)=P(h)^n\to\mathbf 1\boldsymbol\pi$, где $\mathbf 1\boldsymbol\pi$ — матрица, все строки которой равны $\boldsymbol\pi$. Для нецелых моментов $t=nh+s$: $P(t)=P(s)P(nh)\to\mathbf 1\boldsymbol\pi$.
+
+В непрерывном времени периодичности нет. Цепь $1\leftrightarrow2$, $Q=\begin{pmatrix}-1&1\\1&-1\end{pmatrix}$, даёт $p_1(t)=\tfrac12+\big(p_1(0)-\tfrac12\big)e^{-2t}\to\tfrac12$: процесс может задержаться на любое время, и чётность числа скачков случайна.
+
+<p class="hn-ref"><a href="../substitution-models/#thm-limiting">разд. 2, теорема в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Как распределение меняется со временем</span></summary>
+
+Спектральное разложение $Q=U\Lambda U^{-1}$, $\Lambda=\mathrm{diag}(\lambda_1,\dots,\lambda_4)$ ($\lambda_k$ — собственные числа $Q$), даёт $\exp(Qt)=U\,\mathrm{diag}(e^{\lambda_kt})\,U^{-1}$ и $\mathbf p(t)=\mathbf p(0)\,U\,\mathrm{diag}(e^{\lambda_kt})\,U^{-1}$ — сумму четырёх слагаемых с множителями $e^{\lambda_kt}$. Одно собственное число всегда 0 ($Q\mathbf 1=0$, где $\mathbf 1$ — столбец из единиц); его слагаемое постоянно — это $\boldsymbol\pi$. Остальные затухают, медленнее всех — с наименьшим по модулю ненулевым $\lambda$; отклонение от $\boldsymbol\pi$ убывает как $e^{-|\lambda|t}$.
+
+Пример: $\boldsymbol\pi=(0{,}3;0{,}2;0{,}2;0{,}3)$ (порядок A, G, C, T), модель GTR (ниже) со сродствами $\alpha=\eta=4$, остальные 1, масштаб такой, что $\bar\mu=1$. Собственные числа $0$, $-0{,}685$, $-1{,}712$, $-1{,}712$, отклонение убывает как $e^{-0{,}685\,t}$, и уже $P(10)$ имеет все строки $\approx\boldsymbol\pi$ с точностью $10^{-3}$.
+
+<p class="hn-ref"><a href="../substitution-models/#relaxation">разд. 2, как распределение меняется со временем в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Детальный баланс и обратимость</span></summary>
+
+**Детальный баланс:** $\pi_i\mu_{i,j}=\pi_j\mu_{j,i}$ для каждой пары $i\ne j$ — поток $i\to j$ равен встречному. Сумма по $i$ даёт баланс потоков, то есть стационарность; обратное неверно (потоки могут идти по кругу).
+
+Он переносится на матрицу переходов: $\pi_iP_{i,j}(t)=\pi_jP_{j,i}(t)$ при всех $t$. Вывод: при $D=\mathrm{diag}(\boldsymbol\pi)$ имеем $DQ=Q^{\mathsf T}D$, по индукции $DQ^k=(Q^{\mathsf T})^kD$, и ряд экспоненты даёт $DP(t)=\big(DP(t)\big)^{\mathsf T}$. Если старт из $\boldsymbol\pi$, прокрученный назад процесс статистически неотличим от прямого — «обратимость по времени».
+
+<p class="hn-ref"><a href="../substitution-models/#thm-reversible">разд. 3, почему «обратимость по времени» в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">8</span><span class="hn-t">Модель GTR</span></summary>
+
+Обратимые модели — это ровно пары $(\boldsymbol\pi,R)$, где $R$ — матрица сродств, $r_{i,j}=r_{j,i}$ (одно число на пару букв):
+
+$$
+Q_{i,j}=r_{i,j}\,\pi_j\ \ (i\ne j),\qquad Q_{i,i}=-\sum_{j\ne i}Q_{i,j}.
+$$
+
+Детальный баланс выполнен автоматически: $\pi_iQ_{i,j}=\pi_ir_{i,j}\pi_j$ симметрично. **GTR** (General Time Reversible) — самая общая модель с детальным балансом для четырёх букв: шесть сродств $\alpha=r(A\leftrightarrow G)$, $\beta=r(A\leftrightarrow C)$, $\gamma=r(A\leftrightarrow T)$, $\delta=r(G\leftrightarrow C)$, $\epsilon=r(G\leftrightarrow T)$, $\eta=r(C\leftrightarrow T)$; столбец $j$ вне диагонали умножен на $\pi_j$:
+
+$$
+Q=\begin{pmatrix}
+\bullet&\alpha\pi_G&\beta\pi_C&\gamma\pi_T\\
+\alpha\pi_A&\bullet&\delta\pi_C&\epsilon\pi_T\\
+\beta\pi_A&\delta\pi_G&\bullet&\eta\pi_T\\
+\gamma\pi_A&\epsilon\pi_G&\eta\pi_C&\bullet
+\end{pmatrix}
+$$
+
+(порядок A, G, C, T; $\bullet$ — минус сумма остальных элементов строки). Параметров $3+6-1=8$: три свободные частоты (сумма равна 1), шесть сродств, минус общий множитель сродств, который равносилен смене единицы времени.
+
+<p class="hn-ref"><a href="../substitution-models/#def-gtr">разд. 3, модель GTR в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>6 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Число параметров</span></summary>
+
+Для $n$ состояний: $(n-1)+\frac{n(n-1)}2-1$. Минус единица — масштаб: $xR$ даёт $xQ$, а $\exp(xQt)=P(xt)$ меняет только единицу времени, которую фиксирует нормировка $\bar\mu=1$. Для $n=4$ получаем 8.
+
+<p class="hn-ref"><a href="../substitution-models/#dof">разд. 3, число степеней свободы в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Средняя скорость и единица времени</span></summary>
+
+$\bar\mu=-\sum_j\pi_jQ_{j,j}=\sum_j\pi_j\mu_j$ — ожидаемое число замен в сайте за единицу времени. Обычно $Q$ нормируют так, что $\bar\mu=1$: время измеряется в ожидаемых заменах на сайт.
+
+<p class="hn-ref"><a href="../substitution-models/#def-mean-rate">разд. 2, средняя скорость в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Зачем нужна обратимость</span></summary>
+
+Правдоподобие на дереве не зависит от положения корня, поэтому можно работать с некорневыми деревьями. Модель удобно параметризуется парой $(\boldsymbol\pi,R)$. Матрица $D^{1/2}QD^{-1/2}$ симметрична, поэтому собственные числа $Q$ вещественны и неположительны, а затухание идёт без колебаний.
+
+<p class="hn-ref"><a href="../substitution-models/#why-reversible">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Частные случаи GTR</span></summary>
+
+Приравнивая параметры, получают более простые модели. Все $r_{i,j}$ равны и все $\pi_i=\tfrac14$ — модель Джукса–Кантора: $Q_{i,j}=\mu/4$ при $i\ne j$.
+
+<p class="hn-ref"><a href="../substitution-models/#gtr-special">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Транзиции и трансверсии</span></summary>
+
+Замены внутри пар A↔G и C↔T — транзиции — в реальной ДНК чаще, чем остальные замены (трансверсии); в примере им отвечают $\alpha$ и $\eta$, вчетверо большие остальных сродств.
+
+<p class="hn-ref"><a href="../substitution-models/#ex-gtr-numbers">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Связь с дискретной цепью</span></summary>
+
+Если смотреть на процесс через равные промежутки $h$, получается обычная цепь Маркова с матрицей $P(h)$ и $P(nh)=P(h)^n$.
+
+<p class="hn-ref"><a href="../substitution-models/#discrete-link">разд. 1 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 9
 
@@ -1760,17 +2527,17 @@ $P=\begin{pmatrix}0&1\\1&0\end{pmatrix}$: стационарно $\pi=(\tfrac12,
 
 <details class="hn" markdown="1"><summary><span class="hn-t">Эргодическая теорема</span></summary>
 
-Цепь на конечном множестве состояний, в которой из любого состояния можно попасть в любое (неразложимая) и период возвратов равен 1 (ациклическая), называется **эргодической**; она имеет предельное распределение: $\mu'P^n\to\pi'$ для любого $\mu$, причём $\pi$ единственно и $\pi_i>0$. Это теорема главы 11.
+Цепь на конечном множестве состояний, в которой из любого состояния можно попасть в любое (неразложимая) и период возвратов равен 1 (ациклическая), называется **эргодической**; она имеет предельное распределение: $\mu'P^n\to\pi'$ для любого $\mu$, причём $\pi$ единственно и $\pi_i>0$.
 
-<p class="hn-ref"><a href="../markov-chain-theory/#def-aperiodic">опр. 3.4 в главе</a></p>
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-ergodic">разд. 1, теорема (эргодическая) в главе</a></p>
 
 </details>
 
 <details class="hn" markdown="1"><summary><span class="hn-t">Счётное множество состояний</span></summary>
 
-К неразложимости и ацикличности добавляют положительную возвратность: среднее число шагов до возвращения в состояние, $M_{i,i}$, конечно (на конечном множестве выполнена всегда). Без неё теорема о пределе не работает: симметричное блуждание по $\mathbb Z$ неразложимо (период 2), но среднее время возвращения бесконечно, и стационарного распределения нет вовсе (глава 11, раздел 4).
+К неразложимости и ацикличности добавляют положительную возвратность: среднее число шагов до возвращения в состояние, $M_{i,i}$, конечно (на конечном множестве выполнена всегда). Без неё теорема о пределе не работает: симметричное блуждание по $\mathbb Z$ неразложимо (период 2), но среднее время возвращения бесконечно, и стационарного распределения нет вовсе.
 
-<p class="hn-ref"><a href="../markov-chain-theory/#def-recurrent">опр. 5.3 в главе</a></p>
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-limit-infinite">разд. 4, теорема (без доказательства) в главе</a></p>
 
 </details>
 
@@ -2067,9 +2834,9 @@ $\mu=140$, $\tau=10$, $\sigma=5$, $y=120$.
 
 <details class="hn" markdown="1"><summary><span class="hn-t">Конечная цепь: существенные = возвратные</span></summary>
 
-В конечной цепи возвратны ровно существенные состояния; несущественные проходные (глава 11, раздел 3). Состояние возвратное, если вероятность когда-нибудь вернуться в него равна 1.
+В конечной цепи возвратны ровно существенные состояния; несущественные проходные. Состояние возвратное, если вероятность когда-нибудь вернуться в него равна 1.
 
-<p class="hn-ref"><a href="../markov-chain-theory/#def-recurrent">опр. 5.3 в главе</a></p>
+<p class="hn-ref"><a href="../markov-chain-convergence/#3-возвратные-и-проходные-состояния">разд. 3 в главе</a></p>
 
 </details>
 
@@ -2228,7 +2995,167 @@ $n=4$, $\bar y=122$, $\sigma=5$, $\mu=140$, $\tau=10$.
 
 ## Билет 11
 
-<div class="tq stub"><span class="tq-id">11.1</span><span class="tq-t">Период, эргодическая и регулярная цепь, эргодическая теорема</span><span class="tq-c"><a class="tk-ch" href="../markov-chain-theory/" title="Цепи Маркова: классы и стационарность">гл. 10</a> <a class="tk-ch" href="../markov-chain-convergence/" title="Цепи Маркова: сходимость и возвратность">гл. 11</a></span></div>
+<details class="tq has-card" id="q-11-1" open markdown="1"><summary><span class="tq-id">11.1</span><span class="tq-t">Период, эргодическая и регулярная цепь, эргодическая теорема</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Период МЦ, эргодическая и регулярная МЦ. Эргодическая теорема для регулярной МЦ.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Период состояния и цепи</span></summary>
+
+**Период** состояния $i$ — наибольший общий делитель длин всех возвратов в него: $d(i)=\text{НОД}\{n\ge1:\ P^n_{i,i}>0\}$, где $P^n_{i,i}$ — вероятность вернуться в $i$ ровно за $n$ шагов. Состояния, достижимые друг из друга (сообщающиеся), имеют один период. Цепь, где все состояния сообщаются, называют неразложимой; у неё есть **период цепи** $d$.
+
+Пример на весь ответ: $P=\begin{pmatrix}1/2&1/2\\1&0\end{pmatrix}$. Петля $P_{1,1}>0$ даёт возврат за один шаг, поэтому $d=1$. Для сравнения, блуждание по отрезку $1\text{–}5$ (из 1 только в 2, из 5 только в 4, из 2, 3, 4 налево и направо по $\tfrac12$) возвращается в 1 лишь за $2,4,6,\dots$ шагов: $d=2$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-period">опр. 3.1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Ациклическая, циклическая и эргодическая цепь</span></summary>
+
+Неразложимая цепь **ациклическая**, если $d=1$, и **циклическая**, если $d>1$. Неразложимая ациклическая цепь на конечном множестве состояний — **эргодическая**.
+
+«Ациклическая» не значит «без циклов»: циклы есть, но НОД их длин равен 1 (в примере выше циклы длин 1 и 2, их НОД равен 1). Пример выше эргодический, блуждание по отрезку — циклическое.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-aperiodic">опр. 3.4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Регулярная цепь</span></summary>
+
+**Регулярная** цепь: $p_{i,j}>0$ при всех $i,j$, то есть из любого состояния за один шаг можно попасть в любое. Она неразложима и ациклическая ($P_{i,i}>0$, значит, $d=1$), то есть эргодическая.
+
+Регулярной называют и цепь, у которой регулярна некоторая степень: $P^n>0$ при каком-то $n$. Такая цепь тоже эргодическая: $P^{n+1}=P\cdot P^n>0$, поэтому есть возвраты длин $n$ и $n+1$, а их НОД равен 1.
+
+Пример: у $P$ выше $P_{2,2}=0$, так что $p_{i,j}>0$ не выполнено, но $P^2=\begin{pmatrix}3/4&1/4\\1/2&1/2\end{pmatrix}>0$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#def-regular">разд. 1, регулярная цепь в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Лемма о сжатии размаха</span></summary>
+
+Умножение на стохастическую матрицу усредняет координаты вектора, поэтому разброс значений сжимается. Размах вектора — разность его наибольшей и наименьшей координат.
+
+Пусть $x$ — вектор-столбец, $M_0$ и $m_0$ — его наибольший и наименьший элементы, $\varepsilon>0$ — наименьший элемент стохастической матрицы $P$, $M_1$ и $m_1$ — наибольший и наименьший элементы $Px$. Тогда
+
+$$
+M_1\le M_0,\qquad m_1\ge m_0,\qquad M_1-m_1\le(1-2\varepsilon)(M_0-m_0).
+$$
+
+Идея: $(Px)_i=\sum_jP_{i,j}x_j$ — взвешенное среднее координат $x$. На наименьшую координату приходится вес $a\ge\varepsilon$, остальные координаты не больше $M_0$, поэтому $(Px)_i\le M_0-a(M_0-m_0)\le M_0-\varepsilon(M_0-m_0)$, то есть $M_1\le M_0-\varepsilon(M_0-m_0)$. Для $-x$ симметрично: $m_1\ge m_0+\varepsilon(M_0-m_0)$.
+
+Пример: для матрицы $P^2$ выше $\varepsilon=\tfrac14$; при $x=(1,0)'$ получаем $P^2x=(\tfrac34,\tfrac12)'$, размах $\tfrac14\le\tfrac12=(1-2\varepsilon)\cdot1$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#lem-contraction">разд. 1, лемма в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Эргодическая теорема для регулярной цепи</span></summary>
+
+**Теорема.** Для регулярной цепи
+
+$$
+\lim_{n\to\infty}P^n=\mathbf 1\pi',\qquad\sum_j\pi_j=1.
+$$
+
+Здесь $\mathbf 1$ — столбец из единиц, так что $\mathbf 1\pi'$ — матрица из одинаковых строк $\pi'$: через много шагов неважно, откуда стартовали.
+
+Доказательство по шагам:
+
+1. $i$-й столбец $P^n$ — вектор $P^ne_i$ ($e_i$ — столбец с единицей на $i$-м месте); $M_n$ и $m_n$ — его наибольший и наименьший элементы.
+2. Лемма для $x=P^{n-1}e_i$: $M_n$ не возрастает, $m_n$ не убывает, $M_n-m_n\le(1-2\varepsilon)^n\to0$.
+3. Значит, $M_n$ и $m_n$ — монотонные ограниченные последовательности с разностью, стремящейся к 0, и у них общий предел $\pi_i$, и весь столбец $i$ стремится к $\pi_i$.
+4. Строки $P^n$ суммируются в 1, поэтому $\sum_i\pi_i=1$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-regular-limit">разд. 1, теорема в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Следствия теоремы</span></summary>
+
+- **Предел из любого старта:** для любого начального распределения $\mu$ $\mu'P^n\to\mu'\mathbf 1\pi'=\pi'$, так как $\mu'\mathbf 1=1$. Значит, $\pi$ — предельное распределение. Оно стационарно: $\pi'P=\lim\mu'P^{n+1}=\pi'$, и единственно: стационарное $\nu$ при $\mu=\nu$ даёт $\nu'=\nu'P^n\to\pi'$.
+- **Положительность и скорость:** $\pi_i\ge\varepsilon>0$ и $|P^n_{j,i}-\pi_i|\le(1-2\varepsilon)^n$ — сходимость геометрическая.
+
+Пример: у $P^2$ выше $\varepsilon=\tfrac14$, и после $2k$ шагов размах не больше $\left(\tfrac12\right)^k$. На деле $P^n_{1,1}=\tfrac23+\tfrac13\left(-\tfrac12\right)^n\to\tfrac23$, $\pi=\left(\tfrac23,\tfrac13\right)$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#эргодическая-теорема-для-регулярной-цепи">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Эргодическая теорема для эргодической цепи</span></summary>
+
+Неразложимая ациклическая цепь на конечном множестве имеет предельное распределение: $\exists\pi:\ \forall\mu\ \ \mu'P^n\to\pi'$.
+
+Сведение к регулярному случаю: у неразложимой ациклической цепи на конечном множестве есть $N$, при котором $Q=P^N$ регулярна (лемма о регулярной степени, ниже). По теореме $Q^k\to\mathbf 1\pi'$, а для $n=kN+s$, $0\le s<N$: $P^n=P^sQ^k\to P^s\mathbf 1\pi'=\mathbf 1\pi'$, так как $P^s\mathbf 1=\mathbf 1$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-ergodic">разд. 1, теорема (эргодическая) в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>6 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Почему у эргодической цепи есть регулярная степень</span></summary>
+
+Множество $A_i=\{n:\ P^n_{i,i}>0\}$ замкнуто относительно сложения ($P^{a+b}_{i,i}\ge P^a_{i,i}P^b_{i,i}$) и имеет НОД 1. Такое множество содержит все натуральные числа начиная с некоторого $N_i$ (по теореме Безу находятся $p,q\in A_i\cup\{0\}$ с $p-q=1$). Для пары $i,j$ берём путь $i\to j$ длины $a$: тогда $P^n_{i,j}>0$ при $n\ge N_i+a$. Состояний конечно много, поэтому берём максимум порогов.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#lem-regular-power">разд. 1, лемма в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Почему сжатие настоящее</span></summary>
+
+При $r\ge2$ состояниях в строке $r$ элементов, каждый $\ge\varepsilon$, сумма равна 1, поэтому $\varepsilon\le\tfrac12$ и $0\le1-2\varepsilon<1$. Размах столбцов $P^n$ убывает не медленнее $(1-2\varepsilon)^n$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#lem-contraction">разд. 1, лемма в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Скорость сходимости: второе собственное число</span></summary>
+
+Для $\begin{pmatrix}0{,}8&0{,}2\\0{,}2&0{,}8\end{pmatrix}$ при $\mu=(p,1-p)'$ первая координата распределения $\mu_n'=\mu'P^n$ в момент $n$ отличается от $\tfrac12$ на $(p-\tfrac12)\cdot0{,}6^n$ (второе собственное число $0{,}8-0{,}2=0{,}6$): сходимость монотонная. У $\begin{pmatrix}0{,}2&0{,}8\\0{,}8&0{,}2\end{pmatrix}$ это $-0{,}6$, и отклонение меняет знак на каждом шаге. У матрицы с одинаковыми строками $\left(\tfrac12,\tfrac12\right)$ предел достигается за один шаг.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#примеры-регулярных-цепей">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Среднее по времени равно среднему по $\pi$</span></summary>
+
+Для эргодической цепи $\frac1{n+1}\sum_{i=0}^nf(X_i)\to\sum_j\pi_jf(x_j)$ почти наверное при любом старте (без доказательства). При $f=\mathbb 1\{x=x_j\}$ это доля времени в $x_j$; она стремится к $\pi_j=1/E[T_j]$, где $T_j$ — время возвращения в $x_j$. На этом стоит MCMC.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#среднее-по-времени">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Без ацикличности предела нет</span></summary>
+
+Для циклической цепи $P=\begin{pmatrix}0&1\\1&0\end{pmatrix}$ стационарное $\pi=\left(\tfrac12,\tfrac12\right)$ есть, но $\mu'P^n$ при $\mu=(1,0)$ чередует $(1,0)$ и $(0,1)$. У циклической неразложимой цепи ни одна степень $P$ не положительна, так что регулярной она не бывает; стационарное для неё существует (теорема о циклической неразложимой цепи).
+
+<p class="hn-ref"><a href="../markov-chain-theory/#ex-flip">пр. 4.6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Бесконечное множество состояний</span></summary>
+
+На счётном $S$ к неразложимости и ацикличности добавляют положительную возвратность (конечное среднее время возвращения): на конечном множестве она выполнена всегда.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-limit-infinite">разд. 4, теорема (без доказательства) в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 <details class="tq has-card" id="q-11-2" open markdown="1"><summary><span class="tq-id">11.2</span><span class="tq-t">Неизвестная дисперсия, обратное χ²</span></summary>
 
@@ -2363,13 +3290,455 @@ $f(x)=\dfrac{\beta^\alpha}{\Gamma(\alpha)}x^{-(\alpha+1)}e^{-\beta/x}$, $x>0$ �
 
 ## Билет 12
 
-<div class="tq stub"><span class="tq-id">12.1</span><span class="tq-t">Стационарное для циклической неразложимой цепи</span><span class="tq-c"><a class="tk-ch" href="../markov-chain-convergence/" title="Цепи Маркова: сходимость и возвратность">гл. 11</a></span></div>
+<details class="tq has-card" id="q-12-1" open markdown="1"><summary><span class="tq-id">12.1</span><span class="tq-t">Стационарное для циклической неразложимой цепи</span></summary>
 
-<div class="tq stub"><span class="tq-id">12.2</span><span class="tq-t">Дисперсия среднего для МК и MCMC, метод групп, ESS</span><span class="tq-c"><a class="tk-ch" href="../mcmc/" title="MCMC: Метрополис–Гастингс и Гиббс">гл. 15</a></span></div>
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Теорема о существовании стационарного распределения для циклической неразложимой МЦ.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>6 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Циклическая цепь: почему нет предела</span></summary>
+
+Если период $d>1$, предела $P^n$ нет. Вопрос в том, есть ли тогда стационарное распределение $\pi$ — такое, которое шаг цепи не меняет, $\pi'P=\pi'$.
+
+У неразложимой цепи с периодом $d>1$ состояния делятся на $d$ циклических классов $C_0,\dots,C_{d-1}$, и за шаг цепь переходит из $C_r$ в $C_{r+1}$ (из $C_{d-1}$ в $C_0$). Поэтому $P^n_{i,i}=0$, когда $n$ не кратно $d$, и ни одна степень $P$ не положительна: цепь не регулярна, и предела $P^n$ нет.
+
+Пример на весь ответ — блуждание по отрезку $1\text{–}5$: из 1 в 2 и из 5 в 4 с вероятностью 1, из 2, 3, 4 налево и направо по $\tfrac12$; $C_0=\{1,3,5\}$, $C_1=\{2,4\}$. $P^n_{1,1}=0$ при нечётных $n$, поэтому предела у $P^n$ нет.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#2-циклическая-цепь-стационарное-без-предела">разд. 2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Пример: стационарное распределение блуждания</span></summary>
+
+Стационарный режим уравновешивает потоки через каждое ребро: при $X_0\sim\pi$ вероятность быть в $\{1,\dots,k\}$ одна и та же в моменты $n$ и $n+1$, поэтому вероятность выйти из множества за шаг равна вероятности войти. Границу $\{1,\dots,k\}$ пересекает только ребро $k\leftrightarrow k+1$, и поток вправо через него равен потоку влево: $\pi_kP_{k,k+1}=\pi_{k+1}P_{k+1,k}$.
+
+Отсюда $\pi_1\cdot1=\pi_2\cdot\tfrac12$, $\pi_2\cdot\tfrac12=\pi_3\cdot\tfrac12$, $\pi_3\cdot\tfrac12=\pi_4\cdot\tfrac12$, $\pi_4\cdot\tfrac12=\pi_5\cdot1$, то есть $\pi\propto(1,2,2,2,1)$ (сумма 8):
+
+$$
+\pi=\left(\tfrac18,\ \tfrac14,\ \tfrac14,\ \tfrac14,\ \tfrac18\right).
+$$
+
+Степени расходятся по чётности: строка 1 у $\lim P^{2k}$ равна $(\tfrac14,0,\tfrac12,0,\tfrac14)$, у $\lim P^{2k+1}$ — $(0,\tfrac12,0,\tfrac12,0)$. Среднее двух соседних моментов равно $\pi$: $\tfrac12\bigl((\tfrac14,0,\tfrac12,0,\tfrac14)+(0,\tfrac12,0,\tfrac12,0)\bigr)=(\tfrac18,\tfrac14,\tfrac14,\tfrac14,\tfrac18)$. Предела нет, но среднее соседних моментов равно $\pi$; сходимость по Эйлеру обобщает это усреднение.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#ex-cyclic-walk">разд. 2, пример в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Сходимость по Эйлеру</span></summary>
+
+Чтобы не зависеть от чётности $n$, берут не $P^n$, а среднее степеней $P^k$ с биномиальными весами. Последовательность $P^n$ **сходится по Эйлеру** к $A$, если при фиксированном $0<u<1$
+
+$$
+\sum_{k=0}^n\binom nku^{n-k}(1-u)^kP^k\xrightarrow[n\to\infty]{}A .
+$$
+
+Веса — вероятности биномиального распределения $\text{Bin}(n,1-u)$: вместо $P^n$ берётся среднее $P^K$ по случайному $K\sim\text{Bin}(n,1-u)$. Для $d=2$ чётные и нечётные $K$ становятся равновероятными, так как $\Pr(K\text{ чётно})-\Pr(K\text{ нечётно})=(2u-1)^n\to0$; колебания по чётности усредняются. Для блуждания выше это то же усреднение чётных и нечётных моментов, только плавное.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#def-euler">разд. 2, сходимость по Эйлеру в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Теорема</span></summary>
+
+Пусть $P$ — неразложимая циклическая цепь на конечном множестве. Тогда
+
+- $P^n$ сходится по Эйлеру к $A=\mathbf 1\pi'$ ($\mathbf 1$ — столбец из единиц, $A$ — матрица из одинаковых строк $\pi'$), а для любого $\mu$ последовательность $\mu'P^n$ сходится по Эйлеру к $\pi'$;
+- $\pi$ — стационарное распределение: $\pi'P=\pi'$;
+- $AP=PA=A$: предельная матрица не меняется от умножения на $P$ с обеих сторон.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-cyclic-stationary">разд. 2, теорема в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Доказательство через ленивую цепь</span></summary>
+
+1. **Ленивая цепь** $M=uI+(1-u)P$, $0<u<1$: на каждом шаге цепь с вероятностью $u$ стоит на месте, иначе идёт по $P$. $M$ стохастична как выпуклая комбинация стохастических матриц.
+2. $M$ **неразложима** (вне диагонали ненулевые элементы те же, что у $P$) и **ациклическая** ($M_{i,i}\ge u>0$, период 1). Конечная неразложимая ациклическая цепь, поэтому по эргодической теореме $M^n\to\mathbf 1\pi'=A$.
+3. $I$ и $P$ коммутируют, поэтому по биному Ньютона $M^n=\sum_k\binom nku^{n-k}(1-u)^kP^k$ — это и есть сходимость по Эйлеру.
+4. Предельное для $M$ стационарно для $M$: $u\pi'+(1-u)\pi'P=\pi'$, то есть $\pi'P=\pi'$ (сократили $u\pi'$ и поделили на $1-u>0$).
+5. $AP=\mathbf 1(\pi'P)=\mathbf 1\pi'=A$ и $PA=(P\mathbf 1)\pi'=A$, так как строки $P$ суммируются в 1.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-cyclic-stationary">разд. 2, теорема в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Следствие: стационарное есть и единственно</span></summary>
+
+У циклической неразложимой цепи стационарное распределение существует, хотя предельного нет. Оно единственно: любое $\nu$ с $\nu'P=\nu'$ удовлетворяет $\nu'M=\nu'$, а у $M$ стационарное одно.
+
+Среднее время возвращения в $i$ равно $E[T_i]=1/\pi_i$ для любой неразложимой конечной цепи, период не нужен; поэтому для блуждания выше возврат в 1 занимает в среднем $1/\pi_1=8$ шагов.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#cor-cyclic-stationary">разд. 2 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Общий период $d$</span></summary>
+
+Для периода $d$ остаток $K\bmod d$ тоже становится почти равномерным: $E\,\omega^K=(u+(1-u)\omega)^n\to0$ для каждого корня из единицы $\omega\ne1$ степени $d$, потому что $|u+(1-u)\omega|<1$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#def-euler">разд. 2, сходимость по Эйлеру в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">При каких начальных $\mu$ сходится $\mu'P^n$</span></summary>
+
+Для неразложимой цепи с $d=2$ распределение $\mu'P^n$ сходится только при $\mu(C_0)=\mu(C_1)=\tfrac12$. Для блуждания: на чётных шагах из $C_0$ предел — $\pi$, ограниченное на $C_0$ и перенормированное ($\tfrac18:\tfrac14:\tfrac18=\tfrac14:\tfrac12:\tfrac14$), потому что $P^2$ на каждом циклическом классе — неразложимая ациклическая цепь.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#ex-cyclic-powers">разд. 2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Предельное всегда стационарно</span></summary>
+
+Если предельное $\pi$ есть, то оно стационарное и единственное. Так предел $M^n$ переносится на уравнение $\pi'P=\pi'$ для самой $P$. Обратное неверно: для $P=\begin{pmatrix}0&1\\1&0\end{pmatrix}$ распределение $\left(\tfrac12,\tfrac12\right)$ стационарно, но предела у неё нет.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#thm-limit-stationary">теор. 4.5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Откуда $M^n\to\mathbf 1\pi'$</span></summary>
+
+В доказательстве используется эргодическая теорема: у $M$ некоторая степень регулярна (лемма о регулярной степени), а для регулярной цепи строки $M^n$ сближаются по лемме о сжатии размаха.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-regular-limit">разд. 1, теорема в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
+
+<details class="tq has-card" id="q-12-2" open markdown="1"><summary><span class="tq-id">12.2</span><span class="tq-t">Дисперсия среднего для МК и MCMC, метод групп, ESS</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Дисперсия оценки среднего для обыкновенного МК и MCMC. Оценка дисперсии для MCMC. Метод непересекающихся групп. Эффективный размер выборки.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>6 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Дисперсия среднего для обыкновенного Монте-Карло</span></summary>
+
+Нужно среднее $\mu=E_\pi\,g(X)$ по распределению $\pi$, из которого умеем получать выборку. Берём независимые $X_1,\dots,X_n\sim\pi$ и считаем $\hat\mu_n=\frac1n\sum_{i=1}^n g(X_i)$. Пусть $\sigma^2=\mathrm{Var}_\pi\,g(X)$. Тогда
+
+$$
+\mathrm{Var}(\hat\mu_n)=\frac{\sigma^2}{n},\qquad \hat\mu_n\approx\mathcal N\Big(\mu,\frac{\sigma^2}{n}\Big),
+$$
+
+последнее — по ЦПТ. Неизвестную $\sigma^2$ заменяют выборочной дисперсией $\frac1n\sum_i\big(g(X_i)-\hat\mu_n\big)^2$.
+
+<p class="hn-ref"><a href="../mcmc/#def-iid-var">разд. 3, обыкновенный МК в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Дисперсия среднего для цепи</span></summary>
+
+Пусть цепь стационарна: каждое $X_i\sim\pi$, но соседние значения зависимы и несут меньше информации. Автоковариация на сдвиге $k$ — ковариация значений, отстоящих на $k$ шагов: $\gamma_k=\mathrm{Cov}\big(g(X_i),g(X_{i+k})\big)$; $\gamma_0=\mathrm{Var}_\pi g$, $\gamma_{-k}=\gamma_k$.
+
+Дисперсия суммы — сумма всех элементов матрицы ковариаций $n\times n$: на диагонали $n$ штук $\gamma_0$, на $k$-й диагонали сверху и снизу по $n-k$ штук $\gamma_k$. Делим на $n^2$:
+
+$$
+\mathrm{Var}(\hat\mu_n)=\frac1n\Big(\gamma_0+2\sum_{k=1}^{n-1}\Big(1-\frac kn\Big)\gamma_k\Big)\approx\frac{\sigma^2}{n},\qquad \sigma^2=\gamma_0+2\sum_{k=1}^\infty\gamma_k ,
+$$
+
+если $\sum_k|\gamma_k|<\infty$ (тогда $1-k/n\to1$). Это та же $\sigma^2$, что в ЦПТ для цепи: $\hat\mu_n\approx\mathcal N(\mu,\sigma^2/n)$. Обычно $\sigma^2>\gamma_0$: соседние значения коррелируют положительно.
+
+<p class="hn-ref"><a href="../mcmc/#chain-var-limit">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Пример: цепь AR(1)</span></summary>
+
+AR(1): следующее значение — $0{,}8\cdot{}$текущее плюс независимый нормальный шум, $X_{i+1}=0{,}8\,X_i+\varepsilon_i$, $\varepsilon_i\sim\mathcal N(0;0{,}36)$ (число $0{,}36=1-0{,}8^2$ сохраняет дисперсию 1); стационарное $\mathcal N(0,1)$, $g(x)=x$. Тогда $X_{i+k}=0{,}8^kX_i+{}$шум, независимый от $X_i$, и $\gamma_k=0{,}8^k$. Поэтому
+
+$$
+\sigma^2=1+2\sum_{k\ge1}0{,}8^k=1+2\cdot\frac{0{,}8}{0{,}2}=9 .
+$$
+
+Дисперсия среднего в 9 раз больше, чем у независимой выборки той же длины. При $n=200$ точная формула из предыдущего пункта даёт $0{,}0440$, предел $9/200=0{,}045$; у независимых $1/200=0{,}005$.
+
+<p class="hn-ref"><a href="../mcmc/#ex-ar1-var">разд. 3, AR(1), $g(x)=x$ в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Метод непересекающихся групп</span></summary>
+
+Бесконечную сумму $\gamma_k$ по выборке оценивать плохо: на больших сдвигах пар мало, и шум оценок копится. Метод групп (batch means) её обходит.
+
+1. Режем $n=mb$ значений на $m$ групп по $b$ подряд идущих.
+2. Среднее группы: $\hat\mu_{b,k}=\frac1b\sum_{i=b(k-1)+1}^{bk}g(X_i)$, $k=1,\dots,m$.
+3. Разброс средних групп оценивает дисперсию среднего одной группы, то есть $\sigma^2/b$:
+
+$$
+\frac{\hat\sigma^2}{b}=\frac1m\sum_{k=1}^m\big(\hat\mu_{b,k}-\hat\mu_n\big)^2,\qquad \mathrm{Var}(\hat\mu_n)\approx\frac{\hat\sigma^2}{n}.
+$$
+
+Здесь $\hat\mu_n$ — среднее всех значений, оно же среднее $m$ средних групп.
+
+<p class="hn-ref"><a href="../mcmc/#def-batch">разд. 4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Почему метод работает</span></summary>
+
+Среднее группы — то же среднее по цепи, но длины $b$; его дисперсия $\approx\sigma^2/b$. Если группа длиннее, чем держится зависимость, средние групп почти независимы, и выборочная дисперсия $m$ средних оценивает $\sigma^2/b$. Умножаем на $b$ и получаем $\hat\sigma^2$.
+
+Для общего среднего: $\frac{\sigma^2/b}{m}=\frac{\sigma^2}{n}$. Нужны $b$ и $m$ достаточно большими: $b$ длиннее зависимости, $m$ не слишком мало.
+
+Насколько группы независимы: зависимость остаётся только у соседних групп на стыке, и корреляция их средних при большом $b$ примерно $\dfrac{\sum_k k\gamma_k}{b\,\sigma^2}$, то есть падает как $1/b$. У AR(1) $\sum_kk\,0{,}8^k=\frac{0{,}8}{0{,}2^2}=20$, и при $b=100$ корреляция $\approx\frac{20}{100\cdot9}=0{,}022$ (точно $0{,}023$).
+
+<p class="hn-ref"><a href="../mcmc/#why-batch">разд. 4, почему это работает в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Эффективный размер выборки</span></summary>
+
+**ESS** $=n_{\text{eff}}$ — число независимых значений, при котором дисперсия среднего та же: $\dfrac{\gamma_0}{n_{\text{eff}}}=\dfrac{\sigma^2}{n}$. С автокорреляциями $\rho_k=\gamma_k/\gamma_0$ (ковариация, делённая на $\gamma_0$):
+
+$$
+n_{\text{eff}}=\frac{n}{1+2\sum_{k=1}^\infty\rho_k}.
+$$
+
+Для AR(1) знаменатель равен $\sigma^2/\gamma_0=9$: 2000 значений цепи стоят $2000/9\approx222$ независимых. На практике $\mathrm{ESS}\approx n\,\hat\gamma_0/\hat\sigma^2$, где $\hat\gamma_0=\frac1n\sum_i\big(g(X_i)-\hat\mu_n\big)^2$, а $\hat\sigma^2$ — из метода групп.
+
+<p class="hn-ref"><a href="../mcmc/#def-ess">разд. 5 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>7 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Проверка независимости групп</span></summary>
+
+Группы можно проверить: средние групп должны быть некоррелированы. Для этого считают выборочные автоковариации средних групп (обозначим $\hat c_k$) и автокорреляции $\hat c_k/\hat c_0$ — корреляции средних групп, отстоящих на $k$ номеров:
+
+$$
+\hat c_k=\frac1m\sum_{i=1}^{m-k}\big[\hat\mu_{b,i}-\hat\mu_n\big]\big[\hat\mu_{b,i+k}-\hat\mu_n\big].
+$$
+
+У $m$ независимых значений автокорреляция на ненулевом сдвиге примерно $\mathcal N(0,1/m)$, значит, в 95% случаев $\hat c_k/\hat c_0\in\big[-\frac{1{,}96}{\sqrt m},\frac{1{,}96}{\sqrt m}\big]$; при $m=20$ это $\pm0{,}438$. Систематический выход за полосу на малых сдвигах означает, что группы коротки: увеличиваем $b$.
+
+<p class="hn-ref"><a href="../mcmc/#check-batch">разд. 4, проверка в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">ESS зависит от функции $g$</span></summary>
+
+Для $g(x)=x^2$ у AR(1): пара $(X_i,X_{i+k})$ двумерно нормальна с корреляцией $0{,}8^k$, а для квадратов корреляция равна квадрату этой величины, $\rho_k=0{,}64^k$; знаменатель $\frac{1+0{,}64}{1-0{,}64}\approx4{,}56$, и 2000 значений стоят $\approx439$ независимых — вдвое больше, чем для $g(x)=x$.
+
+<p class="hn-ref"><a href="../mcmc/#ex-ess-ar1">разд. 5, AR(1) в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">$\sigma^2$ может быть меньше $\gamma_0$</span></summary>
+
+Если $\sum_k\gamma_k<0$, цепь точнее независимой выборки. AR(1) с коэффициентом $-0{,}5$: $\sigma^2=\frac{1-0{,}5}{1+0{,}5}=\frac13<1$.
+
+<p class="hn-ref"><a href="../mcmc/#chain-var-sign">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">ESS выбирает шаг предложения</span></summary>
+
+Метрополис с предложением $y=x+s\xi$, $\xi\sim\mathcal N(0,1)$, для апостериорного $\mathrm{Beta}(5,9)$ («кнопка»): при $s=0{,}02$ принимается 95% предложений, но цепь ползёт, и ESS около 7 на 1000 шагов; при $s=3$ принимается 5%, цепь стоит на месте, ESS около 30; при $s=0{,}3$ принимается 44%, ESS около 240. Высокая доля принятых сама по себе ничего не говорит.
+
+<p class="hn-ref"><a href="../mcmc/#ex-ess-steps">разд. 5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Шум оценки и делитель</span></summary>
+
+Оценка $\hat\sigma^2$ по $m$ числам сама шумная: относительное стандартное отклонение $\approx\sqrt{2/(m-1)}$, при $m=20$ это $0{,}32$. Делитель $m-1$ вместо $m$ делает оценку почти несмещённой; при $m=20$ разница 5%.
+
+<p class="hn-ref"><a href="../mcmc/#batch-estimate">разд. 4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Старт не из $\pi$</span></summary>
+
+Формулы выше — для стационарной цепи. Первые значения, пока цепь «забывает» старт, смещены; сходимость к $\pi$ из любого старта обеспечивает предельная теорема для цепи при её условиях: $\pi$-неразложимость, ацикличность, возвратность по Харрису.
+
+<p class="hn-ref"><a href="../mcmc/#conv-conditions">разд. 2, когда цепь сходится в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Те же формулы для Гиббса</span></summary>
+
+Метод Гиббса для двумерного нормального (вопрос 16.2) при $r^2=0{,}8$, где $r$ — корреляция компонент: первая компонента — AR(1) с коэффициентом $0{,}8$, $\sigma^2=9$, и 1000 проходов стоят около 111 независимых значений.
+
+<p class="hn-ref"><a href="../mcmc/#ex-gibbs-ar1">разд. 6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 13
 
-<div class="tq stub"><span class="tq-id">13.1</span><span class="tq-t">Бесконечное множество состояний: возвратность</span><span class="tq-c"><a class="tk-ch" href="../markov-chain-convergence/" title="Цепи Маркова: сходимость и возвратность">гл. 11</a></span></div>
+<details class="tq has-card" id="q-13-1" open markdown="1"><summary><span class="tq-id">13.1</span><span class="tq-t">Бесконечное множество состояний: возвратность</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">МЦ на бесконечных множествах состояний: возвратные состояния, положительные и нуль возвратные состояния. Условие существования предельного распределения для МЦ на бесконечном множестве состояний (без док-ва).</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Что меняется на бесконечном множестве состояний</span></summary>
+
+На конечном множестве неразложимости и ацикличности хватает для предела. На счётном бесконечном (состояния можно занумеровать $0,1,2,\dots$) — нет: цепь может уйти на бесконечность или возвращаться так редко, что средняя доля времени в каждом состоянии равна нулю. Для сходимости нужно возвращаться за конечное среднее время; чтобы это записать, различают виды возвратности.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#why-infinite">разд. 4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Возвратное и проходное состояние</span></summary>
+
+Состояние **возвратное**, если стартовав из него, цепь наверняка в него вернётся. Запишем это: $T_i=T_{i,i}=\min\{n\ge1:\ X_n=i\}$ при $X_0=i$ — время возвращения; $f^n_{i,i}=P(T_i=n)$ — вероятность первого возврата ровно на шаге $n$; $f_{i,i}=\sum_nf^n_{i,i}$ — вероятность когда-нибудь вернуться.
+
+То есть возвратное: $f_{i,i}=1$; **проходное**: $f_{i,i}<1$.
+
+Пример для определений: $P=\begin{pmatrix}1/2&1/2\\1&0\end{pmatrix}$. Первый возврат в состояние 2 — на шаге $n\ge2$ с вероятностью $\left(\tfrac12\right)^{n-1}$, сумма $\tfrac12+\tfrac14+\dots=1$: состояние 2 возвратное.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#def-recurrent">опр. 5.3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Критерий возвратности через ряд</span></summary>
+
+**Теорема.** Состояние $i$ возвратное $\iff\sum_{n=1}^\infty P^n_{i,i}=\infty$.
+
+Идея. Пусть $R_i=\sum_n\mathbb 1\{X_n=i\}$ — число возвращений в $i$ при $X_0=i$. Ожидание суммы индикаторов равно сумме вероятностей: $E[R_i]=\sum_nP^n_{i,i}$. С другой стороны, каждый возврат начинает всё заново, поэтому $P(R_i=m)=f_{i,i}^m(1-f_{i,i})$ — геометрическое распределение, и $E[R_i]=\dfrac{f_{i,i}}{1-f_{i,i}}<\infty$ при $f_{i,i}<1$. При $f_{i,i}=1$ имеем $R_i=\infty$ почти наверное. Значит, ряд расходится ровно тогда, когда $f_{i,i}=1$.
+
+Смысл: в возвратное состояние цепь возвращается бесконечно часто, в проходное — конечное число раз, и $P^n_{i,i}\to0$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-recurrence-series">разд. 3, теорема в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Положительная и нуль-возвратность</span></summary>
+
+Среднее время возвращения $E[T_i]=\sum_{n\ge1}nf^n_{i,i}$. Возвратное состояние ($f_{i,i}=1$) бывает двух видов:
+
+- **положительно возвратное:** $E[T_i]<\infty$;
+- **нуль-возвратное:** $E[T_i]=\infty$ — цепь вернётся наверняка, но среднее время возврата бесконечно.
+
+В конечной неразложимой цепи все средние времена возвращения конечны, поэтому все состояния положительно возвратные: различие есть только на бесконечном $S$. В примере выше $E[T_2]=\sum_{n\ge2}n\left(\tfrac12\right)^{n-1}=3$: состояние 2 положительно возвратное.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#def-positive-null">разд. 4, среднее время возвращения в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Условие существования предельного распределения</span></summary>
+
+**Теорема (без доказательства).** Неразложимая ациклическая цепь с положительно возвратными состояниями имеет предельное распределение; оно же единственное стационарное, и $\pi_i=1/E[T_i]$.
+
+Условия те же, что в эргодической теореме для конечной цепи, плюс положительная возвратность.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-limit-infinite">разд. 4, теорема (без доказательства) в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Три блуждания: все три типа</span></summary>
+
+Все три цепи неразложимы.
+
+| Цепь | Переходы | $\sum_nP^n_{0,0}$ | Тип |
+|---|---|---|---|
+| симметричное блуждание на $\mathbb Z$ | $\pm1$ с вероятностью ½ | $\infty$ | нуль-возвратная: вернётся, но среднее время возврата бесконечно |
+| блуждание на $\mathbb Z$ со сносом | $+1$ с вероятностью 0,6, $-1$ с 0,4 | $4$ | проходная: в 0 вернётся с вероятностью 0,8 |
+| блуждание на $\{0,1,2,\dots\}$ со сносом к 0 | $+1$ с вероятностью 0,4, $-1$ с 0,6; в 0 вместо $-1$ стоит на месте | $\infty$ | положительно возвратная: возвращается в среднем за 3 шага |
+
+Для блуждания на $\mathbb Z$ вернуться в 0 можно только за чётное число шагов. Пусть $p$ — вероятность шага $+1$, $q=1-p$. При $\tbinom{2n}n\approx4^n/\sqrt{\pi n}$ (Стирлинг):
+
+$$
+P^{2n}_{0,0}=\binom{2n}n(pq)^n\approx\frac{(4pq)^n}{\sqrt{\pi n}} .
+$$
+
+Здесь $\pi=3{,}14\ldots$ — число. При $p=\tfrac12$ члены $\approx1/\sqrt{\pi n}$, ряд расходится. При $p\ne\tfrac12$ имеем $4pq<1$, ряд сходится: для $p=0{,}6$ сумма равна $\frac1{|p-q|}-1=4$, и $f_{0,0}=\frac4{1+4}=0{,}8$ (из $\sum_{n\ge0}P^n_{0,0}=\frac1{1-f_{0,0}}=5$).
+
+Для третьей цепи разрез между $k$ и $k+1$ даёт $0{,}4\,\pi_k=0{,}6\,\pi_{k+1}$, то есть $\pi_k=\tfrac13\left(\tfrac23\right)^k$ и $E[T_0]=1/\pi_0=3$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#ex-three-walks">разд. 4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Симметричное блуждание нуль-возвратно</span></summary>
+
+Состояние 0 возвратное (ряд расходится), но $E[T_0]=\infty$:
+
+1. Первый шаг ведёт в $\pm1$, по симметрии оба случая одинаковы: $E[T_0]=1+E_1[\tau_0]$, где $\tau_0$ — время попадания в 0 из 1.
+2. Возьмём любое $N\ge2$ и $\tau$ — время первого попадания в $\{0,N\}$. Тогда $\tau_0\ge\tau$, так как 0 — одна из двух границ.
+3. Для $D_k=E_k[\tau]$ ($E_k$ — среднее при старте из $k$) анализ первого шага даёт $D_k=1+\tfrac12D_{k-1}+\tfrac12D_{k+1}$, $D_0=D_N=0$, откуда $D_k=k(N-k)$ (подстановка проверяет равенство).
+4. Значит, $E_1[\tau_0]\ge D_1=N-1$ при любом $N$, то есть $E_1[\tau_0]=\infty$.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#ex-null-recurrent">разд. 4 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">У симметричного блуждания нет стационарного распределения</span></summary>
+
+Из $\pi_j=\tfrac12\pi_{j-1}+\tfrac12\pi_{j+1}$ следует, что $\pi_j$ линейно по $j$; неотрицательная линейная функция на всём $\mathbb Z$ — константа, а бесконечно много равных положительных чисел в сумме не дают 1. Доля времени в 0 стремится к нулю.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#ex-no-stationary">разд. 4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Положительно возвратное блуждание с отражением</span></summary>
+
+Разрез между $k$ и $k+1$: $0{,}4\,\pi_k=0{,}6\,\pi_{k+1}$, откуда $\pi_k=\tfrac13\left(\tfrac23\right)^k$, $\pi_0=\tfrac13$ и $E[T_0]=1/\pi_0=3$. Петля в 0 делает цепь апериодической, и теорема о пределе применима.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#ex-reflected-walk">разд. 4, блуждание с отражением в 0 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Возвратность — свойство класса; конечная цепь</span></summary>
+
+Если $i$ возвратное и $i\leftrightarrow j$ ($P^a_{j,i}>0$, $P^b_{i,j}>0$), то $P^{a+n+b}_{j,j}\ge P^a_{j,i}P^n_{i,i}P^b_{i,j}$, ряд по $n$ расходится, и $j$ тоже возвратное. В конечной цепи несущественные состояния (из которых можно уйти туда, откуда не вернуться) проходные, а существенные возвратные.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#3-возвратные-и-проходные-состояния">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Смысл $\pi_i$ через время возвращения</span></summary>
+
+Для неразложимой конечной цепи среднее время возвращения $M_{i,i}=E[T_i]=1/\pi_i$: $\pi_i$ — средняя доля времени в $i$. Для $P$ выше $\pi=(\tfrac23,\tfrac13)$, $M_{1,1}=\tfrac32$, $M_{2,2}=3$.
+
+<p class="hn-ref"><a href="../markov-chain-theory/#thm-return-time">теор. 5.8 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 <details class="tq has-card" id="q-13-2" open markdown="1"><summary><span class="tq-id">13.2</span><span class="tq-t">Оба параметра неизвестны, неинформативное априорное</span></summary>
 
@@ -2529,13 +3898,441 @@ $\tilde y\mid\boldsymbol y\sim t_{n-1}\big(\bar y,\ s\sqrt{1+\tfrac1n}\big)$: $s
 
 ## Билет 14
 
-<div class="tq stub"><span class="tq-id">14.1</span><span class="tq-t">Цепь на непрерывном множестве: ядро, возвратность, период</span><span class="tq-c"><a class="tk-ch" href="../continuous-markov-chains/" title="Цепи Маркова на непрерывном множестве состояний">гл. 12</a></span></div>
+<details class="tq has-card" id="q-14-1" open markdown="1"><summary><span class="tq-id">14.1</span><span class="tq-t">Цепь на непрерывном множестве: ядро, возвратность, период</span></summary>
 
-<div class="tq stub"><span class="tq-id">14.2</span><span class="tq-t">Джукс–Кантор: вероятности во времени, насыщение</span><span class="tq-c"><a class="tk-ch" href="../substitution-models/" title="Модели замен: CTMC, Джукс–Кантор и GTR">гл. 16</a></span></div>
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">МЦ на непрерывном множестве состояний (НМЦ): ядро переходов, плотность ядра переходов, уравнения Чапман-Колмогорова, возвратность, периодичность и ацикличность.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Ядро переходов и его плотность</span></summary>
+
+Если $S$ непрерывно ($\mathbb R^d$, симплекс), то у цепей с плотностью ядра (как AR(1)) вероятность попасть из $x$ ровно в данную точку $y$ равна нулю, и матрица переходов теряет смысл. Переход описывают вероятностью попасть в **множество**.
+
+**Ядро переходов** $P(x,A)$ — вероятность из состояния $x$ за один шаг попасть в множество $A\subset S$. Если у ядра есть **плотность** $p(x,y)$ (плотность по $y$ при фиксированном $x$), то
+
+$$
+P(x,A)=\int_Ap(x,y)\,dy,\qquad P(x,S)=\int_Sp(x,y)\,dy=1 .
+$$
+
+Плотность $p(x,y)$ — аналог строки матрицы: $x$ — откуда, $y$ — куда, интеграл по «куда» равен 1.
+
+Пример на весь ответ — цепь AR(1) (авторегрессия): следующее значение — $0{,}8$ от текущего плюс шум, $X_{n+1}=0{,}8X_n+\varepsilon_n$, $\varepsilon_n\sim\mathcal N(0;\,0{,}36)$ независимы (в $\mathcal N(a;\,s)$ второй параметр — дисперсия). Здесь $p(x,y)$ — плотность нормального закона со средним $0{,}8x$ и дисперсией $0{,}36$ в точке $y$; например, из $x=3$ цепь попадает в $\mathcal N(2{,}4;\,0{,}36)$.
+
+**Стационарная плотность** $\pi$ не меняется за шаг: если $X_n\sim\pi$, то и $X_{n+1}\sim\pi$. Для этой цепи $\pi=\mathcal N(0,1)$, потому что $0{,}8X+\varepsilon\sim\mathcal N(0;\,0{,}64+0{,}36)$.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-kernel">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Уравнение Колмогорова–Чепмена</span></summary>
+
+Чтобы за $n+m$ шагов попасть из $x$ в $A$, цепь в момент $n$ проходит через какое-то $z$, а оттуда по марковскому свойству идёт в $A$ независимо от пути до $z$. Сумма по промежуточному состоянию становится интегралом:
+
+$$
+P^{(n+m)}(x,A)=\int_SP^{(n)}(x,dz)\,P^{(m)}(z,A) .
+$$
+
+Здесь $P^{(n)}(x,dz)$ — вероятность за $n$ шагов оказаться в малой окрестности $dz$ точки $z$.
+
+Для плотностей (меняем порядок интегрирования): $p^{(2)}(x,y)=\int_Sp(x,z)\,p(z,y)\,dz$ — вместо суммы $\sum_zP_{x,z}P_{z,y}$ из произведения матриц. Повторяя, плотность за $n$ шагов — интеграл по $n-1$ промежуточным состояниям.
+
+Для AR(1): за два шага среднее $0{,}8\cdot0{,}8x=0{,}64x$, дисперсия $0{,}64\cdot0{,}36+0{,}36=0{,}5904=1-0{,}64^2$. В общем виде $X_n=0{,}8^nx+\sum_{j=0}^{n-1}0{,}8^{n-1-j}\varepsilon_j$ — сумма независимых нормальных, дисперсия $0{,}36\cdot\frac{1-0{,}64^n}{1-0{,}64}=1-0{,}64^n$, поэтому $p^{(n)}(x,\cdot)=\mathcal N\big(0{,}8^nx,\ 1-0{,}64^n\big)$.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#thm-ck-cont">разд. 1, уравнение Колмогорова–Чепмена в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Неразложимость относительно меры</span></summary>
+
+У цепи с плотностью ядра вероятность попасть в отдельную точку нулевая, поэтому определения для состояний переписаны для **множеств ненулевой меры**: мера $\varphi$ (обычно длина или стационарная плотность $\pi$) измеряет «размер» множества: $\varphi(A)>0$ — множество заметно.
+
+Цепь **$\varphi$-неразложима**, если для любого $x$ и любого измеримого $A$ с $\varphi(A)>0$ найдётся $n\ge1$, при котором $P^{(n)}(x,A)>0$. Для AR(1) $p(x,y)>0$ при всех $x,y$, поэтому хватает $n=1$.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-phi-irreducible">разд. 2, $\varphi$-неразложимая в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Возвратность</span></summary>
+
+Цепь **возвратная**, если для любого измеримого $B$ с $\varphi(B)>0$ она попадает в $B$ **бесконечно часто** (i.o.). В виде, принятом у Tierney (1994):
+
+$$
+P\big(X_j\in B\ \text{i.o.}\mid X_0=x\big)\ \begin{cases}>0&\text{при всех }x,\\=1&\text{при }\varphi\text{-почти всех }x .\end{cases}
+$$
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-recurrent-tierney">разд. 2 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Возвратность по Харрису</span></summary>
+
+Цепь **возвратная по Харрису**, если вероятность $P(X_j\in B\ \text{i.o.}\mid X_0=x)$ равна 1 при **всех** стартах $x$, без исключения множества меры нуль.
+
+Разница видна только на множестве меры нуль «плохих» стартов: простая возвратность допускает его, Харрис — нет. Это условие нужно для сходимости из любой точки.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-harris">разд. 2, возвратная по Харрису в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Периодичность</span></summary>
+
+Периодическая (циклическая) цепь ходит по кругу между $d$ кусками пространства: есть $d\ge2$ непересекающихся множеств $A_1,\dots,A_d$ с $\varphi(A_i)>0$, которые она обходит по кругу:
+
+$$
+P(x,A_{i+1})=1\ \text{ при }x\in A_i,\ i=1,\dots,d-1;\qquad P(y,A_1)=1\ \text{ при }y\in A_d .
+$$
+
+Пример ($d=2$): $S=[-2,-1]\cup[1,2]$, из точки одного отрезка цепь прыгает в равномерную точку другого. Стационарная плотность равномерна, $\pi=\tfrac12$ на $S$, но из $x\in[1,2]$ вероятность $P^{(n)}(x,[1,2])$ равна 0 при нечётных $n$ и 1 при чётных — предела нет.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-periodic-cont">разд. 2, периодическая в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Ацикличность</span></summary>
+
+Цепь **ациклическая** (апериодическая), если она возвращается в любое заметное множество в любой достаточно большой момент:
+
+$$
+\exists N:\ \forall n>N,\ \forall A\subset S,\ \varphi(A)>0:\quad P(X_n\in A\mid X_0\in A)>0 .
+$$
+
+В примере с двумя отрезками при $A=[1,2]$ и нечётных $n$ эта вероятность равна 0. У AR(1) $p^{(n)}>0$ при всех $n$, цепь ациклическая.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-aperiodic-cont">разд. 2, ациклическая в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>3 пункта</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Эволюция распределения и уравнение для $\pi$</span></summary>
+
+Если $X_0$ имеет плотность $g_0$, то $g_n(x)=\int_Sg_0(y)\,p^{(n)}(y,x)\,dy$ — аналог $\mu_n'=\mu_0'P^n$. Стационарная плотность удовлетворяет $\pi(x)=\int_Sp(y,x)\,\pi(y)\,dy$.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-stationary-density">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Возвратность со стартом в $B$ (запись в лекции)</span></summary>
+
+В лекции условие записано при $X_0\in B$: цепь с положительной вероятностью бывает в $B$ бесконечно часто при любом $X_0\in B$, а для $\varphi$-почти всех $X_0$ — с вероятностью 1; Харрис — вероятность 1 при всех $X_0$. У Tierney старт $X_0=x$ при любом $x$, без «$X_0\in B$».
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-recurrent-cont">разд. 2, возвратная в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Возвратность без Харриса</span></summary>
+
+Изменим AR(1) в целых точках $k=1,2,3,\dots$: из $x=k$ цепь с вероятностью $1-\tfrac1{(k+1)^2}$ прыгает в $k+1$, иначе делает обычный шаг. В целые точки из нецелых цепь не попадает, поэтому $\pi=\mathcal N(0,1)$ остаётся стационарной, цепь неразложима и ациклична, но из $x=1$ она с вероятностью $\prod_{k\ge2}(1-\tfrac1{k^2})=\tfrac12$ уходит по целым в бесконечность. Условие Харриса нарушено.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#ex-integer-points">разд. 3 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
+
+<details class="tq has-card" id="q-14-2" open markdown="1"><summary><span class="tq-id">14.2</span><span class="tq-t">Джукс–Кантор: вероятности во времени, насыщение</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Эволюционная модель, как Марковский процесс с непрерывным временем. Модель Juke-Cantor. Зависимость вероятностей переходов от времени. Насыщение наблюдаемого числа замен.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>8 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Сайт как марковский процесс с непрерывным временем</span></summary>
+
+Состояние сайта $X(t)\in\{A,C,G,T\}$; замена возможна в любой момент; будущее зависит от прошлого только через текущую букву, и закон не меняется со временем. Процесс задают скорости $\mu_{i,j}$: за малое $\Delta t$ из $i$ в $j$ он переходит с вероятностью $\mu_{i,j}\Delta t+o(\Delta t)$. Время пребывания в $i$ — $\mathrm{Exp}(\mu_i)$, где $\mu_i=\sum_{j\ne i}\mu_{i,j}$.
+
+<p class="hn-ref"><a href="../substitution-models/#def-ctmc">разд. 1, марковский процесс с непрерывным временем в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Матрица скоростей и матрица переходов</span></summary>
+
+Пусть $\mathbf p(t)$ — строка вероятностей букв, $p_i(t)=P(X(t)=i)$. Из баланса за $\Delta t$ (пришло минус ушло): $\frac{d}{dt}\mathbf p(t)=\mathbf p(t)Q$, где $Q_{i,j}=\mu_{i,j}$ при $i\ne j$, $Q_{i,i}=-\mu_i$ (строки суммируются в ноль). Матрица переходов $P_{i,j}(t)=P\big(X(s+t)=j\mid X(s)=i\big)$ решает $\frac{d}{dt}P=PQ$, $P(0)=I$ (как $y'=qy$ даёт $e^{qt}$, только с матрицей):
+
+$$
+P(t)=\exp(Qt)=I+\sum_{k\ge1}\frac{t^k}{k!}Q^k .
+$$
+
+<p class="hn-ref"><a href="../substitution-models/#thm-matrix-exp">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Модель Джукса–Кантора</span></summary>
+
+Все буквы равночастотны и все замены равновероятны:
+
+$$
+\pi_A=\pi_G=\pi_C=\pi_T=\tfrac14,\qquad
+Q_{i,j}=\begin{cases}\tfrac14\mu,&i\ne j,\\[2pt]-\tfrac34\mu,&i=j.\end{cases}
+$$
+
+Параметр один — $\mu$: $\mu_{i,j}=\mu/4$, скорость ухода из буквы $\mu_i=\tfrac34\mu$. Это частный случай общей обратимой модели GTR.
+
+<p class="hn-ref"><a href="../substitution-models/#def-jc">разд. 4, модель Джукса–Кантора в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Вывод вероятностей переходов</span></summary>
+
+Для координаты $i$: $\frac{d}{dt}p_i=-\frac34\mu p_i+\frac14\mu\sum_{j\ne i}p_j$. Сумма остальных вероятностей равна $1-p_i$, и уравнение замыкается на одну функцию:
+
+$$
+\frac{d}{dt}p_i=-\mu\,p_i+\frac{\mu}{4}.
+$$
+
+Отклонение от $\frac14$ затухает: $\frac{d}{dt}\big(p_i-\tfrac14\big)=-\mu\big(p_i-\tfrac14\big)$, откуда $p_i(t)=\frac14+C_1e^{-\mu t}$, а из $p_i(0)$ находим $C_1=p_i(0)-\frac14$:
+
+$$
+p_i(t)=\tfrac14\big(1-e^{-\mu t}\big)+p_i(0)\,e^{-\mu t}.
+$$
+
+<p class="hn-ref"><a href="../substitution-models/#jc-derive">разд. 4, вывод $P(t)$ решением уравнения в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Вероятности переходов как функции времени</span></summary>
+
+Старт из $j$ значит $p_j(0)=1$, остальные нули, и тогда $p_i(t)=P_{j,i}(t)$ (так как $\mathbf p(t)=\mathbf p(0)P(t)$). Для $i=j$ и для $i\ne j$ получаем
+
+$$
+P_{i,i}(t)=\frac14+\frac34e^{-\mu t},\qquad P_{i,j}(t)=\frac14-\frac14e^{-\mu t}\quad(i\ne j).
+$$
+
+Проверка: $P_{i,i}+3P_{i,j}=1$. Обе величины стремятся к $\tfrac14$ — стационарному распределению. Числа: при $\mu t=1$ получаем $0{,}526$ и $0{,}158$; при $\mu t=2$ — $0{,}352$ и $0{,}216$; при $\mu t=5$ — $0{,}255$ и $0{,}248$.
+
+<p class="hn-ref"><a href="../substitution-models/#thm-jc-transition">разд. 4 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Пара последовательностей: путь длины $2t$</span></summary>
+
+Мы видим не предка, а двух потомков общего предка, жившего $t$ назад; $x_1,x_2$ — их буквы в одном сайте, $h$ — доля сайтов, где последовательности различаются. Буква предка $k$ из стационарного (здесь равномерного) распределения, $P(t)$ симметрична, поэтому по Колмогорову–Чепмену
+
+$$
+P(x_1=i,x_2=j)=\sum_k\tfrac14P_{k,i}(t)P_{k,j}(t)=\tfrac14\sum_kP_{i,k}(t)P_{k,j}(t)=\tfrac14P_{i,j}(2t).
+$$
+
+Пара потомков — один процесс, прошедший время $2t$ из стационарного старта. Поэтому ожидаемая доля различающихся сайтов $\mathbb E[h]=1-\sum_i\pi_iP_{i,i}(2t)=\tfrac34\big(1-e^{-2\mu t}\big)$, а ожидаемое число замен на сайт $d$ — средняя скорость $\bar\mu=\tfrac34\mu$ (ожидаемое число замен на сайт за единицу времени), умноженная на время: $d=\tfrac34\mu\cdot2t$. Сайты независимы, поэтому $h$ оценивает $\mathbb E[h]$.
+
+<p class="hn-ref"><a href="../substitution-models/#why-2t">разд. 5, почему время $2t$ в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Расстояние Джукса–Кантора</span></summary>
+
+Исключаем время: $2\mu t=\frac43d$, поэтому $\mathbb E[h]=\frac34\big(1-e^{-\frac43d}\big)$. Подставляем наблюдаемую долю различий $h$ и решаем:
+
+$$
+d=-\frac34\ln\Big(1-\frac43h\Big).
+$$
+
+Пример: 12 сайтов, различаются 2, $h=\frac16$, тогда $d=-\frac34\ln\frac79=0{,}188>h=0{,}167$.
+
+<p class="hn-ref"><a href="../substitution-models/#def-jc-distance">разд. 5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">8</span><span class="hn-t">Насыщение наблюдаемого числа замен</span></summary>
+
+Видим $\mathbb E[h]=\frac34\big(1-e^{-\frac43d}\big)<d$ при всех $d>0$, так как $1-e^{-x}<x$: в сайте может быть несколько замен, а видно только, совпадают ли концы. Повторная замена не добавляет различия, возвратная (A→G→A) стирает его, одинаковые замены в обеих линиях не видны.
+
+- **Малые $d$:** $\frac34\big(1-e^{-4d/3}\big)=d-\frac23d^2+\dots$, то есть $h\approx d$.
+- **Большие $d$:** $h\to\frac34=1-\sum_i\pi_i^2$ — доля различий у двух независимых случайных букв.
+- **Потеря информации:** наклон $dh/dd=e^{-4d/3}\to0$, и малая ошибка в $h$ даёт огромную ошибку в $d$: $h=0{,}5\Rightarrow d=0{,}824$, $h=0{,}7\Rightarrow d=2{,}03$, а при $h\ge\frac34$ логарифм не определён.
+
+<p class="hn-ref"><a href="../substitution-models/#def-saturation">разд. 5, насыщение в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>6 пунктов</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Смысл формулы для $P(t)$</span></summary>
+
+Эквивалентное описание: с интенсивностью $\mu$ происходят события, в каждом буква разыгрывается заново из четырёх равновероятных, включая прежнюю. С вероятностью $e^{-\mu t}$ событий не было и буква сохранила «память» о старте. Реальная замена — событие, давшее другую букву (вероятность $\tfrac34$), поэтому настоящая скорость замен $\tfrac34\mu=-Q_{i,i}$.
+
+<p class="hn-ref"><a href="../substitution-models/#jc-meaning">разд. 4, смысл формулы в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Второй вывод через матрицу единиц</span></summary>
+
+$Q=\frac\mu4J-\mu I$, где $J$ — матрица из одних единиц. $I$ и $J$ перестановочны, а $J^k=4^{k-1}J$, поэтому $P(t)=e^{-\mu t}I+\big(1-e^{-\mu t}\big)\frac14J$ — те же $P_{i,i}$ и $P_{i,j}$. Собственные числа $Q$: $0$ и $-\mu$ (трижды).
+
+<p class="hn-ref"><a href="../substitution-models/#jc-matrix-derive">разд. 4, второй вывод — через матрицу в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">$d$ как оценка максимального правдоподобия</span></summary>
+
+Число различающихся сайтов из $N$ распределено как $\mathrm{Bin}\big(N,\mathbb E[h](d)\big)$; ОМП вероятности — доля $h$, а $d\mapsto\mathbb E[h](d)$ монотонна. Значит, при $h<\frac34$ расстояние Джукса–Кантора — ОМП для $d$ (инвариантность ОМП к замене параметра).
+
+<p class="hn-ref"><a href="../substitution-models/#jc-mle">разд. 5, статистический смысл в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Единица времени</span></summary>
+
+$\bar\mu=-\sum_j\pi_jQ_{j,j}=\frac34\mu$ — ожидаемое число замен на сайт за единицу времени; при нормировке $\bar\mu=1$ расстояние $d=2t$ в ожидаемых заменах на сайт.
+
+<p class="hn-ref"><a href="../substitution-models/#def-mean-rate">разд. 2, средняя скорость в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Сайты независимы</span></summary>
+
+Сайты считаются независимыми и одинаково распределёнными, поэтому доля $h$ различающихся сайтов оценивает вероятность различия в одном сайте.
+
+<p class="hn-ref"><a href="../substitution-models/#exp-diff">разд. 5, ожидаемая доля различий в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Место в семействе GTR</span></summary>
+
+JC — самая простая обратимая модель: после нормировки не остаётся свободных параметров. Общая обратимая модель для ДНК (GTR) имеет 8 параметров.
+
+<p class="hn-ref"><a href="../substitution-models/#def-gtr">разд. 3, модель GTR в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Билет 15
 
-<div class="tq stub"><span class="tq-id">15.1</span><span class="tq-t">Предельная теорема для непрерывной цепи</span><span class="tq-c"><a class="tk-ch" href="../continuous-markov-chains/" title="Цепи Маркова на непрерывном множестве состояний">гл. 12</a></span></div>
+<details class="tq has-card" id="q-15-1" open markdown="1"><summary><span class="tq-id">15.1</span><span class="tq-t">Предельная теорема для непрерывной цепи</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Теорема о существовании предельного распределения МЦ на непрерывном множестве состояний (без д-ва).</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>5 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Расстояние по полной вариации</span></summary>
+
+Сходимость $X_n$ к $\pi$ означает: распределение $X_n$ неотличимо от $\pi$ для любых событий. Её измеряют **расстоянием по полной вариации** между распределениями $\mu$ и $\nu$ — наибольшей разницей вероятностей одного множества:
+
+$$
+\|\mu-\nu\|_{TV}=\sup_{A\subset S}\big|\mu(A)-\nu(A)\big| .
+$$
+
+Оно лежит между 0 (распределения совпадают) и 1 (живут на непересекающихся множествах). Для плотностей оно равно половине площади между кривыми: $\tfrac12\int_S|\mu(x)-\nu(x)|\,dx$.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-tv">разд. 3, расстояние между распределениями в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Предельная теорема (Tierney, 1994)</span></summary>
+
+Пусть $P(x,A)$ — ядро переходов цепи, $\pi$ — её стационарная плотность. Условия накапливаются:
+
+1. Если цепь неразложима относительно меры $\pi$, то $\pi$ — единственная стационарная плотность.
+2. Если она к тому же ациклическая, то для $\pi$-почти всех $x$ (всех, кроме множества стартов $\pi$-меры 0)
+$$
+\lim_{n\to\infty}\|P^{(n)}(x,\cdot)-\pi\|_{TV}=0 .
+$$
+3. Если она к тому же возвратная по Харрису, то сходимость — для **всех** $x$: $\pi$ — предельная плотность при любом старте.
+
+Теорема приводится без доказательства. Неразложимость, ацикличность и возвратность понимаются как для множеств положительной меры (мера $\varphi=\pi$). Условия те же, что в эргодической теореме для конечной цепи, но стационарную плотность здесь требуют заранее, а в пункте 2 сходимость только для $\pi$-почти всех $x$.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#thm-tierney">разд. 3, теорема в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Пример: сходимость AR(1)</span></summary>
+
+Цепь (следующее значение — $0{,}8$ от текущего плюс шум) $X_{n+1}=0{,}8X_n+\varepsilon_n$, $\varepsilon_n\sim\mathcal N(0;\,0{,}36)$, стационарная плотность $\pi=\mathcal N(0,1)$. Скорость зависит от старта: чем дальше $x$, тем медленнее. Из любой точки $x$ распределение $X_n$ равно $\mathcal N\big(0{,}8^nx,\ 1-0{,}64^n\big)$: центр уходит к 0, дисперсия растёт к 1, и $P^{(n)}(x,\cdot)$ сходится к $\pi$.
+
+Расстояние по полной вариации из $x=3$: $0{,}87$ при $n=1$, $0{,}48$ при $n=4$, $0{,}20$ при $n=8$, $0{,}04$ при $n=15$.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#ex-ar1-n-step">разд. 1 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Зачем нужен Харрис: «почти все» — не «все»</span></summary>
+
+Множество плохих стартов может быть непустым, но иметь $\pi$-меру нуль. Пример: изменим AR(1) в целых точках $x=k$: цепь с вероятностью $1-\tfrac1{(k+1)^2}$ прыгает в $k+1$, иначе делает обычный шаг. Из нецелых точек цепь в целые не попадает, поэтому $\pi=\mathcal N(0,1)$ остаётся стационарной, цепь неразложима и ациклична.
+
+Но из $x=1$ она с вероятностью $\prod_{k\ge2}\big(1-\tfrac1{k^2}\big)=\tfrac12$ уходит по целым в бесконечность, поэтому в любой момент не меньше половины вероятности лежит на целых точках, а их $\pi$-мера равна 0: $\|P^{(n)}(1,\cdot)-\pi\|_{TV}\ge\tfrac12$ при всех $n$. Целые точки имеют меру нуль, поэтому пункт 2 не нарушен; пункт 3 требует Харриса, а он здесь нарушен.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#ex-integer-points">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Зачем нужна сходимость</span></summary>
+
+Нужно посчитать среднее $E_\pi[g(X)]$ (среднее значение $g(X)$ при $X\sim\pi$), а разыграть $X\sim\pi$ напрямую не умеем. Цепь с нужным стационарным $\pi$ со временем «забывает» старт, и её значения можно использовать как выборку из $\pi$; точность среднего даёт центральная предельная теорема (ЦПТ).
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#why-convergence">разд. 3, зачем нужна сходимость в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Почему полная вариация равна половине $L_1$-расстояния</span></summary>
+
+$\mu(A)-\nu(A)=\int_A(\mu-\nu)$ наибольшее при $A^*=\{\mu>\nu\}$: входят все положительные части и ни одной отрицательной. Оба распределения интегрируются в 1, поэтому $\int_{A^*}(\mu-\nu)=\int_{S\setminus A^*}(\nu-\mu)$, и каждое из чисел — половина $\int_S|\mu-\nu|$.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#tv-half-l1">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">AR(1) не равномерно эргодична, но ЦПТ верна</span></summary>
+
+Из далёкой точки $x$ распределение $\mathcal N(0{,}8^nx,\ 1-0{,}64^n)$ при любом $n$ почти не пересекается с $\mathcal N(0,1)$, поэтому супремум по $x$ равен 1. Равномерная эргодичность — достаточное условие, не необходимое: для AR(1) ЦПТ верна, а для $g(x)=x$ среднее нормально точно, как линейная функция нормального вектора.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#ex-ar1-not-uniform">разд. 3 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Конечный аналог</span></summary>
+
+Для конечной цепи неразложимость и ацикличность дают предел, а стационарное распределение существует автоматически. Здесь стационарную плотность требуют заранее, а условия накапливаются: неразложимость даёт единственность, ацикличность — сходимость почти всюду, Харрис — сходимость везде.
+
+<p class="hn-ref"><a href="../markov-chain-convergence/#thm-ergodic">разд. 1, теорема (эргодическая) в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Равномерная эргодичность и ЦПТ</span></summary>
+
+Цепь **равномерно эргодическая**, если $\sup_{x\in S}\|P^{(n)}(x,\cdot)-\pi\|_{TV}<Mr^n$ при некоторых $M>0$, $0<r<1$: сходимость геометрическая, скорость не зависит от старта. Для такой цепи и $g$ с $E_\pi[g^2]<\infty$ верна ЦПТ: $\sqrt n\big(\frac1n\sum_{i=1}^ng(X_i)-E_\pi[g]\big)\xrightarrow{d}\mathcal N(0,\sigma^2)$, где $\sigma^2$ учитывает зависимость значений.
+
+<p class="hn-ref"><a href="../continuous-markov-chains/#def-uniform-ergodic">разд. 3, равномерно эргодическая в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 <details class="tq has-card" id="q-15-2" open markdown="1"><summary><span class="tq-id">15.2</span><span class="tq-t">ОМП и её состоятельность</span></summary>
 
@@ -2615,7 +4412,7 @@ $$
 
 <details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Теорема о состоятельности ОМП (теорема 5.2)</span></summary>
 
-При условиях регулярности (непрерывность по $\theta$, ограниченное замкнутое множество параметров) для независимых одинаково распределённых по $p^*$ данных с вероятностью 1 (на всех бесконечных сериях, кроме множества вероятности 0; это сильнее сходимости по вероятности) ОМП сходится к параметру того распределения модели, которое ближе всего к истине по дивергенции:
+При условиях регулярности (условия Вальда) для независимых одинаково распределённых по $p^*$ данных с вероятностью 1 (на всех бесконечных сериях, кроме множества вероятности 0; это сильнее сходимости по вероятности) ОМП сходится к параметру того распределения модели, которое ближе всего к истине по дивергенции:
 
 $$
 \hat\theta_{\text{ML}}(D_n)\to\theta^*=\arg\min_\theta D_{\mathrm{KL}}\big(p^*\,\|\,p(\cdot\mid\theta)\big).
@@ -2645,7 +4442,7 @@ $$
 
 <details class="hn" markdown="1"><summary><span class="hn-t">Условия регулярности</span></summary>
 
-Сходимость функций при каждом $\theta$ ещё не даёт сходимости точек минимума: нужны равномерная по $\theta$ сходимость и единственная точка минимума предела. Достаточные условия в упрощённой форме теоремы Вальда: непрерывность по $\theta$ и ограниченное замкнутое множество параметров.
+Сходимость функций при каждом $\theta$ ещё не даёт сходимости точек минимума: нужны равномерная по $\theta$ сходимость и единственная точка минимума предела. Достаточные условия (Вальд): непрерывность $\ln p(x\mid\theta)$ по $\theta$, ограниченное замкнутое множество параметров и $E_{p^*}\big(\sup_\theta|\ln p(x\mid\theta)|\big)<\infty$.
 
 <p class="hn-ref"><a href="../mle-consistency/#rem-regularity">зам. 5.3 в главе</a></p>
 
@@ -2709,7 +4506,152 @@ $$
 
 <div class="tq stub"><span class="tq-id">16.1</span><span class="tq-t">Модель SIR — <a href="#q-5-1">тот же вопрос, что 5.1</a></span></div>
 
-<div class="tq stub"><span class="tq-id">16.2</span><span class="tq-t">Метод Гиббса</span><span class="tq-c"><a class="tk-ch" href="../mcmc/" title="MCMC: Метрополис–Гастингс и Гиббс">гл. 15</a></span></div>
+<details class="tq has-card" id="q-16-2" open markdown="1"><summary><span class="tq-id">16.2</span><span class="tq-t">Метод Гиббса</span></summary>
+
+<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">Метод Гиббса.</p></div>
+
+<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>7 пунктов</span></summary>
+
+<div class="hn-list" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-n">1</span><span class="hn-t">Постановка: компоненты и полные условные</span></summary>
+
+Нужна выборка из распределения $\pi$ на векторах из $p$ компонент, $\boldsymbol x=(x^1,\dots,x^p)$ (верхний индекс — номер компоненты); $\boldsymbol x^{-k}$ — все компоненты, кроме $k$-й. **Полное условное распределение** $\pi(x^k\mid\boldsymbol x^{-k})$ — это $\pi$ при закреплённых остальных компонентах.
+
+Метод нужен, когда совместное $\pi$ сложное, а одномерные полные условные — стандартные распределения, из которых умеем разыгрывать.
+
+<p class="hn-ref"><a href="../mcmc/#def-gibbs">разд. 6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">2</span><span class="hn-t">Алгоритм</span></summary>
+
+Идея: двигаться по одной координате за раз, остальные держать фиксированными. Из начальной точки $\boldsymbol x_0$ на шаге $i$ (нижний индекс — номер шага) обновляем компоненты по очереди, каждую — из её полного условного. Обновление на месте: при выборе $k$-й компоненты первые $k-1$ уже новые.
+
+$$
+\begin{aligned}
+X_{i+1}^1&\sim\pi(\cdot\mid x_i^2,\dots,x_i^p),\\
+X_{i+1}^k&\sim\pi(\cdot\mid x_{i+1}^1,\dots,x_{i+1}^{k-1},x_i^{k+1},\dots,x_i^p),\\
+X_{i+1}^p&\sim\pi(\cdot\mid x_{i+1}^1,\dots,x_{i+1}^{p-1}).
+\end{aligned}
+$$
+
+Один проход по всем $k$ — один шаг цепи.
+
+<p class="hn-ref"><a href="../mcmc/#gibbs-indices">разд. 6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">3</span><span class="hn-t">Гиббс — частный случай Метрополиса–Гастингса</span></summary>
+
+Обновление $k$-й компоненты — шаг MH, в котором предложение меняет только $x^k$ и берёт её из полного условного. В MH переход $x\to y$ принимается с вероятностью $A=\min\Big\{1,\dfrac{q(y\to x)\,\pi(y)}{q(x\to y)\,\pi(x)}\Big\}$; здесь $x=(x^k,\boldsymbol x^{-k})$, $y=\big((x^k)',\boldsymbol x^{-k}\big)$, $q(x\to y)=\pi\big((x^k)'\mid\boldsymbol x^{-k}\big)$, $q(y\to x)=\pi\big(x^k\mid\boldsymbol x^{-k}\big)$.
+
+Разложим $\pi(x^k,\boldsymbol x^{-k})=\pi(x^k\mid\boldsymbol x^{-k})\,\pi(\boldsymbol x^{-k})$; остальные компоненты у старой и новой точки общие. В вероятности принятия все множители сокращаются:
+
+$$
+A=\frac{\pi(x^k\mid\boldsymbol x^{-k})\,\pi\big((x^k)'\mid\boldsymbol x^{-k}\big)\,\pi(\boldsymbol x^{-k})}{\pi\big((x^k)'\mid\boldsymbol x^{-k}\big)\,\pi(x^k\mid\boldsymbol x^{-k})\,\pi(\boldsymbol x^{-k})}=1 .
+$$
+
+Предложение уже распределено как надо и принимается всегда.
+
+<p class="hn-ref"><a href="../mcmc/#thm-gibbs-mh">разд. 6, гиббс — частный случай Метрополиса–Гастингса в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">4</span><span class="hn-t">Почему $\pi$ стационарно</span></summary>
+
+Пусть $T_k$ — обновление $k$-й компоненты. Оно сохраняет $\pi$: если $\boldsymbol x\sim\pi$, то $\boldsymbol x^{-k}\sim\pi(\boldsymbol x^{-k})$, а новое $(x^k)'\sim\pi(\cdot\mid\boldsymbol x^{-k})$, поэтому пара $\big((x^k)',\boldsymbol x^{-k}\big)$ распределена как $\pi(\cdot\mid\boldsymbol x^{-k})\,\pi(\boldsymbol x^{-k})=\pi$.
+
+Проход — композиция $T_1,\dots,T_p$: после каждого $T_k$ вектор снова $\sim\pi$, значит, и после $T_p$. Детального баланса у прохода в общем случае нет, но стационарность есть.
+
+<p class="hn-ref"><a href="../mcmc/#gibbs-preserves">разд. 6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">5</span><span class="hn-t">Пример: двумерное нормальное</span></summary>
+
+Средние 0, дисперсии 1, корреляция $r$:
+
+$$
+\pi(x^1,x^2)\propto\exp\Big(-\frac{(x^1)^2-2rx^1x^2+(x^2)^2}{2(1-r^2)}\Big).
+$$
+
+При закреплённом $x^2$ от $x^1$ зависит только первая часть; выделяем полный квадрат $(x^1)^2-2rx^1x^2=(x^1-rx^2)^2-r^2(x^2)^2$, и как функция $x^1$ плотность $\propto\exp\big(-\frac{(x^1-rx^2)^2}{2(1-r^2)}\big)$, то есть $x^1\mid x^2\sim\mathcal N(rx^2,\,1-r^2)$ и симметрично $x^2\mid x^1\sim\mathcal N(rx^1,\,1-r^2)$. Гиббс чередует эти два розыгрыша.
+
+<p class="hn-ref"><a href="../mcmc/#ex-gibbs-normal">разд. 6, пример: двумерное нормальное в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">6</span><span class="hn-t">Скорость перемешивания в этом примере</span></summary>
+
+Подставим второе обновление в первое: $x_{i+1}^1=r\,x_i^2+\sqrt{1-r^2}\,\xi$ и $x_i^2=r\,x_i^1+\sqrt{1-r^2}\,\xi'$ ($\xi,\xi'$ — независимые стандартные нормальные), откуда $x_{i+1}^1=r^2x_i^1+{}$шум с дисперсией $r^2(1-r^2)+(1-r^2)=1-r^4$. Первые компоненты образуют AR(1) с коэффициентом $r^2$.
+
+AR(1) с коэффициентом $a$ — цепь, где следующее значение равно $a\cdot{}$текущее плюс независимый шум; при стационарной дисперсии 1 для неё $\sigma^2=\frac{1+a}{1-a}$ (вопрос 12.2). При $r^2=0{,}8$ получаем $\sigma^2=\frac{1{,}8}{0{,}2}=9$, и 1000 проходов стоят около $1000/9\approx111$ независимых значений. Чем сильнее корреляция компонент, тем медленнее цепь: линии уровня плотности — вытянутые эллипсы, а шаги идут вдоль осей.
+
+<p class="hn-ref"><a href="../mcmc/#ex-gibbs-ar1">разд. 6 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-n">7</span><span class="hn-t">Пример: гемоглобин</span></summary>
+
+Четыре измерения гемоглобина — независимые $\mathcal N(\theta,\sigma^2)$ с неизвестными $\theta,\sigma^2$; нужно совместное апостериорное. Данные $\boldsymbol y=(120,127,116,125)$, $n=4$, $\bar y=122$, $\sum_i(y_i-\bar y)^2=74$; априорная плотность $\propto1/\sigma^2$. Совместное апостериорное $\propto(\sigma^2)^{-(n/2+1)}\exp\big(-\sum_i(y_i-\theta)^2/(2\sigma^2)\big)$. Полные условные — стандартные:
+
+$$
+\theta\mid\sigma^2,\boldsymbol y\sim\mathcal N\big(\bar y,\sigma^2/n\big)=\mathcal N\big(122,\sigma^2/4\big),\qquad
+\sigma^2\mid\theta,\boldsymbol y\sim\text{Inv-}\chi^2(n,v_\theta),
+$$
+
+где $\text{Inv-}\chi^2(n,v)$ — масштабированное обратное $\chi^2$ с $n$ степенями свободы и масштабом $v$, $v_\theta=\frac1n\sum_i(y_i-\theta)^2=\frac{74+4(122-\theta)^2}{4}$. Гиббс чередует эти два розыгрыша. Проверка: краевое $\theta\mid\boldsymbol y$ известно точно — Стьюдент $t_3$ со сдвигом $122$ и квадратом масштаба $6{,}17=s^2/n=\frac{74/3}{4}$ (дисперсия $3\cdot6{,}17\approx18{,}5$); выход Гиббса должен давать такие же среднее и дисперсию $\theta$.
+
+<p class="hn-ref"><a href="../mcmc/#ex-gibbs-hemoglobin">разд. 6, пример: гемоглобин в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
+
+<div class="hn-list more" markdown="1">
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Точность оценки по выходу Гиббса</span></summary>
+
+Выход Гиббса — зависимая выборка: дисперсия среднего $\sigma^2/n$ оценивается методом групп, а число независимых значений — через ESS (вопрос 12.2).
+
+<p class="hn-ref"><a href="../mcmc/#def-ess">разд. 5 в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Старт и сходимость</span></summary>
+
+Цепь стартует в произвольной точке, и первые значения смещены, пока она не забыла старт; $\pi$ даёт только стационарность, а сходимость из любого старта требует ещё условий предельной теоремы (неразложимость и т. п.).
+
+<p class="hn-ref"><a href="../mcmc/#conv-conditions">разд. 2, когда цепь сходится в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Гиббс и Метрополис–Гастингса</span></summary>
+
+У Гиббса нет настраиваемого шага и нет отказов (обновление принимается всегда); у MH нужно подбирать предложение $q$ и считать отношение $\pi(y)/\pi(x)$. Но Гиббс требует умения разыгрывать полные условные.
+
+<p class="hn-ref"><a href="../mcmc/#thm-gibbs-mh">разд. 6, гиббс — частный случай Метрополиса–Гастингса в главе</a></p>
+
+</details>
+
+<details class="hn" markdown="1"><summary><span class="hn-t">Сильная корреляция замедляет Гиббс</span></summary>
+
+Коэффициент AR(1) равен $r^2$, и при $r^2\to1$ получаем $\sigma^2=\frac{1+r^2}{1-r^2}\to\infty$: число независимых значений на проход падает к нулю.
+
+<p class="hn-ref"><a href="../mcmc/#ex-gibbs-ar1">разд. 6 в главе</a></p>
+
+</details>
+
+</div>
+
+</details>
+
+</details>
 
 ## Источники
 
