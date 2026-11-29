@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.2 (static): the posterior mean as a precision-weighted average, one reading.
+     Top: number line 110…150 with μ = 140 (f-a), y = 120 (f-b), M = 124 (answer ring f-ans); the segment y→μ is split at M
+     into |y − M| : |M − μ| = 4 : 16 = 1 : 4, inverse to the precisions 0,04 : 0,01.
+     Bottom: precision bars to scale: 1/σ² (f-b), 1/τ² (f-a), and 1/U² as the two stacked.
+     Every number is computed here from μ, τ², σ², y. Style «Роли», kit/fig.css. -->
+<style>.fd{opacity:.35}</style>
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<script>
+const fx=(x,d)=>(+x).toFixed(d).replace('.',',').replace('-','−');
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ωȳỹ]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+const T=(x,y,s,cls='',anc='start')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+
+// ---- data
+const mu=140,tau2=100,s2=25,y=120;
+const pS=1/s2,pT=1/tau2,pU=pS+pT,U2=1/pU,w=pS/pU,M=w*y+(1-w)*mu;
+const dY=Math.abs(M-y),dM=Math.abs(mu-M);
+const g=(a,b)=>b?g(b,a%b):a,gg=g(Math.round(dY),Math.round(dM));
+
+// ---- number line
+const W=400,x0=36,w0=328,a=110,b=150,X=t=>x0+(t-a)/(b-a)*w0,yl=68;
+let s='';
+s+=T(X(y),22,'показание','f-sm f-b','middle')+T(X(y),44,mt(`y = ${y}`),'f-m f-b','middle');
+s+=T(X(mu),22,'априорное среднее','f-sm f-a','middle')+T(X(mu),44,mt(`μ = ${mu}`),'f-m f-a','middle');
+s+=`<line class="f-axis" x1="${x0}" x2="${x0+w0}" y1="${yl}" y2="${yl}"/>`;
+for(let t=a;t<=b;t+=5)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${yl-3}" y2="${yl+3}"/>`;
+s+=T(X(a),yl+18,a,'f-sm f-num','middle')+T(X(b),yl+18,b,'f-sm f-num','middle');
+s+=`<circle class="f-b f-obs" cx="${X(y)}" cy="${yl}" r="5"/><circle class="f-a f-obs" cx="${X(mu)}" cy="${yl}" r="5"/>`;
+s+=`<circle class="f-ans" cx="${X(M)}" cy="${yl}" r="6.5"/>`+T(X(M),yl+22,mt(`M = ${f(M,2)}`),'f-m f-hi','middle');
+// split bracket y → M → μ
+const yb=yl+42,tk=(x)=>`<line class="f-axis" x1="${x}" x2="${x}" y1="${yb-5}" y2="${yb+5}"/>`;
+s+=`<line class="f-b f-edge" x1="${X(y)}" x2="${X(M)}" y1="${yb}" y2="${yb}" style="stroke-width:2.5px"/>`;
+s+=`<line class="f-a f-edge" x1="${X(M)}" x2="${X(mu)}" y1="${yb}" y2="${yb}" style="stroke-width:2.5px"/>`;
+s+=tk(X(y))+tk(X(M))+tk(X(mu));
+s+=T((X(y)+X(M))/2,yb+18,f(dY,2),'f-st f-num','middle')+T((X(M)+X(mu))/2,yb+18,f(dM,2),'f-st f-num','middle');
+s+=T(X(mu)+12,yb+4,`${f(dY,2)} : ${f(dM,2)} = ${Math.round(dY/gg)} : ${Math.round(dM/gg)}`,'f-lb f-num');
+
+// ---- precision bars, to scale
+const xb=70,pmax=.05,wb=290,B=p=>p/pmax*wb,y1=176,bh=20,gap=30;
+s+=T(xb,y1-12,'точность = 1 / дисперсия','f-lb');
+const row=(i,lab,parts,val)=>{const yy=y1+i*gap;let r=T(xb-8,yy+15,mt(lab),'f-m','end'),xx=xb;
+ for(const [p,cls,txt] of parts){r+=`<rect class="${cls} f-given" x="${xx}" y="${yy}" width="${B(p)}" height="${bh}"/><rect class="${cls} f-edge" x="${xx}" y="${yy}" width="${B(p)}" height="${bh}"/>`;
+  if(txt)r+=T(xx+B(p)/2,yy+15,txt,'f-m f-num','middle');xx+=B(p)}
+ return r+T(xx+6,yy+14,val,'f-num f-st')};
+s+=row(0,'1/σ²',[[pS,'f-b']],fx(pS,2));
+s+=row(1,'1/τ²',[[pT,'f-a']],fx(pT,2));
+s+=row(2,'1/U²',[[pS,'f-b',mt(`w = ${f(w,2)}`)],[pT,'f-a',mt(f(1-w,2))]],fx(pU,2));
+const ya=y1+3*gap-4;
+s+=`<line class="f-axis" x1="${xb}" x2="${xb+wb}" y1="${ya}" y2="${ya}"/>`;
+for(let p=0;p<=pmax+1e-9;p+=.01)s+=`<line class="f-axis" x1="${xb+B(p)}" x2="${xb+B(p)}" y1="${ya}" y2="${ya+3}"/>`+T(xb+B(p),ya+16,p?fx(p,2):'0','f-sm f-num','middle');
+document.getElementById('fig').innerHTML=svg(W,ya+22,s);
+
+document.getElementById('side').innerHTML=
+ `<p class="f-ttl">Вес — по точности</p>`+
+ `<b>Точности складываются:</b> 1/<i>U</i>² = 1/σ² + 1/τ² = ${fx(pS,2)} + ${fx(pT,2)} = ${fx(pU,2)}, поэтому <i>U</i>² = ${f(U2,2)}.<br><br>`+
+ `Вес показания <i>w</i> = ${fx(pS,2)} / ${fx(pU,2)} = <b>${f(w,2)}</b>, вес априорного среднего ${f(1-w,2)}.<br><br>`+
+ `<i>M</i> = ${f(w,2)}·${y} + ${f(1-w,2)}·${mu} = <b>${f(M,2)}</b>. Точка <i>M</i> делит отрезок от <i>y</i> до μ в отношении `+
+ `${Math.round(dY/gg)} : ${Math.round(dM/gg)}, обратном отношению точностей ${fx(pS,2)} : ${fx(pT,2)}.`;
+</script>

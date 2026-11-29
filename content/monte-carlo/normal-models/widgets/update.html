@@ -1,92 +1,96 @@
-<!-- Fig 1.1: Normal–Normal model with one observation, step by step on one axis (g/L).
-     Running example: haemoglobin θ of one patient, population prior N(140, 10²), device noise σ = 5, one reading y = 120.
-     All numbers are computed here from these five inputs. -->
-<meta charset="utf-8">
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.1 (stepper, 5 steps): one reading of hemoglobin, normal prior × normal likelihood → normal posterior,
+     then the marginal likelihood of the reading and the posterior predictive. One panel, one axis 90…180 г/л for θ and y.
+     Prior θ ~ N(140; 100) f-a (tint + edge) · reading y = 120 and likelihood N(120; θ, 25) f-b · posterior N(124; 20) ink thick ·
+     marginal likelihood N(y; 140, 125) and predictive N(124; 45) f-hi (a distribution of a new reading, the asked answer).
+     Earlier curves stay, faded to .35, from step 4 on. Every number is computed here from μ, τ², σ², y.
+     Style «Роли», kit/fig.css. -->
 <style>
-.w{font-family:var(--font-sans)}
-.top{display:flex;align-items:center;gap:6px;margin:0 0 14px}
-.top button{font:13px var(--font-sans);height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);cursor:pointer}
-.top button:disabled{opacity:.35;cursor:default}
-.top span{font-size:12px;color:var(--muted-foreground);margin-left:6px}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:start}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg .ax{stroke:var(--border)}
-svg [data-s]{transition:opacity .8s ease}
-.txt{padding:9px 6px 9px 0;border-top:1px solid var(--border);font-size:13px;line-height:1.5;color:var(--subtle-foreground);cursor:pointer;display:grid;grid-template-columns:22px 1fr;gap:8px}
-.txt:first-child{border-top:0;padding-top:0}
-.txt .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px}
-.txt b{display:block;color:inherit}
-.txt .d{display:none}
-.txt.done{color:var(--muted-foreground)}
-.txt.on{color:var(--foreground)}
-.txt.on .d{display:block}
-.txt.on .n{background:var(--brand);border-color:var(--brand);color:var(--background)}
-.txt.on b{color:var(--brand)}
+.thk{stroke-width:2.5px}
+.fd{opacity:.35}
 </style>
-<div class="w">
-<div class="top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span id="cnt"></span></div>
-<div class="g"><svg id="fig" width="420" height="250" viewBox="0 0 420 250"></svg><div id="steps"></div></div>
-</div>
+<div id="root"></div>
 <script>
-const f=(x,d=2)=>x.toFixed(d).replace('.',',');
+const fx=(x,d)=>(+x).toFixed(d).replace('.',',').replace('-','−');
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+// math text for SVG: Latin and Greek letters italic, everything else upright; _{x} is a subscript
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ωȳỹ]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
 const N=(x,m,v)=>Math.exp(-((x-m)**2)/(2*v))/Math.sqrt(2*Math.PI*v);
-const mu=140,tau=10,sig=5,y=120;
-const pP=1/tau**2,pD=1/sig**2,U2=1/(pP+pD),M=U2*(y*pD+mu*pP),w=pD/(pP+pD);
-const eV=sig**2+tau**2,ev=N(y,mu,eV),qV=sig**2+U2;
-const S=[
- {t:'Априорное θ ~ N(μ, τ²)',d:`До измерения известно только, что в популяции гемоглобин около μ = ${mu} г/л с разбросом τ = ${tau}.`},
- {t:'Краевое правдоподобие p(y)',d:`Что покажет прибор, пока θ неизвестна: y = θ + ε, сумма двух независимых нормальных, N(${mu}, ${sig}² + ${tau}² = ${eV}), с. о. ${f(Math.sqrt(eV),1)}. Прибор показал y = ${y}; p(y) = ${f(ev,4)}.`},
- {t:'Правдоподобие N(y; θ, σ²)',d:`Плотность показания ${y} при каждом θ. Как функция θ это колокол с центром ${y} и шириной σ = ${sig}: прибор точнее, чем разброс по популяции.`},
- {t:'Апостериорное N(M, U²)',d:`Точности складываются: 1/${sig**2} + 1/${tau**2} = ${f(pP+pD,2)}, U² = ${f(U2,0)}, U = ${f(Math.sqrt(U2),2)}. M = ${f(w,1)}·${y} + ${f(1-w,1)}·${mu} = ${f(M,0)}: ближе к измерению, у него точность в ${f(pD/pP,0)} раза выше.`},
- {t:'Предсказательное для ỹ',d:`Следующее показание: ỹ = θ + ε̃, N(${f(M,0)}, ${sig**2} + ${f(U2,0)} = ${f(qV,0)}), с. о. ${f(Math.sqrt(qV),2)}: шум прибора плюс оставшаяся неуверенность в θ.`}];
-let k=0,timer=null;window.stepperBusy=false;
-const $=id=>document.getElementById(id);
-const W=420,H=250,L=40,R=10,T=12,B=34,x0=88,x1=176,y1=0.1;
-const X=x=>L+(W-L-R)*(x-x0)/(x1-x0),Y=v=>T+(H-T-B)*(1-v/y1);
-const path=fn=>{let d='';for(let i=0;i<=300;i++){const x=x0+(x1-x0)*i/300;d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y(fn(x)).toFixed(1)}return d};
-function fig(){
- const o=(a,b=99)=>k>=a&&k<=b?1:k>b?.25:0;
- let s=`<line class="ax" x1="${L}" y1="${Y(0)}" x2="${W-R}" y2="${Y(0)}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${Y(0)}"/>`;
- [90,100,110,120,130,140,150,160,170].forEach(v=>s+=`<text x="${X(v)}" y="${Y(0)+14}" text-anchor="middle">${v}</text>`);
- [0,0.05,0.1].forEach(v=>s+=`<text x="${L-5}" y="${Y(v)+4}" text-anchor="end">${f(v,2)}</text>`);
- s+=`<text x="${W-R}" y="${H-3}" text-anchor="end" fill="var(--subtle-foreground)">θ или показание y, г/л</text>`;
- // observed reading
- s+=`<line data-s x1="${X(y)}" y1="${T}" x2="${X(y)}" y2="${Y(0)}" stroke="var(--warning)" stroke-dasharray="3 3" opacity="${k>=1?1:0}"/>`;
- s+=`<text data-s x="${X(y)}" y="${T+8}" text-anchor="middle" fill="var(--warning)" font-weight="600" opacity="${k>=1?1:0}">y = ${y}</text>`;
- // prior
- s+=`<path d="${path(x=>N(x,mu,tau**2))}" fill="none" stroke="var(--chart-2)" stroke-width="2.2"/>`;
- s+=`<text x="${X(mu+7)}" y="${Y(N(mu,mu,tau**2))-4}" fill="var(--chart-2)">априорное</text>`;
- // evidence (prior predictive of y)
- s+=`<path data-s d="${path(x=>N(x,mu,eV))}" fill="none" stroke="var(--chart-3)" stroke-width="1.8" stroke-dasharray="6 3" opacity="${o(1,1)}"/>`;
- s+=`<circle data-s cx="${X(y)}" cy="${Y(ev)}" r="3.5" fill="var(--chart-3)" opacity="${o(1,1)}"/>`;
- s+=`<text data-s x="${X(153)}" y="${Y(N(153,mu,eV))-6}" fill="var(--chart-3)" opacity="${o(1,1)}">p(y): N(${mu}, ${eV})</text>`;
- // likelihood
- s+=`<path data-s d="${path(x=>N(y,x,sig**2))}" fill="none" stroke="var(--chart-4)" stroke-width="2" stroke-dasharray="5 3" opacity="${o(2)}"/>`;
- s+=`<text data-s x="${X(y)-8}" y="${Y(N(0,0,sig**2))-4}" text-anchor="end" fill="var(--chart-4)" opacity="${o(2,2)}">правдоподобие</text>`;
- // posterior
- s+=`<path data-s d="${path(x=>N(x,M,U2))}" fill="none" stroke="var(--chart-1)" stroke-width="2.6" opacity="${o(3)}"/>`;
- s+=`<line data-s x1="${X(M)}" y1="${Y(N(M,M,U2))}" x2="${X(M)}" y2="${Y(0)}" stroke="var(--chart-1)" stroke-dasharray="3 3" opacity="${o(3)}"/>`;
- s+=`<text data-s x="${X(M)+8}" y="${Y(N(M,M,U2))+4}" fill="var(--chart-1)" opacity="${k>=3?1:0}">апостериорное, M = ${f(M,0)}</text>`;
- // posterior predictive
- s+=`<path data-s d="${path(x=>N(x,M,qV))}" fill="none" stroke="var(--chart-5)" stroke-width="2" opacity="${o(4)}"/>`;
- s+=`<text data-s x="${X(M+10)}" y="${Y(N(M+10,M,qV))-4}" fill="var(--chart-5)" opacity="${o(4)}">ỹ: N(${f(M,0)}, ${f(qV,0)})</text>`;
- return s;
-}
-const list=()=>S.map((s,i)=>`<div class="txt ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><b>${s.t}</b><span class="d">${s.d}</span></span></div>`).join('');
-function chrome(){$('steps').innerHTML=list();$('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`}
-function draw(){$('fig').innerHTML=fig();chrome()}
-function go(i){
- clearTimeout(timer);i=Math.max(0,Math.min(S.length-1,i));const fwd=i==k+1;
- if(fwd){ // fade the new curves in: keep the old nodes, switch their opacities so the CSS transition runs
-  draw();k=i;const old=$('fig');window.stepperBusy=true;
-  requestAnimationFrame(()=>{const t=new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${fig()}</svg>`,'image/svg+xml');
-   const nodes=[...t.documentElement.children],cur=[...old.children];
-   if(nodes.length===cur.length)nodes.forEach((n,j)=>{const op=n.getAttribute('opacity');if(op!==null)cur[j].setAttribute('opacity',op)});else old.innerHTML=fig();
-   chrome();timer=setTimeout(()=>{window.stepperBusy=false},900)});
-  return;
+const root=document.getElementById('root');
+
+// ---- data and model
+const mu=140,tau2=100,s2=25,y=120;
+const prec=1/s2+1/tau2,U2=1/prec,U=Math.sqrt(U2),w=(1/s2)/prec,M=w*y+(1-w)*mu;
+const vMarg=tau2+s2,pY=N(y,mu,vMarg);              // marginal likelihood p(y) = N(y; μ, τ² + σ²)
+const vPred=U2+s2,sdPred=Math.sqrt(vPred);         // predictive N(ỹ; M, U² + σ²)
+const prior=t=>N(t,mu,tau2),lik=t=>N(y,t,s2),post=t=>N(t,M,U2),marg=t=>N(t,mu,vMarg),pred=t=>N(t,M,vPred);
+
+// ---- geometry: one panel
+const W=400,x0=48,w0=330,a=90,b=180,yT=14,ph=220,base=yT+ph,H=base+40,ymax=.095;
+const X=t=>x0+(t-a)/(b-a)*w0,Y=v=>base-v/ymax*ph;
+const line=(fn,m=360)=>{let d='';for(let i=0;i<=m;i++){const t=a+(b-a)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(fn(t)).toFixed(2)}return d};
+const area=fn=>line(fn)+`L${X(b)} ${base}L${X(a)} ${base}Z`;
+const T=(x,yy,s,cls='',anc='start')=>`<text class="${cls}" x="${x.toFixed(1)}" y="${yy.toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+function fig(n){
+ let s='';
+ for(const v of [.02,.04,.06,.08])s+=`<line class="f-guide" x1="${x0}" x2="${x0+w0}" y1="${Y(v)}" y2="${Y(v)}" opacity=".5"/>`;
+ for(const v of [0,.02,.04,.06,.08])s+=T(x0-6,Y(v)+4,v?fx(v,2):'0','f-sm f-num','end');
+ s+=T(x0+4,yT+2,'плотность','f-sm');
+ const fd=n>=4?' fd':'';
+ if(n>=1){s+=`<g class="${fd}"><path class="f-a f-given" d="${area(prior)}"/><path class="f-a f-edge" d="${line(prior)}"/>`+
+   T(X(mu),Y(prior(mu))-7,'априорное','f-sm f-a','middle')+`</g>`;}
+ if(n>=2){s+=`<g class="${fd}"><path class="f-b f-edge thk" d="${line(lik)}"/>`+T(X(116)-5,Y(lik(116))+4,'правдоподобие','f-sm f-b','end')+`</g>`;}
+ if(n>=3){s+=`<g class="${fd}"><line class="f-guide" x1="${X(M)}" x2="${X(M)}" y1="${base}" y2="${Y(post(M))}"/>`+
+   `<path class="f-ink f-edge thk" d="${line(post)}"/>`+T(X(M),Y(post(M))-7,mt(`M = ${f(M,2)}`),'f-m','middle')+
+   T(X(128.5)+4,Y(post(128.5))+2,'апостериорное','f-sm')+`</g>`;}
+ if(n>=4){
+  s+=`<g class="${n>=5?'fd':''}"><path class="f-hi f-edge thk" d="${line(marg)}"/>`+
+   T(X(151),Y(marg(151))-12,'краевое','f-sm f-hi')+T(X(151),Y(marg(151))-12+13,'правдоподобие','f-sm f-hi')+`</g>`;
+  if(n==4){
+   s+=`<line class="f-ans" x1="${X(y)}" x2="${X(y)}" y1="${base}" y2="${Y(pY)}"/>`;
+   s+=`<line class="f-guide" x1="${X(y)-3}" x2="${X(105.5)}" y1="${Y(pY)}" y2="${Y(.026)}"/>`;
+   s+=T(X(92),Y(.03),mt(`p(${y})`),'f-m f-hi')+T(X(92),Y(.03)+16,mt(`≈ ${f(pY,4)}`),'f-m f-hi');
+  }
  }
- k=i;window.stepperBusy=false;draw();
+ if(n>=5){
+  s+=`<path class="f-hi f-edge thk" d="${line(pred)}"/>`;
+  s+=`<line class="f-guide" x1="${X(M-sdPred)}" x2="${X(M+sdPred)}" y1="${Y(pred(M+sdPred))}" y2="${Y(pred(M+sdPred))}"/>`;
+  s+=T(X(M+sdPred)+5,Y(pred(M+sdPred))+4,`± ${fx(sdPred,2)}`,'f-sm f-hi f-num');
+  s+=`<line class="f-guide" x1="${X(111)}" x2="${X(118.5)}" y1="${Y(.0675)}" y2="${Y(pred(118.5))}"/>`;
+  s+=T(X(111)+2,Y(.0675)-5,'предсказательное','f-sm f-hi','end');
+ }
+ // axis, ticks
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w0}" y1="${base}" y2="${base}"/><line class="f-axis" x1="${x0}" x2="${x0}" y1="${yT}" y2="${base}"/>`;
+ for(let t=a;t<=b;t+=10)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${base}" y2="${base+3}"/>`+(n>=2&&t==y?'':T(X(t),base+16,t,'f-sm f-num','middle'));
+ s+=T(x0+w0,base+34,`${mt('θ, y')}<tspan class="f-lb" style="font:11px var(--font-sans)">, г/л</tspan>`,'f-m','end');
+ if(n>=2){s+=`<circle class="f-b f-obs" cx="${X(y)}" cy="${base}" r="4"/>`+T(X(y),base+18,mt(`y = ${y}`),'f-m f-b','middle');}
+ return svg(W,H,s);
 }
+
+const S=[
+ {t:'Априорное',d:`До измерения: θ ~ 𝒩(${mu}; ${tau2}), то есть среднее μ = ${mu} и разброс τ = ${Math.sqrt(tau2)} г/л.`},
+ {t:'Правдоподобие',d:`Прибор показал <b><i>y</i> = ${y}</b> (точка на оси). Его ошибка σ = ${Math.sqrt(s2)}: <i>y</i> | θ ~ 𝒩(θ; ${s2}). `+
+   `Кривая — правдоподобие 𝒩(${y}; θ, ${s2}) как функция θ: насколько каждое θ объясняет показание.`},
+ {t:'Апостериорное',d:`Произведение двух кривых, нормированное к площади 1: θ | <i>y</i> ~ 𝒩(${f(M,2)}; ${f(U2,2)}). `+
+   `Центр <b><i>M</i> = ${f(M,2)}</b> лежит между ${y} и ${mu}, ближе к показанию. `+
+   `Кривая уже обеих: <i>U</i> ≈ ${fx(U,2)} < σ = ${Math.sqrt(s2)} < τ = ${Math.sqrt(tau2)}.`},
+ {t:'Краевое правдоподобие',d:`Плотность показания до того, как θ известно: <i>y</i> ~ 𝒩(${mu}; ${vMarg}), дисперсия τ² + σ² = ${tau2} + ${s2}. `+
+   `Её значение в точке <i>y</i> = ${y} — высота отрезка: <b><i>p</i>(${y}) ≈ ${f(pY,4)}</b>.`},
+ {t:'Предсказательное',d:`Следующее показание <i>ỹ</i> того же пациента: <i>ỹ</i> | <i>y</i> ~ 𝒩(${f(M,2)}; ${f(vPred,2)}), `+
+   `дисперсия <i>U</i>² + σ² = ${f(U2,2)} + ${s2}. Стандартное отклонение <b>${fx(sdPred,2)}</b>: шире апостериорного, потому что к незнанию θ добавляется ошибка прибора.`}];
+
+// ---- stepper (no animation)
+root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+function draw(){
+ $('fig').innerHTML=fig(k+1);
+ $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+ $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+}
+const go=i=>{k=Math.max(0,Math.min(S.length-1,i));draw()};
 $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
 let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}

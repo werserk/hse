@@ -1,89 +1,111 @@
+<!doctype html><meta charset="utf-8">
 <!-- Static plots of the normal-models konspekt; the figure is chosen by data-mode on the iframe.
-     Every number is computed here from the running-example data, never typed by hand. -->
-<meta charset="utf-8">
+     limits  (Рис. 2.2): two panels on one θ axis. а: n = 4, ȳ = 122, τ = 3, 5, 10, ∞ → posterior means move from μ to ȳ;
+             б: τ = 10, ȳ = 122, n = 1, 4, 16, 64 → posterior shrinks onto N(ȳ; σ²/n) (dashed). Posteriors ink thick.
+     invchi2 (Рис. 3.1): known θ, unknown σ²: prior Inv-χ²(4; 25) f-a, likelihood (σ²)^(−n/2) exp(−n v/(2σ²)) rescaled to area 1
+             f-b, posterior Inv-χ²(9; 22,2) ink thick with mode and mean.
+     Every number is computed here from the data. Style «Роли», kit/fig.css. -->
 <style>
-*{box-sizing:border-box}
-.w{font-family:var(--font-sans);color:var(--foreground)}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:start}
-.side{border-left:2px solid var(--border);padding-left:14px;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
-.side b{color:var(--foreground)}
-.ttl{font-size:14px;font-weight:600;color:var(--foreground);margin:0 0 6px}
-.note{font-size:12px;line-height:1.5;color:var(--muted-foreground);margin-top:4px}
-.row{display:flex;gap:30px;flex-wrap:wrap;align-items:flex-start}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg .ax{stroke:var(--border)}
-.lg{display:flex;flex-direction:column;gap:3px;margin:8px 0;font:12px var(--font-mono);color:var(--muted-foreground)}
-.sw{display:inline-block;width:14px;height:3px;vertical-align:3px;margin-right:6px}
-.mono{font-family:var(--font-mono)}
-.ar{display:inline-block;transform:translateY(-0.12em);font-family:var(--font-sans,sans-serif)}
-.pad{padding-bottom:14px}
-.bars{display:grid;grid-template-columns:52px 210px auto;column-gap:10px;row-gap:7px;align-items:center;font-size:12px;margin-top:4px}
-.bars .l{font:12px var(--font-mono);color:var(--muted-foreground);text-align:right}
-.bars .b{display:flex;height:16px;border-radius:3px;overflow:hidden}
-.bars .v{font:12px var(--font-mono);color:var(--muted-foreground)}
-.bars .h{font-size:11px;color:var(--subtle-foreground)}
+.thk{stroke-width:2.5px}
+.dsh{stroke-dasharray:5 4}
+.pn{border-left:0;padding-left:0;margin-top:6px}
 </style>
-<div class="w" id="fig"></div>
+<div id="root"></div>
 <script>
 const mode=(window.frameElement&&window.frameElement.dataset.mode)||'limits';
-const $=id=>document.getElementById(id);
-function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
+const fx=(x,d)=>(+x).toFixed(d).replace('.',',').replace('-','−');
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ωȳỹ]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+const T=(x,y,s,cls='',anc='start')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
 const N=(x,m,v)=>Math.exp(-((x-m)**2)/(2*v))/Math.sqrt(2*Math.PI*v);
-const invg=(x,a,b)=>x<=0?0:Math.exp(a*Math.log(b)-lgam(a)-(a+1)*Math.log(x)-b/x); // Inv-Gamma(a, b)
-const ichi=(x,nu,s2)=>invg(x,nu/2,nu*s2/2);                                         // scaled Inv-χ²(ν, s²)
-const f=(x,d=2)=>x.toFixed(d).replace('.',',');
-const C=i=>`var(--chart-${i})`,AR='<span class="ar">→</span>';
-function frame(W,H,o){
- const L=o.L??38,R=o.R??10,T=o.T??8,B=o.B??34;
- const X=x=>L+(W-L-R)*(x-o.x0)/(o.x1-o.x0),Y=y=>T+(H-T-B)*(1-(y-o.y0)/(o.y1-o.y0));
- let s=`<line class="ax" x1="${L}" y1="${Y(o.y0)}" x2="${W-R}" y2="${Y(o.y0)}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${Y(o.y0)}"/>`;
- (o.xt||[]).forEach(v=>s+=`<text x="${X(v)}" y="${Y(o.y0)+14}" text-anchor="middle">${String(v).replace('.',',')}</text>`);
- (o.yt||[]).forEach(v=>s+=`<text x="${L-5}" y="${Y(v)+4}" text-anchor="end">${String(v).replace('.',',')}</text>`);
- if(o.xl)s+=`<text x="${W-R}" y="${H-3}" text-anchor="end" fill="var(--subtle-foreground)">${o.xl}</text>`;
- return {X,Y,s,L,R,T,B,W,H,cid:`c${W}${H}${L}`,clip:`<clipPath id="c${W}${H}${L}"><rect x="${L}" y="${T-2}" width="${W-L-R}" height="${H-T-B+2}"/></clipPath>`};
+function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.1208650973866179e-2,-.5395239384953e-5];
+ let y=x,t=x+5.5;t-=(x+.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
+// Inv-χ²(ν; s²) density = Inv-Gamma(ν/2, rate ν s²/2)
+const ichi=(x,nu,s2)=>x<=0?0:Math.exp((nu/2)*Math.log(nu*s2/2)-lgam(nu/2)-(nu/2+1)*Math.log(x)-nu*s2/(2*x));
+// a plot frame: X, Y maps, path builders, axes with ticks
+function frame(o){
+ const {x0,w,yT,ph,a,b,ymax}=o,base=yT+ph,X=t=>x0+(t-a)/(b-a)*w,Y=v=>base-Math.min(v,ymax*1.04)/ymax*ph;
+ const line=(fn,m=400,lo=a,hi=b)=>{let d='';for(let i=0;i<=m;i++){const t=lo+(hi-lo)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(fn(t)).toFixed(2)}return d};
+ const area=(fn,lo=a,hi=b)=>line(fn,400,lo,hi)+`L${X(hi)} ${base}L${X(lo)} ${base}Z`;
+ const axes=()=>{let s='';
+  for(const v of o.yt)s+=(v?`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(v)}" y2="${Y(v)}" opacity=".5"/>`:'')+T(x0-5,Y(v)+4,v?fx(v,o.yd):'0','f-sm f-num','end');
+  s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${base}" y2="${base}"/><line class="f-axis" x1="${x0}" x2="${x0}" y1="${yT}" y2="${base}"/>`;
+  for(const t of o.xt)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${base}" y2="${base+3}"/>`+T(X(t),base+15,t,'f-sm f-num','middle');
+  return s};
+ return {...o,base,X,Y,line,area,axes};
 }
-function path(F,fn,x0,x1,n=300){let d='';for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n;d+=(i?'L':'M')+F.X(x).toFixed(1)+' '+F.Y(fn(x)).toFixed(1)}return d}
-const svg=(F,inner)=>`<svg width="${F.W}" height="${F.H}" viewBox="0 0 ${F.W} ${F.H}"><defs>${F.clip}</defs>${F.s}<g clip-path="url(#${F.cid})">${inner}</g></svg>`;
+const root=document.getElementById('root');
 
-// running example: four readings of one patient, device noise σ = 5, population prior N(140, 10²)
-const Y4=[120,127,116,125],n=Y4.length,yb=Y4.reduce((a,b)=>a+b)/n,sig=5,mu=140,tau=10;
-const post=(t,nn)=>{const P=nn/sig**2+1/t**2;return {U2:1/P,M:(nn*yb/sig**2+mu/t**2)/P}};
-
-// ---------- Fig 2.1: two limits to the noninformative prior ----------
 if(mode==='limits'){
- const T=[5,10,30],cols=[C(2),C(3),C(1)];
- const F=frame(330,210,{x0:110,x1:136,y0:0,y1:0.19,xt:[112,116,120,124,128,132,136],yt:[0,0.05,0.1,0.15],xl:'θ, г/л'});
- let s='';
- T.forEach((t,i)=>{const p=post(t,n);s+=`<path d="${path(F,x=>N(x,p.M,p.U2),110,136)}" fill="none" stroke="${cols[i]}" stroke-width="2"/>`});
- s+=`<path d="${path(F,x=>N(x,yb,sig**2/n),110,136)}" fill="none" stroke="var(--foreground)" stroke-width="1.6" stroke-dasharray="5 3"/>`;
- s+=`<line x1="${F.X(yb)}" y1="${F.T}" x2="${F.X(yb)}" y2="${F.Y(0)}" stroke="var(--warning)" stroke-dasharray="2 3"/><text x="${F.X(yb)-4}" y="${F.T+10}" text-anchor="end" fill="var(--warning)">ȳ = ${yb}</text>`;
- const lg=T.map((t,i)=>{const p=post(t,n);return `<span><i class="sw" style="background:${cols[i]}"></i>τ = ${t}: M = ${f(p.M,1)}, U = ${f(Math.sqrt(p.U2),2)}</span>`}).join('')+
-  `<span><i class="sw" style="background:var(--foreground)"></i>τ ${AR} ∞: N(ȳ, σ²/n), с. о. ${f(sig/Math.sqrt(n),2)}</span>`;
- const NN=[1,4,16,64,256];
- const rows=NN.map(nn=>{const P=nn/sig**2+1/tau**2,wp=(1/tau**2)/P;
-  return `<div class="l">n = ${nn}</div><div class="b"><span style="width:${(wp*100).toFixed(2)}%;background:${C(2)}"></span><span style="flex:1;background:color-mix(in srgb,var(--chart-4) 45%,transparent)"></span></div><div class="v">${f(wp,3)} · U = ${f(Math.sqrt(1/P),2)} / σ/√n = ${f(sig/Math.sqrt(nn),2)}</div>`}).join('');
- $('fig').innerHTML=`<div class="pad">
- <div class="ttl">а) τ ${AR} ∞ при n = ${n}</div><div class="g">${svg(F,s)}<div class="lg" style="margin-top:20px">${lg}</div></div>
- <div style="margin-top:14px"><div class="ttl">б) n ${AR} ∞ при τ = ${tau}</div>
-  <div class="bars"><div></div><div class="h"><span style="color:${C(2)}">■</span> вес априорного &nbsp; <span style="color:${C(4)}">■</span> вес данных</div><div class="h">вес априорного · U / σ/√n</div>${rows}</div>
-  <div class="note" style="max-width:420px;margin-top:10px">Вес априорного в M равен (1/τ²) / (n/σ² + 1/τ²). С ростом n он стремится к 0, а U — к σ/√n: апостериорное приближается к N(ȳ, σ²/n), как в а).</div></div></div>`;
+ const mu=140,s2=25,yb=122;
+ const post=(n,tau2)=>{const p=n/s2+(tau2===Infinity?0:1/tau2),U2=1/p,M=((tau2===Infinity?0:mu/tau2)+n*yb/s2)*U2;return {M,U2,wPrior:(tau2===Infinity?0:1/tau2)/p}};
+ const geo={x0:34,w:222,yT:12,ph:150,a:110,b:145,xt:[110,120,130,140]};
+ // panel а: τ grows, n = 4
+ const nA=4,taus=[3,5,10,Infinity],PA=taus.map(t=>({tau:t,...post(nA,t*t)}));
+ const A=frame({...geo,ymax:.24,yt:[0,.1,.2],yd:1});
+ let sa=A.axes();
+ const op=[.35,.6,1];
+ PA.forEach((p,i)=>{const fn=t=>N(t,p.M,p.U2);
+  if(p.tau===Infinity)sa+=`<path class="f-ink f-edge dsh" d="${A.line(fn)}"/>`;
+  else sa+=`<path class="f-ink f-edge thk" d="${A.line(fn)}" opacity="${op[i]}"/>`;});
+ const lab=(p,x,y,anc)=>T(x,y,mt(p.tau===Infinity?'τ → ∞':`τ = ${p.tau}`),'f-m',anc);
+ sa+=lab(PA[0],A.X(PA[0].M),A.Y(N(PA[0].M,PA[0].M,PA[0].U2))-6,'middle');
+ sa+=lab(PA[1],A.X(PA[1].M)+6,A.Y(N(PA[1].M,PA[1].M,PA[1].U2))-6,'end');
+ sa+=lab(PA[2],A.X(119.6),A.Y(.168),'end');
+ sa+=lab(PA[3],A.X(118.4),A.Y(.098),'end');
+ sa+=`<circle class="f-a f-obs" cx="${A.X(mu)}" cy="${A.base}" r="4"/>`+T(A.X(mu),A.base-9,mt(`μ = ${mu}`),'f-m f-a','middle');
+ // panel б: n grows, τ = 10
+ const tau2=100,ns=[1,4,16,64],PB=ns.map(n=>({n,...post(n,tau2)}));
+ const B=frame({...geo,ymax:.7,yt:[0,.2,.4,.6],yd:1});
+ let sb=B.axes();
+ PB.forEach(p=>{sb+=`<path class="f-ink f-edge dsh" d="${B.line(t=>N(t,yb,s2/p.n),1200)}"/>`;});
+ PB.forEach((p,i)=>{sb+=`<path class="f-ink f-edge thk" d="${B.line(t=>N(t,p.M,p.U2),1200)}"/>`;});
+ const lb=[[128.5,.095],[127.6,.17],[124.6,.33],[123.2,.64]];
+ PB.forEach((p,i)=>sb+=T(B.X(lb[i][0]),B.Y(lb[i][1])+4,mt(`n = ${p.n}`),'f-m'));
+ sb+=`<circle class="f-a f-obs" cx="${B.X(mu)}" cy="${B.base}" r="4"/>`+T(B.X(mu),B.base-9,mt(`μ = ${mu}`),'f-m f-a','middle');
+ const H=A.base+34,ax=X=>T(geo.x0+geo.w,A.base+32,mt('θ'),'f-m','end');
+ const Ms=PA.map(p=>f(p.M,2)).join('&nbsp;→ '),Ws=PB.map(p=>f(p.wPrior,3)).join('&nbsp;→ ');
+ root.innerHTML=`<div class="f-cmp" style="--w:264px">`+
+  `<div><div class="f-ttl">а. τ растёт, <i>n</i> = ${nA}</div>${svg(264,H,sa+ax())}`+
+  `<p class="f-side pn">Чем шире априорное, тем меньше его вес: <i>M</i> = ${Ms}. При τ&nbsp;→&nbsp;∞ апостериорное равно 𝒩(${yb}; ${f(s2/nA,2)}) (пунктир): остаются только данные.</p></div>`+
+  `<div><div class="f-ttl">б. <i>n</i> растёт, τ = ${Math.sqrt(tau2)}, ȳ = ${yb}</div>${svg(264,H,sb+ax())}`+
+  `<p class="f-side pn">Чем больше показаний, тем меньше вес априорного: 1 − <i>w</i> = ${Ws}. Апостериорное сжимается к ȳ = ${yb} и почти совпадает с 𝒩(${yb}; ${s2}/<i>n</i>) (пунктир).</p></div></div>`;
 }
 
-// ---------- Fig 3.1: scaled inverse χ² prior and posterior for σ² ----------
 if(mode==='invchi2'){
- const th=150,Z=[146,153,149,157,145],m=Z.length,v=Z.reduce((a,z)=>a+(z-th)**2,0)/m;
- const nu0=4,s0=25,nu=nu0+m,sn=(nu0*s0+m*v)/nu;
- const mean=(a,s)=>a>2?a*s/(a-2):Infinity,modeF=(a,s)=>a*s/(a+2);
- const lik=x=>invg(x,m/2-1,m*v/2); // likelihood (σ²)^(−m/2) e^(−mv/2σ²), normalised in σ² for drawing
- const F=frame(380,220,{x0:0,x1:80,y0:0,y1:0.06,xt:[0,10,20,30,40,50,60,70,80],yt:[0,0.02,0.04,0.06],xl:'σ², (г/л)²'});
- let s=`<path d="${path(F,x=>ichi(x,nu0,s0),0.01,80)}" fill="none" stroke="${C(2)}" stroke-width="2.2"/>`;
- s+=`<path d="${path(F,lik,0.01,80)}" fill="none" stroke="${C(4)}" stroke-width="2" stroke-dasharray="5 3"/>`;
- s+=`<path d="${path(F,x=>ichi(x,nu,sn),0.01,80)}" fill="none" stroke="${C(1)}" stroke-width="2.6"/>`;
- s+=`<line x1="${F.X(v)}" y1="${F.T}" x2="${F.X(v)}" y2="${F.Y(0)}" stroke="var(--warning)" stroke-dasharray="2 3"/><text x="${F.X(v)+4}" y="${F.T+10}" fill="var(--warning)">v = ${f(v,0)}</text>`;
- $('fig').innerHTML=`<div class="g"><div>${svg(F,s)}
- <div class="lg"><span><i class="sw" style="background:${C(2)}"></i>априорное Inv-χ²(${nu0}, ${s0})</span><span><i class="sw" style="background:${C(4)}"></i>правдоподобие (нормировано по σ²)</span><span><i class="sw" style="background:${C(1)}"></i>апостериорное Inv-χ²(${nu}, ${f(sn,1)})</span></div></div>
- <div class="side" style="max-width:250px"><b>Эталон</b> θ = ${th}, показания ${Z.join(', ')}.<br>Отклонения ${Z.map(z=>z-th).join(', ')}; v = ${Z.reduce((a,z)=>a+(z-th)**2,0)}/${m} = ${f(v,0)}.<br><br>
- <b>Обновление:</b> ν = ${nu0} + ${m} = ${nu};<br>масштаб (${nu0}·${s0} + ${m}·${f(v,0)}) / ${nu} = ${f(sn,1)}.<br><br>
- Мода: ${f(modeF(nu0,s0),1)} → ${f(modeF(nu,sn),1)}.<br>Среднее: ${f(mean(nu0,s0),1)} → ${f(mean(nu,sn),1)}.<br>Правый хвост длинный, поэтому среднее больше масштаба и моды.</div></div>`;
+ const nu0=4,s20=25,thKnown=150,Z=[146,153,149,157,145],n=Z.length;
+ const v=Z.reduce((a,z)=>a+(z-thKnown)**2,0)/n;
+ const nu=nu0+n,s2n=(nu0*s20+n*v)/nu;
+ const modeP=nu*s2n/(nu+2),meanP=nu*s2n/(nu-2);
+ const prior=x=>ichi(x,nu0,s20),post=x=>ichi(x,nu,s2n);
+ // likelihood in σ²: (σ²)^(−n/2) exp(−n v /(2σ²)); its area is Γ(n/2 − 1)/(n v/2)^(n/2 − 1)
+ const lkRaw=x=>x<=0?0:Math.exp(-(n/2)*Math.log(x)-n*v/(2*x)),lkArea=Math.exp(lgam(n/2-1)-(n/2-1)*Math.log(n*v/2)),lik=x=>lkRaw(x)/lkArea;
+ let lkMode=0,lkMax=0;for(let x=.05;x<=80;x+=.005)if(lik(x)>lkMax){lkMax=lik(x);lkMode=x}
+ const F=frame({x0:48,w:330,yT:14,ph:210,a:0,b:80,ymax:.05,yt:[0,.01,.02,.03,.04,.05],yd:2,xt:[0,10,20,30,40,50,60,70,80]});
+ let s=F.axes();
+ s+=T(F.x0+4,F.yT+2,'плотность','f-sm');
+ s+=`<path class="f-a f-given" d="${F.area(prior,0.01,80)}"/><path class="f-a f-edge" d="${F.line(prior,500,.01,80)}"/>`;
+ s+=`<path class="f-b f-edge thk" d="${F.line(lik,500,.01,80)}"/>`;
+ s+=`<line class="f-guide" x1="${F.X(modeP)}" x2="${F.X(modeP)}" y1="${F.base}" y2="${F.Y(post(modeP))}"/>`;
+ s+=`<path class="f-ink f-edge thk" d="${F.line(post,500,.01,80)}"/>`;
+ // labels
+ s+=T(F.X(modeP)-4,F.Y(post(modeP))-7,`мода ${f(modeP,1)}`,'f-sm f-num','middle');
+ s+=`<path class="f-ink f-obs" d="M${F.X(meanP)} ${F.base-2} l-6 -10 h12 z"/>`;
+ s+=T(F.X(meanP)+9,F.base-4,`среднее ${f(meanP,1)}`,'f-sm f-num');
+ s+=T(F.X(30),F.Y(.031),'апостериорное','f-sm');
+ s+=T(F.X(21),F.Y(.007),'априорное','f-sm f-a');
+ s+=T(F.X(54),F.Y(.0145),'правдоподобие,','f-sm f-b')+T(F.X(54),F.Y(.0145)+13,'отмасштабировано','f-sm f-b');
+ s+=`<circle class="f-b f-obs" cx="${F.X(v)}" cy="${F.base}" r="4"/>`+T(F.X(v),F.base+30,mt(`v = ${f(v,2)}`),'f-m f-b','middle');
+ s+=T(F.x0+F.w,F.base+48,`${mt('σ²')}<tspan class="f-lb" style="font:11px var(--font-sans)">, (г/л)²</tspan>`,'f-m','end');
+ root.innerHTML=`<div class="f-g"><div>${svg(400,F.base+56,s)}</div><div class="f-side">`+
+  `<p class="f-ttl">Дисперсия при известном θ</p>`+
+  `Априорное Inv-χ²(${nu0}; ${s20}) — как будто ${nu0} прежних измерения со средним квадратом отклонения ${s20}.<br><br>`+
+  `Данные: ${n} показаний эталона с известным θ = ${thKnown}, средний квадрат отклонения <i>v</i> = ${f(v,2)}. Правдоподобие как функция σ² `+
+  `максимально в σ² = ${f(lkMode,1)}.<br><br>`+
+  `Апостериорное Inv-χ²(ν; масштаб): <b>ν = ${nu0} + ${n} = ${nu}</b>, масштаб (${nu0}·${s20} + ${n}·${f(v,2)})/${nu} ≈ <b>${f(s2n,1)}</b>.<br><br>`+
+  `Оно скошено вправо: мода ${f(modeP,1)} < среднее ${f(meanP,1)}.</div></div>`;
 }
 </script>

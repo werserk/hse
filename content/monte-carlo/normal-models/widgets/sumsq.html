@@ -1,0 +1,71 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 2.1 (static): the sum of squares about a candidate θ splits into the spread about ȳ plus n(ȳ − θ)².
+     Axis 110…135 with the four readings (f-b) and ȳ = 122; candidate θ = 130 (dashed guide).
+     One row per reading: y_i − θ = (y_i − ȳ) [f-b] + (ȳ − θ) [f-a], drawn as two arrows and written as numbers.
+     Bottom: Σ(y_i − θ)² = Σ(y_i − ȳ)² + n(ȳ − θ)², the total in an answer outline.
+     Every number is computed here from the readings and θ. Style «Роли», kit/fig.css. -->
+<style>.dsh{stroke-dasharray:4 3}</style>
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<script>
+const fx=(x,d)=>(+x).toFixed(d).replace('.',',').replace('-','−');
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ωȳỹ]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+const T=(x,y,s,cls='',anc='start')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+const par=v=>v<0?`(${f(v)})`:f(v);                       // −8 → (−8) after a plus sign
+
+// ---- data
+const Y=[120,127,116,125],n=Y.length,th=130;
+const yb=Y.reduce((a,b)=>a+b,0)/n;
+const SS=Y.reduce((a,v)=>a+(v-yb)**2,0),tot=Y.reduce((a,v)=>a+(v-th)**2,0),dev=Y.map(v=>v-yb),sumDev=dev.reduce((a,b)=>a+b,0);
+const shift=yb-th,nShift2=n*shift**2;
+
+// ---- geometry
+const W=400,x0=20,w0=220,a=110,b=135,X=t=>x0+(t-a)/(b-a)*w0,ya=62;
+const cA=298,cB=350,cC=398,r0=112,dr=32;
+let s='';
+// top labels and axis
+s+=T(X(yb),20,mt(`ȳ = ${f(yb)}`),'f-m f-b','middle')+T(X(th),20,mt(`θ = ${th}`),'f-m','middle');
+Y.forEach((v,i)=>s+=T(X(v),ya-10,mt(`y_{${i+1}}`),'f-m f-b','middle'));
+const yEnd=r0+(n-1)*dr+14;
+for(const [y1,y2] of [[26,ya],[ya+22,yEnd]])   // broken around the tick labels
+ s+=`<line class="f-b f-edge dsh" x1="${X(yb)}" x2="${X(yb)}" y1="${y1}" y2="${y2}"/><line class="f-guide" x1="${X(th)}" x2="${X(th)}" y1="${y1}" y2="${y2}"/>`;
+s+=`<line class="f-axis" x1="${x0}" x2="${x0+w0}" y1="${ya}" y2="${ya}"/>`;
+for(let t=a;t<=b;t+=5)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${ya}" y2="${ya+3}"/>`+T(X(t),ya+16,t,'f-sm f-num','middle');
+Y.forEach(v=>s+=`<circle class="f-b f-obs" cx="${X(v)}" cy="${ya}" r="4"/>`);
+// column headers
+const hy=r0-26;
+s+=T(cA,hy,mt('y_{i} − θ'),'f-m','end')+T(cB,hy,mt('y_{i} − ȳ'),'f-m f-b','end')+T(cC,hy,mt('ȳ − θ'),'f-m f-a','end');
+// rows
+const head=(x,yy,dir)=>`<path class="f-a f-obs" d="M${x} ${yy} l${-dir*7} -3.5 v7 z"/>`;
+Y.forEach((v,i)=>{
+ const ry=r0+i*dr,ua=ry-5,ub=ry+5,dir=Math.sign(yb-th);
+ s+=`<line class="f-a f-edge" x1="${X(th)}" x2="${X(yb)-dir*6}" y1="${ua}" y2="${ua}" style="stroke-width:2px"/>`+head(X(yb),ua,dir);
+ s+=`<line class="f-b f-edge" x1="${X(yb)}" x2="${X(v)}" y1="${ub}" y2="${ub}" style="stroke-width:2px"/><circle class="f-b f-obs" cx="${X(v)}" cy="${ub}" r="3.5"/>`;
+ s+=T(v<yb?X(v)-7:X(v)+7,ub+4,mt(`y_{${i+1}}`),'f-m f-b',v<yb?'end':'start');
+ s+=T(cA,ry+5,f(v-th),'f-num','end')+T(cA+8,ry+5,'=','','middle')+T(cB,ry+5,f(v-yb),'f-num f-b','end')+
+  T(cB+8,ry+5,'+','','middle')+T(cC,ry+5,par(shift),'f-num f-a','end');
+});
+// column sum of the first parts
+const sy=r0+n*dr-6;
+s+=`<line class="f-axis" x1="${cB-30}" x2="${cB}" y1="${sy-14}" y2="${sy-14}"/>`+T(cB,sy+2,`Σ = ${f(sumDev)}`,'f-num f-b','end');
+// bottom identity
+const by=sy+38;
+s+=T(x0,by,mt('Σ(y_{i} − θ)² = Σ(y_{i} − ȳ)² + n(ȳ − θ)²'),'f-m');
+const l2=by+30,t1=f(tot),wTot=t1.length*7.5+12;
+s+=`<rect class="f-ans" x="${x0-4}" y="${l2-16}" width="${wTot}" height="22" rx="3"/>`;
+s+=`<text class="f-m f-up f-num" x="${x0+2}" y="${l2}"><tspan class="f-st">${t1}</tspan><tspan dx="10">=</tspan>`+
+ `<tspan class="f-b" dx="6" style="fill:var(--fig-b)">${f(SS)}</tspan><tspan dx="6">+</tspan>`+
+ `<tspan dx="6" style="fill:var(--fig-a)">${n}·${f(Math.abs(shift))}²</tspan><tspan dx="6">=</tspan>`+
+ `<tspan dx="6" style="fill:var(--fig-b)">${f(SS)}</tspan><tspan dx="6">+</tspan><tspan dx="6" style="fill:var(--fig-a)">${f(nShift2)}</tspan></text>`;
+document.getElementById('fig').innerHTML=svg(W,l2+10,s);
+
+document.getElementById('side').innerHTML=
+ `<p class="f-ttl">Сумма квадратов около θ</p>`+
+ `Отклонение каждого показания от кандидата <span style="white-space:nowrap">θ = ${th}</span> раскладывается на две части: от ȳ до <i>y</i><sub><i>i</i></sub> (охра) и от θ до ȳ (синий).<br><br>`+
+ `<b>Вторая часть одна и та же</b> во всех строках: <span style="white-space:nowrap">ȳ − θ = ${f(shift)}</span>. Первые части в сумме дают ноль: `+
+ `<span style="white-space:nowrap">${dev.map((d,i)=>i?(d<0?' − '+f(-d):' + '+f(d)):f(d)).join('')} = ${f(sumDev)}</span>, поэтому при возведении в квадрат перекрёстный член исчезает.<br><br>`+
+ `Остаётся <b>${f(tot)} = ${f(SS)} + ${n}·${f(Math.abs(shift))}²</b>: от θ зависит только второе слагаемое.`;
+</script>

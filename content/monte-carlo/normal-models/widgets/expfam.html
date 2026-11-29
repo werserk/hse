@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 6.1 (static): conjugate updates as addition. Three rows «prior parameters + data sufficient statistic = posterior»:
+     thumbtack Beta (2; 2) + (3; 7); normal mean with known σ² = 25 in natural parameters (1/τ², μ/τ²) + (n/σ², Σy/σ²);
+     normal variance with known θ = 150, Inv-χ² as (ν, ν s²) + (n, n v). Given = blue tint, statistic = solid ochre,
+     result = answer outline. Every number is computed here from the data. Style «Роли», kit/fig.css. -->
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<script>
+const fx=(x,d)=>(+x).toFixed(d).replace('.',',').replace('-','−');
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ωȳỹ]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+const T=(x,y,s,cls='',anc='start')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+const tup=(p,d=2)=>`(${p.map(v=>f(v,d)).join('; ')})`;
+const add=(p,q)=>p.map((v,i)=>v+q[i]);
+
+// ---- data
+// thumbtack: prior Beta(2; 2), data D₁₀ = HTTTHTTTHT
+const D='HTTTHTTTHT',nh=[...D].filter(c=>c=='H').length,nt=D.length-nh;
+const bPrior=[2,2],bStat=[nh,nt],bPost=add(bPrior,bStat);
+// normal mean, σ² known: prior N(140; 100), readings 120, 127, 116, 125
+const mu=140,tau2=100,s2=25,Y=[120,127,116,125],n=Y.length,sy=Y.reduce((a,b)=>a+b,0);
+const mPrior=[1/tau2,mu/tau2],mStat=[n/s2,sy/s2],mPost=add(mPrior,mStat),M=mPost[1]/mPost[0];
+// normal variance, θ known = 150: prior Inv-χ²(4; 25), reference sample z
+const nu0=4,s20=25,th=150,Z=[146,153,149,157,145],nz=Z.length,v=Z.reduce((a,z)=>a+(z-th)**2,0)/nz;
+const vPrior=[nu0,nu0*s20],vStat=[nz,nz*v],vPost=add(vPrior,vStat),s2n=vPost[1]/vPost[0];
+
+const rows=[
+ {t:'кнопка, Beta',sym:['(α_{h}, α_{t})','(n_{h}, n_{t})'],num:[tup(bPrior),tup(bStat),tup(bPost)],note:`Beta(${bPost.join('; ')})`},
+ {t:'среднее, нормальное',sym:['(1/τ², μ/τ²)','(n/σ², Σy_{i}/σ²)'],num:[tup(mPrior),tup(mStat),tup(mPost)],
+  note:mt(`M = ${f(mPost[1])} / ${f(mPost[0])} ≈ ${fx(M,2)}`),m:1},
+ {t:'дисперсия, Inv-χ²',sym:['(ν_{0}, ν_{0}σ_{0}²)','(n, nv)'],num:[tup(vPrior),tup(vStat),tup(vPost)],
+  note:mt(`масштаб = ${f(vPost[1])} / ${f(vPost[0])} ≈ ${fx(s2n,1)}`),m:1}];
+
+// ---- geometry
+const W=400,bw=118,bh=50,bx=[0,136,272],y0=18,rh=106;
+let s='';
+['априорное','статистика данных','апостериорное'].forEach((h,i)=>s+=T(bx[i]+bw/2,y0-4,h,'f-lb','middle'));
+rows.forEach((r,i)=>{
+ const ty=y0+20+i*rh,by=ty+8;
+ s+=T(0,ty,r.t,'f-st');
+ s+=`<rect class="f-a f-given" x="${bx[0]}" y="${by}" width="${bw}" height="${bh}" rx="4"/>`;
+ s+=`<rect class="f-b f-obs" x="${bx[1]}" y="${by}" width="${bw}" height="${bh}" rx="4"/>`;
+ s+=`<rect class="f-ans" x="${bx[2]+1}" y="${by+1}" width="${bw-2}" height="${bh-2}" rx="4"/>`;
+ s+=T(bx[0]+bw/2,by+21,mt(r.sym[0]),'f-m','middle')+T(bx[0]+bw/2,by+40,r.num[0],'f-num','middle');
+ s+=T(bx[1]+bw/2,by+21,mt(r.sym[1]),'f-m f-inv','middle')+T(bx[1]+bw/2,by+40,r.num[1],'f-num f-inv','middle');
+ s+=T(bx[2]+bw/2,by+31,r.num[2],'f-num f-st','middle');
+ s+=T((bx[0]+bw+bx[1])/2,by+bh/2+6,'+','f-m f-up','middle')+T((bx[1]+bw+bx[2])/2,by+bh/2+6,'=','f-m f-up','middle');
+ s+=T(bx[2]+bw,by+bh+20,r.note,r.m?'f-m':'f-lb','end');
+});
+document.getElementById('fig').innerHTML=svg(W,y0+20+2*rh+8+bh+28,s);
+
+document.getElementById('side').innerHTML=
+ `<p class="f-ttl">Обновление — сложение</p>`+
+ `В каждой паре априорное и апостериорное из одного семейства. <b>Апостериорное получается сложением:</b> к параметрам априорного прибавляется достаточная статистика данных.<br><br>`+
+ `Кнопка: ${D.length} бросков, ${nh} и ${nt} исходов двух видов.<br>`+
+ `Среднее: ${n} показания при σ² = ${s2}, Σ<i>y</i><sub><i>i</i></sub> = ${sy}; складываются точность и «точность × среднее».<br>`+
+ `Дисперсия: ${nz} показаний эталона при θ = ${th}, <i>v</i> = ${f(v,2)}; складываются число измерений и сумма квадратов отклонений.`;
+</script>

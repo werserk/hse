@@ -1,117 +1,182 @@
-<!-- Fig 5.1: both parameters unknown, flat prior p(θ, σ²) ∝ 1/σ². How the marginal p(θ | y) becomes Student's t:
-     joint posterior → p(σ² | y) = Inv-χ²(n−1, s²) → slices N(ȳ, σ²/n) → Monte Carlo average of slices → exact t.
-     Running example: four readings 120, 127, 116, 125. Every number is computed here. -->
-<meta charset="utf-8">
+<!doctype html><meta charset="utf-8">
+<!-- Both parameters unknown, prior p(θ, σ²) ∝ 1/σ², four readings 120, 127, 116, 125. The figure is chosen by data-mode.
+     default (Рис. 4.1, stepper, 4 steps): heatmap of the joint posterior p(θ, σ² | y) (ink tint by density) → its marginal
+       p(σ² | y) on the right (numeric integral over θ) → three horizontal slices normalised to area 1 (bottom panel) →
+       200 draws σ²_j = (n−1)s²/χ²₃ (seeded PRNG, Box–Muller), 40 slices shown faint, their average red = p(θ | y).
+     t (Рис. 5.1, static): t₃(ȳ; s/√n) red with its 95 % interval, N(ȳ; σ²/n) for known σ = 5 ink dashed with its interval,
+       tails θ > 130, and dots = the same 200-slice Monte-Carlo average (same seed).
+     Every number is computed here from the readings. Style «Роли», kit/fig.css. -->
 <style>
-.w{font-family:var(--font-sans)}
-.top{display:flex;align-items:center;gap:6px;margin:0 0 14px}
-.top button{font:13px var(--font-sans);height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);cursor:pointer}
-.top button:disabled{opacity:.35;cursor:default}
-.top span{font-size:12px;color:var(--muted-foreground);margin-left:6px}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:start}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg .ax{stroke:var(--border)}
-svg [data-s]{transition:opacity .8s ease}
-.txt{padding:9px 6px 9px 0;border-top:1px solid var(--border);font-size:13px;line-height:1.5;color:var(--subtle-foreground);cursor:pointer;display:grid;grid-template-columns:22px 1fr;gap:8px}
-.txt:first-child{border-top:0;padding-top:0}
-.txt .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px}
-.txt b{display:block;color:inherit}
-.txt .d{display:none}
-.txt.done{color:var(--muted-foreground)}
-.txt.on{color:var(--foreground)}
-.txt.on .d{display:block}
-.txt.on .n{background:var(--brand);border-color:var(--brand);color:var(--background)}
-.txt.on b{color:var(--brand)}
+.thk{stroke-width:2.5px}
+.dsh{stroke-dasharray:5 4}
+.fd{opacity:.35}
+.halo{fill:none;stroke:var(--background);stroke-width:4px}
+.thin{stroke-width:1px}
 </style>
-<div class="w">
-<div class="top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span id="cnt"></span></div>
-<div class="g"><svg id="fig" width="440" height="400" viewBox="0 0 440 400"></svg><div id="steps"></div></div>
-</div>
+<div id="root"></div>
 <script>
-function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
-const f=(x,d=2)=>x.toFixed(d).replace('.',',');
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'steps';
+const fx=(x,d)=>(+x).toFixed(d).replace('.',',').replace('-','−');
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ωȳỹ]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+const T=(x,y,s,cls='',anc='start',ex='')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}"${ex}>${s}</text>`;
 const N=(x,m,v)=>Math.exp(-((x-m)**2)/(2*v))/Math.sqrt(2*Math.PI*v);
-const ichi=(x,nu,s2)=>x<=0?0:Math.exp((nu/2)*Math.log(nu*s2/2)-lgam(nu/2)-(nu/2+1)*Math.log(x)-nu*s2/(2*x));
-const tden=(x,nu,m,sc)=>{const z=(x-m)/sc;return Math.exp(lgam((nu+1)/2)-lgam(nu/2)-0.5*Math.log(nu*Math.PI)-(nu+1)/2*Math.log(1+z*z/nu))/sc};
-const Yd=[120,127,116,125],n=Yd.length,yb=Yd.reduce((a,b)=>a+b)/n,s2=Yd.reduce((a,y)=>a+(y-yb)**2,0)/(n-1),sc=Math.sqrt(s2/n);
-const joint=(t,v)=>v<=0?0:Math.exp(-(n/2+1)*Math.log(v)-((n-1)*s2+n*(yb-t)**2)/(2*v));
-// Monte Carlo: σ²_j = (n−1)s²/X_j, X_j ~ χ²_{n−1} as a sum of squared standard normals (seeded, so the figure is fixed)
-function mulberry32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const R=mulberry32(7),gauss=()=>Math.sqrt(-2*Math.log(1-R()))*Math.cos(2*Math.PI*R());
-const NS=300,draws=[...Array(NS)].map(()=>{let x=0;for(let i=0;i<n-1;i++)x+=gauss()**2;return (n-1)*s2/x});
-const mc=t=>draws.reduce((a,v)=>a+N(t,yb,v/n),0)/NS;
-const SL=[10,25,80];
-// quantiles by numeric integration: median of Inv-χ²(n−1, s²) and t_{n−1; 0.975}
-let med,tq;{let acc=0,h=0.01;for(let v=h/2;;v+=h){acc+=ichi(v,n-1,s2)*h;if(acc>=0.5){med=v;break}}}
-{let acc=0.5,h=1e-4;for(let z=h/2;;z+=h){acc+=tden(z,n-1,0,1)*h;if(acc>=0.975){tq=z;break}}}
-const S=[
- {t:'Совместное апостериорное',d:`p(θ, σ² | y) ∝ (σ²)^(−n/2−1) · exp(−[(n−1)s² + n(ȳ−θ)²] / 2σ²) при n = ${n}, ȳ = ${yb}, s² = ${f(s2,1)}. Чем больше σ², тем шире допустимые θ: облако расширяется кверху.`},
- {t:'Краевое по σ²: Inv-χ²(n−1, s²)',d:`Проинтегрировали облако по θ (справа). Inv-χ²(${n-1}, ${f(s2,1)}): мода ${f((n-1)*s2/(n+1),1)}, медиана около ${f(med,0)}, длинный хвост вверх (за краем рисунка).`},
- {t:'Срезы: θ | σ², y ~ N(ȳ, σ²/n)',d:`При фиксированном σ² облако в сечении — нормальный колокол около ȳ шириной σ/√n. Три среза: σ² = ${SL.join(', ')}, с. о. ${SL.map(v=>f(Math.sqrt(v/n),2)).join(', ')}.`},
- {t:'Монте-Карло: среднее срезов',d:`Разыграли ${NS} значений σ²ⱼ из Inv-χ²(${n-1}, ${f(s2,1)}) (точки справа) и усреднили колокола: p(θ | y) ≈ (1/N) Σ N(θ; ȳ, σ²ⱼ/n). Широкие колокола от больших σ²ⱼ дают тяжёлые хвосты.`},
- {t:'Точно: t₃(ȳ, s/√n)',d:`Интеграл по σ² берётся явно: распределение Стьюдента с ${n-1} степенями свободы, центр ${yb}, масштаб s/√n = ${f(sc,2)}. Тонкая линия точной плотности легла на кривую Монте-Карло из шага 4, теперь красный пунктир. 95 %-ный интервал: ${yb} ± ${f(tq*sc,1)}.`}];
-let k=0,timer=null;window.stepperBusy=false;
-const $=id=>document.getElementById(id);
-// layout: joint panel (top left), σ² marginal sideways (top right), θ panel (bottom)
-const L=40,Wj=300,Tj=10,Hj=170,t0=104,t1=140,v0=0,v1=120,MR=L+Wj+8,MW=80,Tb=Tj+Hj+40,Hb=140,y1b=0.27;
-const X=t=>L+Wj*(t-t0)/(t1-t0),Yv=v=>Tj+Hj*(1-(v-v0)/(v1-v0)),Yb=d=>Tb+Hb*(1-d/y1b);
-const mmax=ichi((n-1)*s2/(n+1),n-1,s2),Xm=d=>MR+MW*d/mmax;
-const pth=(fn,a=t0,b=t1)=>{let d='';for(let i=0;i<=240;i++){const t=a+(b-a)*i/240;d+=(i?'L':'M')+X(t).toFixed(1)+' '+Yb(Math.min(fn(t),y1b*1.05)).toFixed(1)}return d};
-// heatmap cells (computed once)
-const GX=48,GY=40,cells=[];let jmax=0;
-for(let i=0;i<GX;i++)for(let j=0;j<GY;j++){const t=t0+(i+.5)*(t1-t0)/GX,v=v0+(j+.5)*(v1-v0)/GY,d=joint(t,v);cells.push([i,j,d]);jmax=Math.max(jmax,d)}
-function fig(){
- const o=(a,b=99)=>k>=a&&k<=b?1:k>b?.3:0;
- let s='';
- // joint panel
- s+=`<line class="ax" x1="${L}" y1="${Yv(0)}" x2="${L+Wj}" y2="${Yv(0)}"/><line class="ax" x1="${L}" y1="${Tj}" x2="${L}" y2="${Yv(0)}"/>`;
- const cw=Wj/GX,ch=Hj/GY;
- cells.forEach(([i,j,d])=>{const a=Math.pow(d/jmax,0.6);if(a>0.02)s+=`<rect x="${(L+i*cw).toFixed(1)}" y="${(Yv(v0+(j+1)*(v1-v0)/GY)).toFixed(1)}" width="${(cw+.4).toFixed(1)}" height="${(ch+.4).toFixed(1)}" fill="var(--chart-1)" opacity="${(a*.85).toFixed(2)}"/>`});
- [0,40,80,120].forEach(v=>s+=`<text x="${L-5}" y="${Yv(v)+4}" text-anchor="end">${v}</text>`);
- s+=`<text x="${L+4}" y="${Tj+10}" fill="var(--subtle-foreground)">σ²</text>`;
- [108,116,124,132,140].forEach(t=>s+=`<text x="${X(t)}" y="${Yv(0)+13}" text-anchor="middle">${t}</text>`);
- // slices on the joint panel
- SL.forEach((v,i)=>s+=`<line data-s x1="${L}" y1="${Yv(v)}" x2="${L+Wj}" y2="${Yv(v)}" stroke="var(--chart-4)" stroke-width="1.4" stroke-dasharray="4 3" opacity="${o(2,2)}"/><text data-s x="${L+Wj-4}" y="${Yv(v)-3}" text-anchor="end" fill="var(--chart-4)" opacity="${o(2,2)}">σ² = ${v}</text>`);
- // σ² marginal, sideways
- let dm='';for(let i=0;i<=200;i++){const v=v0+(v1-v0)*i/200+0.01;dm+=(i?'L':'M')+Xm(ichi(v,n-1,s2)).toFixed(1)+' '+Yv(v).toFixed(1)}
- s+=`<line data-s class="ax" x1="${MR}" y1="${Tj}" x2="${MR}" y2="${Yv(0)}" opacity="${o(1)}"/>`;
- s+=`<path data-s d="${dm}" fill="none" stroke="var(--chart-2)" stroke-width="2" opacity="${o(1)}"/>`;
- s+=`<text data-s x="${MR+4}" y="${Tj+10}" fill="var(--chart-2)" opacity="${o(1)}">p(σ² | y)</text>`;
- // MC draws as ticks on the marginal axis
- let tk='';draws.forEach(v=>{if(v<v1)tk+=`M${MR-6} ${Yv(v).toFixed(1)}h5`});
- s+=`<path data-s d="${tk}" stroke="var(--foreground)" stroke-width="1" opacity="${k>=3?0.5:0}"/>`;
- // θ panel
- s+=`<line class="ax" x1="${L}" y1="${Yb(0)}" x2="${L+Wj}" y2="${Yb(0)}"/><line class="ax" x1="${L}" y1="${Tb}" x2="${L}" y2="${Yb(0)}"/>`;
- [0,0.1,0.2].forEach(d=>s+=`<text x="${L-5}" y="${Yb(d)+4}" text-anchor="end">${f(d,1)}</text>`);
- [108,116,124,132,140].forEach(t=>s+=`<text x="${X(t)}" y="${Yb(0)+14}" text-anchor="middle">${t}</text>`);
- s+=`<text x="${L+Wj}" y="${Yb(0)+28}" text-anchor="end" fill="var(--subtle-foreground)">θ, г/л</text>`;
- s+=`<text x="${L+4}" y="${Tb+2}" fill="var(--subtle-foreground)">плотность θ</text>`;
- SL.forEach(v=>s+=`<path data-s d="${pth(t=>N(t,yb,v/n))}" fill="none" stroke="var(--chart-4)" stroke-width="1.4" stroke-dasharray="4 3" opacity="${o(2,2)}"/>`);
- s+=`<path data-s d="${pth(mc)}" fill="none" stroke="var(--chart-1)" stroke-width="2.6" stroke-dasharray="${k>=4?'7 4':'none'}" opacity="${o(3)}"/>`;
- s+=`<text data-s x="${X(127)}" y="${Yb(mc(127))-6}" fill="var(--chart-1)" opacity="${k>=3?1:0}">Монте-Карло: среднее ${NS} срезов</text>`;
- // exact Student density: thin line on top of the Monte Carlo curve, with a leader to its label
- s+=`<path data-s d="${pth(t=>tden(t,n-1,yb,sc))}" fill="none" stroke="var(--foreground)" stroke-width="1.3" opacity="${o(4)}"/>`;
- const tx=124.5;s+=`<line data-s x1="${X(tx)}" y1="${Yb(tden(tx,n-1,yb,sc))}" x2="${X(128)}" y2="${Yb(0.19)+3}" stroke="var(--foreground)" stroke-width=".8" opacity="${o(4)}"/>`;
- s+=`<text data-s x="${X(128)+3}" y="${Yb(0.19)+4}" fill="var(--foreground)" opacity="${o(4)}">точно: t₃(${yb}; ${f(sc,2)})</text>`;
- return s;
-}
-const list=()=>S.map((s,i)=>`<div class="txt ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><b>${s.t}</b><span class="d">${s.d}</span></span></div>`).join('');
-function chrome(){$('steps').innerHTML=list();$('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`}
-function draw(){$('fig').innerHTML=fig();chrome()}
-function go(i){
- clearTimeout(timer);i=Math.max(0,Math.min(S.length-1,i));const fwd=i==k+1;
- if(fwd){
-  draw();k=i;const old=$('fig');window.stepperBusy=true;
-  requestAnimationFrame(()=>{const t=new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${fig()}</svg>`,'image/svg+xml');
-   const nodes=[...t.documentElement.children],cur=[...old.children];
-   if(nodes.length===cur.length)nodes.forEach((nd,j)=>{['opacity','stroke-dasharray'].forEach(a=>{const v=nd.getAttribute(a);if(v!==null)cur[j].setAttribute(a,v)})});else old.innerHTML=fig();
-   chrome();timer=setTimeout(()=>{window.stepperBusy=false},900)});
-  return;
+const root=document.getElementById('root');
+
+// ---- data and model
+const Yd=[120,127,116,125],n=Yd.length,yb=Yd.reduce((a,b)=>a+b,0)/n;
+const SS=Yd.reduce((a,v)=>a+(v-yb)**2,0),s2=SS/(n-1),scale=Math.sqrt(s2/n),nu=n-1;
+const joint=(t,v)=>v<=0?0:Math.exp(-(n/2+1)*Math.log(v)-(SS+n*(t-yb)**2)/(2*v));   // unnormalised p(θ, σ² | y)
+// marginal p(σ² | y): numeric integral over θ, normalised on a log grid of σ²
+const thInt=v=>{let s=0;const h=.1;for(let t=yb-80;t<=yb+80;t+=h)s+=joint(t,v);return s*h};
+let Zc=0;{const du=.01;for(let u=Math.log(.2);u<=Math.log(1e6);u+=du){const v=Math.exp(u);Zc+=thInt(v)*v*du}}
+const margS=v=>thInt(v)/Zc;
+let modeS=0,mx=0;for(let v=5;v<=40;v+=.05){const p=margS(v);if(p>mx){mx=p;modeS=v}}
+let medS=0;{let c=0;const du=.002;for(let u=Math.log(.2);u<=Math.log(1e6);u+=du){const v=Math.exp(u);c+=margS(v)*v*du;if(c>=.5){medS=v;break}}}
+// conditional p(θ | σ², y): a row of the joint, normalised numerically
+const slice=v=>{const z=thInt(v);return t=>joint(t,v)/z};
+// t₃ and normal tails, 95 % intervals
+const tpdf=(t,m,sc)=>{const z=(t-m)/sc;return Math.exp(lgamT((nu+1)/2)-lgamT(nu/2))/(Math.sqrt(nu*Math.PI)*sc)*(1+z*z/nu)**(-(nu+1)/2)};
+function lgamT(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.1208650973866179e-2,-.5395239384953e-5];
+ let y=x,t=x+5.5;t-=(x+.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
+const tcdf=z=>{let s=0;const h=.001;for(let x=-200;x<z;x+=h)s+=tpdf(x+h/2,0,1)*h;return s};   // numeric, fine enough for 3 decimals
+const ncdf=z=>{let s=0;const h=.0005;for(let x=-12;x<z;x+=h)s+=N(x+h/2,0,1)*h;return s};
+const quant=(cdf,p)=>{let lo=0,hi=20;for(let i=0;i<50;i++){const m=(lo+hi)/2;cdf(m)<p?lo=m:hi=m}return (lo+hi)/2};
+// Monte Carlo: σ²_j = SS/χ²₃, χ²₃ = sum of 3 squared standard normals (Box–Muller), seeded
+let seed=20261125;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296};
+const gauss=()=>{let u=0;while(u===0)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rnd())};
+const NJ=200,NSHOW=40,draws=Array.from({length:NJ},()=>{let c=0;for(let i=0;i<nu;i++)c+=gauss()**2;return SS/c});
+const mcAvg=t=>draws.reduce((a,v)=>a+N(t,yb,v/n),0)/NJ;
+
+if(mode!=='t'){
+ // ---- geometry: heatmap (θ × σ²), marginal panel on the right, θ-density panel below
+ const a=105,b=140,vmax=150,x0=44,wH=226,yT=24,hH=186,yB=yT+hH;
+ const X=t=>x0+(t-a)/(b-a)*wH,V=v=>yB-v/vmax*hH;
+ const xm=x0+wH+14,wm=80,mmax=.028,MX=p=>xm+p/mmax*wm;
+ const yT2=yB+34,ph2=110,yB2=yT2+ph2,pmax=.36,P=p=>yB2-Math.min(p,pmax*1.05)/pmax*ph2,H=yB2+40;
+ const lineT=(fn,m=280)=>{let d='';for(let i=0;i<=m;i++){const t=a+(b-a)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+P(fn(t)).toFixed(2)}return d};
+ // heatmap cells, computed once
+ // drawn into a canvas in the text colour (alpha ∝ √density), embedded as an image: no seams between cells
+ const heat=(()=>{const cw=wH*2,chh=hH*2,cv=document.createElement('canvas');cv.width=cw;cv.height=chh;const cx=cv.getContext('2d');
+  const rgb=getComputedStyle(document.body).color.match(/[\d.]+/g).map(Number),img=cx.createImageData(cw,chh),P=[];let jmax=0;
+  for(let j=0;j<chh;j++)for(let i=0;i<cw;i++){const p=joint(a+(b-a)*(i+.5)/cw,vmax*(1-(j+.5)/chh));P.push(p);if(p>jmax)jmax=p}
+  P.forEach((p,q)=>{img.data.set([rgb[0],rgb[1],rgb[2],Math.round(255*.85*Math.sqrt(p/jmax))],q*4)});
+  cx.putImageData(img,0,0);return `<image x="${x0}" y="${yT}" width="${wH}" height="${hH}" preserveAspectRatio="none" href="${cv.toDataURL()}"/>`})();
+ const margPath=(()=>{let d='';for(let i=0;i<=300;i++){const v=.2+(vmax-.2)*i/300;d+=(i?'L':'M')+MX(margS(v)).toFixed(2)+' '+V(v).toFixed(2)}return d})();
+ const SL=[10,25,60],slFn=SL.map(slice);
+ const lab=(x,y,s,cls='f-sm',anc='start')=>T(x,y,s,cls,anc);
+ function fig(k){
+  let s=`<defs><clipPath id="cb"><rect x="${x0}" y="${yT2-2}" width="${wH}" height="${ph2+2}"/></clipPath><clipPath id="ch"><rect x="${x0}" y="${yT}" width="${wH}" height="${hH}"/></clipPath></defs>`;
+  // heatmap panel
+  s+=T(x0+wH/2,yT-9,mt('p(θ, σ² | y)'),'f-m','middle');
+  s+=heat+`<rect class="f-frame" x="${x0}" y="${yT}" width="${wH}" height="${hH}"/>`;
+  for(const v of [0,50,100,150])s+=`<line class="f-axis" x1="${x0-3}" x2="${x0}" y1="${V(v)}" y2="${V(v)}"/>`+T(x0-6,V(v)+4,v,'f-sm f-num','end');
+  s+=T(x0-6,yT-9,mt('σ²'),'f-m','end');
+  for(let t=a;t<=b;t+=5)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${yB}" y2="${yB+3}"/>`;
+  s+=`<path class="f-b f-obs" d="M${X(yb)} ${yB+1} l-5 9 h10 z"/>`+T(X(yb)+8,yB+12,mt(`ȳ = ${f(yb)}`),'f-sm f-b');
+  // marginal panel
+  const on2=k>=2;
+  s+=T(xm+wm/2,yT-9,mt('p(σ² | y)'),'f-m','middle')+(on2?'':`<rect class="f-guide" x="${xm}" y="${yT}" width="${wm}" height="${hH}" rx="3"/>`);
+  if(on2){
+   s+=`<line class="f-axis" x1="${xm}" x2="${xm}" y1="${yT}" y2="${yB}"/><line class="f-axis" x1="${xm}" x2="${xm+wm}" y1="${yB}" y2="${yB}"/>`;
+   for(const v of [0,50,100,150])s+=`<line class="f-axis" x1="${xm-3}" x2="${xm}" y1="${V(v)}" y2="${V(v)}"/>`;
+   s+=`<path class="f-ink f-edge thk" d="${margPath}"/>`;
+   s+=`<line class="f-guide" x1="${xm}" x2="${MX(margS(modeS))}" y1="${V(modeS)}" y2="${V(modeS)}"/><line class="f-guide" x1="${xm}" x2="${MX(margS(medS))}" y1="${V(medS)}" y2="${V(medS)}"/>`;
+   s+=T(MX(margS(modeS))+6,V(modeS)-4,'мода','f-sm')+T(MX(margS(modeS))+6,V(modeS)+9,f(modeS,1),'f-sm f-num');
+   s+=T(MX(margS(medS))+5,V(medS)-17,'медиана','f-sm')+T(MX(margS(medS))+5,V(medS)-4,f(medS,1),'f-sm f-num');
+   if(k>=4)for(const v of draws)if(v<vmax)s+=`<line class="f-ink f-edge thin" x1="${xm}" x2="${xm+6}" y1="${V(v)}" y2="${V(v)}" opacity=".5"/>`;
+  }
+  // bottom panel
+  const on3=k>=3;
+  s+=T(x0,yT2-9,mt(k>=4?'p(θ | y)':'p(θ | σ², y)'),'f-m',undefined,on3?'':' opacity=".35"');
+  if(!on3)s+=`<rect class="f-guide" x="${x0}" y="${yT2}" width="${wH}" height="${ph2}" rx="3"/>`;
+  else{
+   for(const p of [.1,.2,.3])s+=`<line class="f-guide" x1="${x0}" x2="${x0+wH}" y1="${P(p)}" y2="${P(p)}" opacity=".5"/>`;
+   for(const p of [0,.1,.2,.3])s+=T(x0-6,P(p)+4,p?fx(p,1):'0','f-sm f-num','end');
+   s+=`<line class="f-axis" x1="${x0}" x2="${x0}" y1="${yT2}" y2="${yB2}"/>`;
+   s+=`<g clip-path="url(#cb)">`;
+   if(k>=4)for(let j=0;j<NSHOW;j++)s+=`<path class="f-ink f-edge thin" d="${lineT(t=>N(t,yb,draws[j]/n))}" opacity=".15"/>`;
+   SL.forEach((v,i)=>s+=`<path class="f-ink f-edge${k>=4?' fd':''}" d="${lineT(slFn[i])}"/>`);
+   if(k>=4)s+=`<path class="halo" d="${lineT(mcAvg)}"/><path class="f-hi f-edge thk" d="${lineT(mcAvg)}"/>`;
+   s+=`</g>`;
+   if(k==3)SL.forEach((v,i)=>{const pk=slFn[i](yb),tx=yb+1.4+Math.sqrt(v/n)*.9;s+=T(X(tx),P(pk)+4,mt(`σ² = ${v}`),'f-sm')});
+   if(k>=4)s+=T(X(127.5),P(mcAvg(127.5))-12,`среднее ${NJ} срезов`,'f-sm f-hi');
+  }
+  s+=`<line class="f-axis" x1="${x0}" x2="${x0+wH}" y1="${yB2}" y2="${yB2}"/>`;
+  for(let t=a;t<=b;t+=5)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${yB2}" y2="${yB2+3}"/>`+T(X(t),yB2+15,t,'f-sm f-num','middle');
+  s+=T(x0+wH,yB2+32,mt('θ'),'f-m','end');
+  // slice lines on the heatmap
+  if(k>=3)SL.forEach(v=>{s+=`<g class="${k>=4?'fd':''}"><line class="halo" x1="${x0}" x2="${x0+wH}" y1="${V(v)}" y2="${V(v)}"/><line class="f-ink f-edge" x1="${x0}" x2="${x0+wH}" y1="${V(v)}" y2="${V(v)}"/>`+
+   (k==3?`<rect x="${x0+wH-50}" y="${V(v)-15}" width="46" height="13" style="fill:var(--background)" opacity=".85"/>`+T(x0+wH-6,V(v)-4,mt(`σ² = ${v}`),'f-sm','end'):'')+`</g>`});
+  return svg(400,H,s);
  }
- k=i;window.stepperBusy=false;draw();
+ const S=[
+  {t:'Совместное апостериорное',d:`Плотность пары (θ, σ²) после четырёх показаний: чем темнее, тем больше. Гребень стоит над θ = ȳ = ${f(yb)} `+
+    `и вытянут вверх: большие σ² не исключены, а при больших σ² допустим широкий разброс θ.`},
+  {t:'Краевое по σ²',d:`Интегрируем по θ каждую горизонталь: получается <i>p</i>(σ² | <i>y</i>) справа. Мода <b>${f(modeS,1)}</b>, `+
+    `медиана <b>${f(medS,1)}</b>: длинный правый хвост.`},
+  {t:'Срезы',d:`Горизонталь при фиксированном σ², нормированная к площади 1, — условная плотность <i>p</i>(θ | σ², <i>y</i>). `+
+    `Внизу три среза: σ² = ${SL.join(', ')}. Чем больше σ², тем шире срез.`},
+  {t:'Среднее срезов',d:`Монте-Карло: берём σ²<sub><i>j</i></sub> из <i>p</i>(σ² | <i>y</i>) (риски справа), строим срез для каждого и усредняем. `+
+    `<b><i>N</i> = ${NJ}</b> (показаны ${NSHOW}). Среднее — красная кривая <i>p</i>(θ | <i>y</i>): уже не нормальная, хвосты тяжелее.`}];
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ function draw(){
+  $('fig').innerHTML=fig(k+1);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ const go=i=>{k=Math.max(0,Math.min(S.length-1,i));draw()};
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
 }
-$('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
-document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
-let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
-k=0;$('steps').style.minHeight=hmax+'px';draw();
+
+if(mode==='t'){
+ const s2k=25,vN=s2k/n,sdN=Math.sqrt(vN),cut=130;
+ const q95=quant(tcdf,.975),z95=quant(ncdf,.975);
+ const tL=yb-q95*scale,tR=yb+q95*scale,nL=yb-z95*sdN,nR=yb+z95*sdN;
+ const pT=1-tcdf((cut-yb)/scale),pN=1-ncdf((cut-yb)/sdN);
+ const a=100,b=145,x0=48,w=330,yT=14,ph=190,base=yT+ph,ymax=.18;
+ const X=t=>x0+(t-a)/(b-a)*w,Y=v=>base-v/ymax*ph;
+ const line=(fn,lo=a,hi=b,m=400)=>{let d='';for(let i=0;i<=m;i++){const t=lo+(hi-lo)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(fn(t)).toFixed(2)}return d};
+ const area=(fn,lo,hi)=>line(fn,lo,hi,200)+`L${X(hi)} ${base}L${X(lo)} ${base}Z`;
+ const tf=t=>tpdf(t,yb,scale),nf=t=>N(t,yb,vN);
+ let s='';
+ for(const v of [.05,.1,.15])s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(v)}" y2="${Y(v)}" opacity=".5"/>`;
+ for(const v of [0,.05,.1,.15])s+=T(x0-6,Y(v)+4,v?fx(v,2):'0','f-sm f-num','end');
+ s+=T(x0+4,yT+2,'плотность','f-sm');
+ s+=`<path class="f-hi f-given" d="${area(tf,cut,b)}"/><path class="f-ink f-given" d="${area(nf,cut,b)}"/>`;
+ s+=`<line class="f-guide" x1="${X(cut)}" x2="${X(cut)}" y1="${base}" y2="${Y(.075)}"/>`;
+ s+=`<path class="f-ink f-edge dsh" d="${line(nf)}"/><path class="f-hi f-edge thk" d="${line(tf)}"/>`;
+ for(let t=a;t<=b+1e-9;t+=1.5)s+=`<circle class="f-ink f-obs" cx="${X(t).toFixed(2)}" cy="${Y(mcAvg(t)).toFixed(2)}" r="2.2"/>`;
+ // labels
+ s+=T(X(126),Y(.128),mt(`t_{${nu}}(${f(yb)}; ${fx(scale,2)})`),'f-m f-hi');
+ s+=T(X(118),Y(.128),mt(`𝒩(${f(yb)}; ${f(vN,2)})`),'f-m','end');
+ const lx=X(cut)+6,ly=Y(.075);
+ s+=T(lx,ly,mt(`P(θ > ${cut} | y)`),'f-m');
+ s+=T(lx,ly+18,`<tspan style="font-style:italic">t</tspan><tspan style="font-size:11px" dy="3">${nu}</tspan><tspan dy="-3">: ${f(pT,3)}</tspan>`,'f-hi f-st f-num')+T(lx+64,ly+18,`𝒩: ${f(pN,4)}`,'f-st f-num');
+ s+=`<line class="f-guide" x1="${lx+12}" x2="${X(cut+1.2)}" y1="${ly+24}" y2="${Y(tf(cut+1.2))-2}"/>`;
+ // axis
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${base}" y2="${base}"/><line class="f-axis" x1="${x0}" x2="${x0}" y1="${yT}" y2="${base}"/>`;
+ for(let t=a;t<=b;t+=5)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${base}" y2="${base+3}"/>`+T(X(t),base+15,t,'f-sm f-num','middle');
+ s+=T(x0+w,base-6,mt('θ'),'f-m','end');
+ // 95 % intervals
+ const br=(l,r,yy,cls,lab,txt,tc)=>`<line class="${cls}" x1="${X(l)}" x2="${X(r)}" y1="${yy}" y2="${yy}"/><line class="${cls}" x1="${X(l)}" x2="${X(l)}" y1="${yy-5}" y2="${yy+5}"/><line class="${cls}" x1="${X(r)}" x2="${X(r)}" y1="${yy-5}" y2="${yy+5}"/>`+
+  T(X(l)-8,yy+4,lab,tc+' f-m','end')+T(X(r)+8,yy+4,txt,tc+' f-num');
+ s+=T(x0,base+36,'95 %','f-sm');
+ s+=br(tL,tR,base+34,'f-hi f-edge thk',mt(`t_{${nu}}`),`[${fx(tL,1)}; ${fx(tR,1)}]`,'f-hi');
+ s+=br(nL,nR,base+54,'f-ink f-edge dsh',mt('𝒩'),`[${fx(nL,1)}; ${fx(nR,1)}]`,'');
+ root.innerHTML=`<div class="f-g"><div>${svg(400,base+64,s)}</div><div class="f-side">`+
+  `<p class="f-ttl">σ неизвестна — хвосты тяжелее</p>`+
+  `Если σ неизвестна, θ | <i>y</i> ~ <i>t</i><sub>${nu}</sub>(${f(yb)}; ${fx(scale,2)}): центр ȳ = ${f(yb)}, масштаб <i>s</i>/√<i>n</i> ≈ ${fx(scale,2)}, ${nu} степени свободы. `+
+  `95 % интервал <b>[${fx(tL,1)}; ${fx(tR,1)}]</b>.<br><br>`+
+  `Если считать σ = ${Math.sqrt(s2k)} известной: 𝒩(${f(yb)}; ${f(vN,2)}), интервал [${fx(nL,1)}; ${fx(nR,1)}] — уже.<br><br>`+
+  `<i>P</i>(θ > ${cut} | <i>y</i>) = <b>${f(pT,3)}</b> против ${f(pN,4)}: у <i>t</i> хвост тяжелее в ${Math.round(pT/pN)} раз.<br><br>`+
+  `Точки — среднее ${NJ} срезов с рис. 4.1: совпадает с точной кривой.</div></div>`;
+}
 </script>
