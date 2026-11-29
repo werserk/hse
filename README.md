@@ -91,7 +91,7 @@ Old links `/<course>/<case>/#anchor` (konspekt sections) forward to `notes/#anch
 From it the build makes: the checkpoint strip on every chapter's video page, overview and the end of its konspekt (`kit/checkpoint.js`: the «Глава пройдена»
 mark of the reader, `localStorage` key `hse:chapters:<course>`); the `**Закрывает билеты:**` footer of every chapter and the «Закрывает билеты» column of the
 hub's chapter table (the source `notes.md` is kept equal to it; a difference is overwritten in the output). A hub question cell that links other chapters than
-`tickets.json` names is reported as a warning. A bad `tickets.json` (unknown chapter, duplicate id) stops the build.
+`tickets.json` names is reported as a warning. A malformed question, or one naming a chapter that has no case, is skipped with a warning (the build never stops for it). Chapter numbers compare as integers (`"01"` = `1`). `note` and `notes` are plain text inserted into Markdown.
 
 ## Konspekt
 

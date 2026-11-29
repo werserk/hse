@@ -51,6 +51,7 @@ a.cp-chip:hover { background: var(--surface-recessed); }
 .cp-endrow.ok .num { background: var(--success); }
 .cp-endrow.ok .d { color: var(--success); }
 @media (max-width: 900px) {
+  .vl .cp { scroll-margin-top: calc(56.25vw + 24px); }  /* the sticky video covers the top */
   .cp > header { padding: 14px 14px 4px; }
   .cp h2 { font-size: 19px; }
   .cp-q { grid-template-columns: 40px minmax(0, 1fr); padding: 12px 14px; }
@@ -61,3 +62,4 @@ a.cp-chip:hover { background: var(--surface-recessed); }
   .cp-nudge { margin: 6px 14px 4px; }
 }
 @media print { .cp, .cp-endrow { display: none; } }
+.vl-list li:has(+ .cp-endrow) .row { border-bottom: 0; }

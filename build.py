@@ -296,21 +296,39 @@ HUB_ROW = re.compile(r"^(\| (\d+) \| \[[^\]]*\]\(\.\./([^/)]+)/\) \| )([^|]*?)( 
 ticket_of = lambda q: q["id"].split(".")[0]
 
 
+_warned = set()
+def warn(msg):
+    if msg not in _warned: _warned.add(msg); print("warning:", msg, file=sys.stderr)
+
+
+def chap(n):
+    """A chapter number as a key: "01" and 1 are chapter 1."""
+    n = str(n).strip()
+    return str(int(n)) if n.isdigit() else n
+
+
 def load_tickets(c, cdir):
-    """content/<course>/tickets.json → {questions, chapters {number: entry}, hub, ...}; None when the course has none."""
+    """content/<course>/tickets.json → {questions, chapters {number: entry}, hub, ...}; None when the course has none or the file is
+    unusable. A bad question or one naming a missing chapter is skipped with a warning: another thread renumbering a chapter must not stop the site."""
     f = cdir / "tickets.json"
     if not f.exists(): return None
-    t = json.loads(read(f)); where = f"{f}"
-    t["chapters"] = {str(e["number"]): e for e in c["entries"] if e.get("number")}
-    seen = set()
-    for q in t["questions"]:
-        if not re.fullmatch(r"\d+\.\d+", q.get("id", "")) or q["id"] in seen or not q.get("topic") or not q.get("chapters"):
-            sys.exit(f"{where}: question {q.get('id')!r} needs a unique id like 3.2, a topic and chapters")
-        seen.add(q["id"])
-        q["chapters"] = [str(n) for n in q["chapters"]]; q["also"] = [str(n) for n in q.get("also", [])]
-        for n in q["chapters"] + q["also"]:
-            if n not in t["chapters"]: sys.exit(f"{where}: question {q['id']} names chapter {n}, which has no entry with that number")
-    if t.get("hub") and not any(e["slug"] == t["hub"] for e in c["entries"]): sys.exit(f"{where}: hub {t['hub']!r} is not a case of the course")
+    try:
+        t = json.loads(read(f)); raw = t["questions"]; assert isinstance(raw, list)
+    except (ValueError, KeyError, AssertionError) as err:
+        warn(f"{f}: not usable ({err!r}); no checkpoint strips for {c['slug']}"); return None
+    t["chapters"] = {chap(e["number"]): e for e in c["entries"] if e.get("number")}
+    t["questions"], seen = [], set()
+    for q in raw:
+        try:
+            q = dict(q, chapters=[chap(n) for n in q["chapters"]], also=[chap(n) for n in q.get("also", [])])
+            assert re.fullmatch(r"\d+\.\d+", q["id"]) and q["id"] not in seen and q["topic"] and q["chapters"]
+            missing = [n for n in q["chapters"] + q["also"] if n not in t["chapters"]]
+        except (KeyError, TypeError, AssertionError, ValueError):
+            warn(f"{f}: skipped a malformed question {q!r}" if not isinstance(q, dict) else f"{f}: skipped a malformed question {q.get('id')!r}"); continue
+        if missing: warn(f"{f}: question {q['id']} skipped: no chapter {', '.join(missing)}"); continue
+        seen.add(q["id"]); t["questions"].append(q)
+    t["notes"] = {chap(k): v for k, v in (t.get("notes") or {}).items()}
+    if t.get("hub") and not any(e["slug"] == t["hub"] for e in c["entries"]): t["hub"] = None
     return t
 
 
@@ -336,9 +354,14 @@ def ticket_fix(c, e):
     (the source file is kept equal to it; a difference is reported and the build output uses tickets.json)."""
     t = c.get("tickets")
     if not t: return None
-    n = str(e["number"]) if e.get("number") else None
+    n = chap(e["number"]) if e.get("number") else None
     def fix(md):
-        if n in t["chapters"]: md = FOOTER.sub(lambda m: f"{m[1]} {ticket_text(t, n)}{m[3]}", md)
+        if n in t["chapters"]:
+            if not FOOTER.search(md): warn(f"{e['dir']}: no «Закрывает билеты» footer line in the konspekt")
+            def foot(m):
+                if m[2] != ticket_text(t, n): warn(f"{e['dir']}: footer «{m[2]}» differs from tickets.json; the site uses «{ticket_text(t, n)}»")
+                return f"{m[1]} {ticket_text(t, n)}{m[3]}"
+            md = FOOTER.sub(foot, md)
         if e["slug"] == t.get("hub"):
             md = HUB_ROW.sub(lambda m: m[1] + ticket_text(t, m[2]) + m[5] if m[2] in t["chapters"] and t["chapters"][m[2]]["slug"] == m[3] else m[0], md)
             check_hub_questions(md, t, e)
@@ -356,14 +379,14 @@ def check_hub_questions(md, t, e):
             q = next((q for q in t["questions"] if q["id"] == f"{cells[0]}.{k}"), None)
             have = set(re.findall(r"\(\.\./([^/)#]+)/", cell))
             want = {t["chapters"][m]["slug"] for m in q["chapters"] + q["also"]} if q else set()
-            if have != want: print(f"warning: {e['dir']}/notes.md: ticket {cells[0]}.{k} links {sorted(have)}, tickets.json has {sorted(want)}", file=sys.stderr)
+            if have != want: warn(f"{e['dir']}/notes.md: ticket {cells[0]}.{k} links {sorted(have)}, tickets.json has {sorted(want)}")
 
 
 def checkpoint(c, e, video=False):
     """The checkpoint strip of a chapter: the questions it closes (and the other question of each ticket), what each needs and the
     «Глава пройдена» button. State lives in the browser (kit/checkpoint.js); here only the markup, with every chapter marked not done.
     -> (strip, end row for the lesson list, css, js); empty when the case is not a chapter of a course with tickets."""
-    t = c.get("tickets"); n = str(e.get("number", ""))
+    t = c.get("tickets"); n = chap(e.get("number", ""))
     if not t or n not in t["chapters"]: return "", "", "", ""
     rows = chapter_rows(t, n)
     def chip(m, extra=False):
@@ -382,7 +405,7 @@ def checkpoint(c, e, video=False):
                 f'{"".join(chip(m) for m in need)}{extra}</span></div><div class="cp-side"><span class="cp-st">Главы не пройдены</span></div></li>')
     hub = next((x for x in c["entries"] if x["slug"] == t.get("hub")), None)
     hub_a = f'<a href="{esc(hub["href"])}#{esc(t.get("hub_anchor", ""))}">Все билеты и главы →</a>' if hub and hub.get("href") else ""
-    tk = sorted({ticket_of(q) for q, _ in rows}, key=int)
+    tk = list(dict.fromkeys(ticket_of(q) for q, _ in rows))
     vids = (e.get("video") or []) if isinstance(e.get("video"), list) else []
     vattr = f' data-vkey="{esc(c["slug"])}/{esc(e["slug"])}" data-vn="{len(vids)}"' if vids else ""
     if rows:
@@ -394,7 +417,7 @@ def checkpoint(c, e, video=False):
         body = f'<p class="cp-none">Вопросов билета эта глава не закрывает{f" ({esc(note)})" if note else ""}. Отметь её, когда пройдёшь.</p>'
         foot = '<span class="cp-sum" data-pre="" data-all="1"></span>'
         head = "Эта глава вне билетов"
-    allch = " ".join(sorted(t["chapters"], key=int))
+    allch = " ".join(t["chapters"])
     strip = (f'<section class="cp" id="checkpoint" data-course="{esc(c["slug"])}" data-ch="{n}" data-all="{allch}"{vattr}><header><div><span class="cp-kick">ЧЕКПОЙНТ · ГЛАВА {n}</span>'
              f'<h2>{head}</h2></div><button type="button" class="cp-done" aria-pressed="false"><i class="cp-box" aria-hidden="true"></i>Глава пройдена</button></header>'
              f'<p class="cp-nudge" hidden></p>{body}<footer>{foot}{hub_a}</footer></section>')
