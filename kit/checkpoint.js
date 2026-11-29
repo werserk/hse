@@ -17,7 +17,7 @@
     if (!d) { try { d = (JSON.parse(localStorage.getItem("hse:video:" + vkey)) || {}).done; } catch (e) {} }
     return Object.keys(d || {}).filter(function (k) { return d[k]; }).length;
   }
-  var STATE = { none: "Главы не пройдены", ready: "Можно отвечать" };
+  var STATE = { none: "Не пройдено", ready: "Можно отвечать" };
 
   function paint(cp) {
     var course = cp.dataset.course, ch = cp.dataset.ch, s = load(course), done = s.done[ch] === true;
@@ -35,7 +35,6 @@
       var st = k === need.length ? "ready" : k ? "part" : "none";
       li.className = li.className.replace(/\bst-\w+/, "st-" + st);
       li.querySelector(".cp-st").textContent = st === "part" ? "Пройдено " + k + " из " + need.length : STATE[st];
-      li.querySelector(".cp-lbl").textContent = st === "ready" ? "Все главы пройдены:" : "Готов после " + (need.length > 1 ? "глав" : "главы") + ":";
       if (pips[i]) pips[i].classList.toggle("on", st === "ready");
       if (st === "ready") ready++;
     });
@@ -43,7 +42,7 @@
     if (sum.dataset.all) {  // a chapter without ticket questions: progress through the course
       var all = cp.dataset.all.split(" "), n = all.filter(function (m) { return s.done[m] === true; }).length;
       sum.textContent = "Пройдено глав курса: " + n + " из " + all.length;
-    } else sum.textContent = sum.dataset.pre + ": можно отвечать " + ready + " из " + rows.length + " вопросов.";
+    } else sum.textContent = sum.dataset.pre + ": " + ready + " из " + rows.length;
     nudge(cp, done);
   }
   function nudge(cp, done) {  // the video is watched to the end but the chapter is not marked: a hint, never a mark
@@ -51,7 +50,7 @@
     if (!el || !vn) return;
     var w = watched(cp.dataset.vkey);
     el.hidden = done || w < vn;
-    if (!el.hidden) el.textContent = "Видео досмотрено (" + w + " из " + vn + "). Отметь главу пройденной, когда прочитаешь и конспект.";
+    if (!el.hidden) el.textContent = "Видео досмотрено (" + w + " из " + vn + ").";
   }
   function paintEnd(cp) {  // «Чекпойнт» row of the lesson list
     var d = document.querySelector("[data-cp-end]"); if (!d) return;

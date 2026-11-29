@@ -394,15 +394,15 @@ def checkpoint(c, e, video=False):
         inner = f'гл. {m}<b class="cp-mark" aria-hidden="true"></b><span class="cp-vh"> (не пройдена)</span>'
         attrs = f'class="{cls}" data-ch="{m}" title="{esc(ent["title"])}"'
         return f'<a {attrs} href="{esc(ent["href"])}">{inner}</a>' if ent.get("href") and m != n else f"<span {attrs}>{inner}</span>"
-    roles = {"main": "Эта глава закрывает вопрос.", "also": "Эта глава дополняет вопрос.", "sib": "Парный вопрос билета."}
+    roles = {"main": "Закрывает", "also": "Дополняет", "sib": "Парный вопрос"}
     def row(q, role):
         need = q["chapters"]
         note = f' <i>({esc(q["note"])})</i>' if q.get("note") else ""
         extra = f' <span class="cp-lbl-x">Дополняет:</span> {"".join(chip(m, True) for m in q["also"])}' if q["also"] else ""
         return (f'<li class="cp-q st-none role-{role}" data-q="{q["id"]}" data-need="{" ".join(need)}"><span class="cp-id">{q["id"]}</span>'
                 f'<div class="cp-main"><b>{esc(q["topic"])}</b>{note}'
-                f'<span class="cp-need"><span class="cp-role">{roles[role]}</span> <span class="cp-lbl">Готов после {"глав" if len(need) > 1 else "главы"}:</span> '
-                f'{"".join(chip(m) for m in need)}{extra}</span></div><div class="cp-side"><span class="cp-st">Главы не пройдены</span></div></li>')
+                f'<span class="cp-need"><span class="cp-role">{roles[role]}</span> '
+                f'{"".join(chip(m) for m in need)}{extra}</span></div><div class="cp-side"><span class="cp-st">Не пройдено</span></div></li>')
     hub = next((x for x in c["entries"] if x["slug"] == t.get("hub")), None)
     hub_a = f'<a href="{esc(hub["href"])}#{esc(t.get("hub_anchor", ""))}">Все билеты и главы →</a>' if hub and hub.get("href") else ""
     tk = list(dict.fromkeys(ticket_of(q) for q, _ in rows))
@@ -411,17 +411,16 @@ def checkpoint(c, e, video=False):
     if rows:
         body = f'<ul class="cp-qs">{"".join(row(q, r) for q, r in rows)}</ul>'
         foot = (f'<span class="cp-pips" aria-hidden="true">{"<i></i>" * len(rows)}</span><span class="cp-sum" data-pre="{"Билеты" if len(tk) > 1 else "Билет"} {", ".join(tk)}"></span>')
-        head = "Что ты теперь можешь отвечать на коллоквиуме"
+        head = "Билеты"
     else:
-        note = t.get("notes", {}).get(n)
-        body = f'<p class="cp-none">Вопросов билета эта глава не закрывает{f" ({esc(note)})" if note else ""}. Отметь её, когда пройдёшь.</p>'
+        body = ""
         foot = '<span class="cp-sum" data-pre="" data-all="1"></span>'
-        head = "Эта глава вне билетов"
+        head = "Вне билетов"
     allch = " ".join(t["chapters"])
     strip = (f'<section class="cp" id="checkpoint" data-course="{esc(c["slug"])}" data-ch="{n}" data-all="{allch}"{vattr}><header><div><span class="cp-kick">ЧЕКПОЙНТ · ГЛАВА {n}</span>'
              f'<h2>{head}</h2></div><button type="button" class="cp-done" aria-pressed="false"><i class="cp-box" aria-hidden="true"></i>Глава пройдена</button></header>'
              f'<p class="cp-nudge" hidden></p>{body}<footer>{foot}{hub_a}</footer></section>')
-    end = ('<li class="cp-endrow"><a href="#checkpoint"><span class="num">★</span><span class="t">Чекпойнт: что можно отвечать</span><span class="d" data-cp-end></span></a></li>')
+    end = ('<li class="cp-endrow"><a href="#checkpoint"><span class="num">★</span><span class="t">Чекпойнт</span><span class="d" data-cp-end></span></a></li>')
     return strip, end, "\n" + read(KIT / "checkpoint.css"), f"<script>{read(KIT / 'checkpoint.js')}</script>"
 
 
@@ -431,8 +430,7 @@ def overview_main(e, p, dest, toc, widgets, text="", strip=""):
     d = e["dir"]; info = {}
     if p["md"]:
         secs = sum(1 for l, _, _ in toc if l == 2)
-        info["notes"] = "Текст с рисунками" + (f" и виджетами: {plural(widgets, ('виджет', 'виджета', 'виджетов'))}" if widgets else "") + \
-                        (f" · {plural(secs, ('раздел', 'раздела', 'разделов'))}" if secs else "")
+        info["notes"] = "Текст" + (f" · {plural(secs, ('раздел', 'раздела', 'разделов'))}" if secs else "")
     if p["deck"]:
         slides = re.split(r'<section\b[^>]*class="[^"]*\bslide\b', read(d / "deck.html"))[1:]
         info["slides"] = f"Презентация · {plural(len(slides), ('слайд', 'слайда', 'слайдов'))}"
@@ -611,7 +609,7 @@ REVIEW = ("beta", "reviewed")
 BETA_HEAD = '<meta name="robots" content="noindex, nofollow">'
 BETA_NOTE = ('<div class="beta-note" role="note" style="position:fixed;left:12px;bottom:12px;z-index:2147483647;'
              'padding:6px 12px;border-radius:999px;background:#b3261e;color:#fff;font:600 13px/1.2 system-ui,sans-serif;'
-             'box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none">β · не проверено автором</div>')
+             'box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none">β</div>')
 
 
 def mark_beta(root):
@@ -891,8 +889,7 @@ def build_site(out, style=None, pdf=False):
         for c in part:
             (root / c["slug"]).mkdir(parents=True, exist_ok=True)
             (root / c["slug"] / "index.html").write_text(redirect(cfg, c, style, base), encoding="utf-8")
-        lead = '<p class="beta-lead">Черновые материалы: автор их ещё не проверил.</p>' if base else ""
-        (root / "index.html").write_text(page(cfg, title, head + f"<main>{lead}{catalogue(part) or '<p class="empty">Пока пусто.</p>'}</main>" + foot, style), encoding="utf-8")
+        (root / "index.html").write_text(page(cfg, title, head + f"<main>{catalogue(part) or '<p class="empty">Пока пусто.</p>'}</main>" + foot, style), encoding="utf-8")
     mark_beta(out / "beta")
     (out / "404.html").write_text(page(cfg, "Не найдено", f'<header class="hero"><h1><a href="/">{esc(cfg["title"])}</a></h1></header>'
                                        '<main><p>Такой страницы нет. <a href="/">На главную</a></p></main>', style), encoding="utf-8")
