@@ -43,12 +43,11 @@ if(mode=='tape'){
  const W=L+N*DX+8;
  const body=`<text class="f-lb" x="${L-10}" y="14" text-anchor="end">i</text>`+idxRow(14)+tapeRows(40,{label:'контакт'})+valRow(70);
  root.innerHTML=`<div class="f-g"><div>${svg(W,84,body)}</div><div class="f-side">`+
- `Кружок — один контакт, по порядку звонков <b>i = 1, 2, …</b><br>● — заразился (<b>успех</b>, X<sub>i</sub> = 1), ○ — нет (<b>неуспех</b>, X<sub>i</sub> = 0).<br><br>`+
- `Каждый контакт заражается с вероятностью <b>${f(p)}</b> независимо от остальных. Здесь показан один возможный результат: при другом проведении опыта ● встанут на другие места.</div></div>`;
+ `Кружок — один контакт, по порядку звонков <b>i = 1, 2, …</b><br>● — заразился (X<sub>i</sub> = 1), ○ — нет (X<sub>i</sub> = 0).</div></div>`;
 }
 
 // ---- bars to scale
-function bars({pmf,ks,x0=36,y0=22,dec=4,h=150,bw,gap=4,ymax,hi=[],mean,lab=[],xlab=[]}){
+function bars({pmf,ks,x0=36,y0=22,dec=4,h=150,bw,gap=4,ymax,hi=[],mean,lab=[],labStart=[],xlab=[]}){
  const H=y0+h; let s='';
  const ticks=ymax<=.25?[0,.1,.2]:ymax<=.5?[0,.2,.4]:[0,.4,.8];
  for(const t of ticks){const y=H-t/ymax*h;s+=`<line class="f-guide" x1="${x0}" x2="${x0+ks.length*(bw+gap)}" y1="${y}" y2="${y}"/><text class="f-sm f-num" x="${x0-6}" y="${y+4}" text-anchor="end">${f(t,1)}</text>`;}
@@ -58,7 +57,7 @@ function bars({pmf,ks,x0=36,y0=22,dec=4,h=150,bw,gap=4,ymax,hi=[],mean,lab=[],xl
   s+=`<rect class="f-a f-given" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;
   s+=`<rect class="f-a f-edge" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;
   if(hi.includes(k))s+=`<rect class="f-ans" x="${x-1}" y="${H-bh-1}" width="${bw+2}" height="${bh+2}"/>`;
-  if(lab.includes(k))s+=`<text class="f-sm f-num${hi.includes(k)?' f-hi':''}" x="${x+bw/2}" y="${H-bh-6}" text-anchor="middle">${f(v,dec)}</text>`;
+  if(lab.includes(k)){const st=labStart.includes(k);s+=`<text class="f-sm f-num${hi.includes(k)?' f-hi':''}" x="${st?x:x+bw/2}" y="${H-bh-6}" text-anchor="${st?'start':'middle'}">${f(v,dec)}</text>`;}
   if(xlab.includes(k))s+=`<text class="f-m f-up f-num" x="${x+bw/2}" y="${H+16}" text-anchor="middle">${k}</text>`;
  });
  if(mean!=null){const i=ks.indexOf(0),xm=x0+(mean-ks[0])*(bw+gap)+gap/2+bw/2;
@@ -73,8 +72,8 @@ if(mode=='bern'){
  const body=bars({pmf:k=>k?p:q,ks,x0,bw,gap,ymax:.8,h,lab:ks,xlab:ks,mean:p});
  const W=x0+2*(bw+gap)+10;
  root.innerHTML=`<div class="f-g"><div>${svg(W,224,body+xname('x',x0-4,188))}</div><div class="f-side">`+
- `Столбик над значением — его вероятность, высоты в масштабе: <b>P(X = 0) = ${f(q)}</b>, <b>P(X = 1) = ${f(p)}</b>.<br><br>`+
- `▲ — среднее: 0 · ${f(q)} + 1 · ${f(p)} = <b>${f(p)}</b>. Оно лежит между значениями 0 и 1 и равно вероятности успеха.</div></div>`;
+ `<b>P(X = 0) = ${f(q)}</b>, <b>P(X = 1) = ${f(p)}</b>.<br><br>`+
+ `Среднее: 0 · ${f(q)} + 1 · ${f(p)} = <b>${f(p)}</b>.</div></div>`;
 }
 
 if(mode=='bin'){
@@ -82,19 +81,18 @@ if(mode=='bin'){
  const body=bars({pmf:k=>pBin(n,k),ks,x0,bw,gap,ymax:.5,h,lab:ks,xlab:ks,hi:[2],mean:n*p,dec:5});
  const W=x0+ks.length*(bw+gap)+10;
  root.innerHTML=`<div class="f-g"><div>${svg(W,224,body+xname('k',x0-4,188))}</div><div class="f-side">`+
- `Число заразившихся среди <b>n = ${n}</b> контактов. Столбик над k — вероятность ровно k успехов; высоты в масштабе.<br><br>`+
- `Красный контур — <b>k = 2</b> из рис. 1.4: ${f(pBin(n,2))}.<br>Сумма шести столбиков: ${f(ks.reduce((a,k)=>a+pBin(n,k),0))}.<br><br>`+
- `▲ — среднее n·p = <b>${f(n*p)}</b>.</div></div>`;
+ `Число заразившихся среди <b>n = ${n}</b> контактов. Высота столбика над k равна P(Y = k).<br><br>`+
+ `Сумма высот: ${f(ks.reduce((a,k)=>a+pBin(n,k),0))}.<br>Среднее n·p = <b>${f(n*p)}</b>.</div></div>`;
 }
 
 if(mode=='geom'){
  const ks=range(0,15),bw=18,gap=5,x0=40,h=150;
- const body=bars({pmf:pGeom,ks,x0,bw,gap,ymax:.25,h,lab:[0,3],hi:[3],xlab:[0,2,4,6,8,10,12,14],mean:q/p});
+ const body=bars({pmf:pGeom,ks,x0,bw,gap,ymax:.25,h,lab:[0,3],labStart:[3],hi:[3],xlab:[0,2,4,6,8,10,12,14],mean:q/p});
  const W=x0+ks.length*(bw+gap)+10;
  root.innerHTML=`<div class="f-g"><div>${svg(W,224,body+xname('k',x0-4,188))}</div><div class="f-side">`+
- `Число неуспехов до первого успеха при p = ${f(p)}. Высоты в масштабе.<br><br>`+
- `Каждый следующий столбик в <b>${f(q)}</b> раза ниже предыдущего: ещё один ○ перед первым ●.<br><br>Красный контур — <b>k = 3</b>, последовательность ○○○●: ${f(q)}³ · ${f(p)} = ${f(pGeom(3))}.<br><br>`+
- `Столбики уходят вправо без конца; после k = 15 осталось ${f(q**16,3)} вероятности.<br><br>▲ — среднее <b>${f(q/p)}</b>.</div></div>`;
+ `Число неуспехов до первого успеха при p = ${f(p)}.<br><br>`+
+ `Высота каждого следующего столбика — <b>${f(q)}</b> от предыдущего: ещё один ○ перед первым ●.<br><br>`+
+ `Значения не ограничены сверху: P(Y &gt; 15) ≈ ${f(q**16,3)}.<br><br>Среднее <b>${f(q/p)}</b>.</div></div>`;
 }
 
 if(mode=='nb'){
@@ -103,9 +101,9 @@ if(mode=='nb'){
  const W=x0+ks.length*(bw+gap)+10;
  let mode_k=0;for(const k of ks)if(pNB(R2,k)>pNB(R2,mode_k)+1e-12)mode_k=k;
  root.innerHTML=`<div class="f-g"><div>${svg(W,224,body+xname('k',x0-4,188))}</div><div class="f-side">`+
- `Число неуспехов до <b>r = ${R2}</b>-го успеха при p = ${f(p)}. Высоты в масштабе (та же шкала, что на рис. 1.6).<br><br>`+
- `В отличие от рис. 1.6 столбики сначала растут: при k = 0 нужны два ● подряд (${f(pNB(R2,0))}), а наибольший столбик — при k = ${mode_k} и k = ${mode_k+1} (${f(pNB(R2,mode_k))}).<br><br>`+
- `После k = 24 осталось ${f(1-ks.reduce((a,k)=>a+pNB(R2,k),0),3)} вероятности. ▲ — среднее <b>${f(R2*q/p)}</b>.</div></div>`;
+ `Число неуспехов до <b>r = ${R2}</b>-го успеха при p = ${f(p)}.<br><br>`+
+ `В отличие от рис. 1.6 столбики сначала растут: при k = 0 нужны два ● подряд; выше всех столбики k = ${mode_k} и k = ${mode_k+1}.<br><br>`+
+ `P(Y &gt; 24) ≈ ${f(1-ks.reduce((a,k)=>a+pNB(R2,k),0),3)}. Среднее <b>${f(R2*q/p)}</b>.</div></div>`;
 }
 
 // ---- small tiles of sequences
@@ -126,9 +124,7 @@ if(mode=='binseq'){
  const W=2*tw+16+2,H=Math.ceil(seqs.length/2)*34;
  const one=p**2*q**3;
  root.innerHTML=`<div class="f-g"><div>${svg(W,H,s)}</div><div class="f-side">`+
- `Все последовательности из ${n} звонков, в которых ровно <b>2</b> заразившихся. Их <b>${seqs.length}</b>: столько способов выбрать 2 места из ${n}.<br><br>`+
- `Вероятность каждой одна и та же: два множителя ${f(p)} и три ${f(q)},<br>${f(p)}² · ${f(q)}³ = <b>${f(one,5)}</b>.<br><br>`+
- `Последовательности несовместны, поэтому вероятности складываются:<br>${seqs.length} · ${f(one,5)} = <b>${f(seqs.length*one,4)}</b>.</div></div>`;
+ `Каждая: ${f(p)}² · ${f(q)}³ = ${f(one,5)}.<br>Всего ${seqs.length}: ${seqs.length} · ${f(one,5)} = <b>${f(seqs.length*one,4)}</b>.</div></div>`;
 }
 
 if(mode=='nbseq'){
@@ -138,25 +134,23 @@ if(mode=='nbseq'){
  seqs.forEach((sq,i)=>{const g1=sq.indexOf(1),g2=len-1-g1-1;s+=tile(i*(tw+28),0,sq,{last:true,lab:`${g1} + ${g2} = ${k}`})});
  const W=seqs.length*(tw+28),one=p**R2*q**k;
  root.innerHTML=`<div class="f-g"><div>${svg(W,50,s)}</div><div class="f-side">`+
- `Все последовательности, в которых до <b>второго</b> ● ровно <b>${k}</b> ○. Второй ● стоит последним (синяя подложка), а единственный другой ● — на любом из ${len-1} первых мест: <b>${seqs.length}</b> способа.<br><br>`+
- `Вероятность каждой: ${f(p)}² · ${f(q)}² = ${f(one)}; вместе ${seqs.length} · ${f(one)} = <b>${f(seqs.length*one)}</b>.<br><br>`+
- `Под плиткой — число ○ до первого ● и между первым и вторым: их сумма всегда ${k}.</div></div>`;
+ `Каждая: ${f(p)}² · ${f(q)}² = ${f(one)}.<br>Всего ${seqs.length}: ${seqs.length} · ${f(one)} = <b>${f(seqs.length*one)}</b>.</div></div>`;
 }
 
 // ---- stepper: three questions to one tape
 if(mode=='steps'){
  const S=[
-  {t:'Лента',d:`Двенадцать звонков: ${ones.length} заразившихся на местах ${ones.map(i=>i+1).join(', ')}. Каждое место — испытание Бернулли с p = ${f(p)}.`},
-  {t:'Сколько успехов среди первых n?',d:`Берём первые <b>n = ${n}</b> звонков (подложка) и считаем ●: <b>${yBin}</b>. Это значение биномиальной величины.`},
-  {t:'Сколько неуспехов до первого успеха?',d:`Считаем ○ до первого ●: <b>${yGeom}</b>. Это значение геометрической величины.`},
-  {t:`Сколько неуспехов до ${r}-го успеха?`,d:`Считаем ○ до <b>${r}</b>-го ●: ${gaps.join(' + ')} = <b>${yNB}</b>. Это сумма промежутков: ○ до первого ● и ○ между первым и вторым.`}];
+  {t:'Результат обзвона',d:`Двенадцать звонков: ${ones.length} заразившихся, на звонках ${ones.map(i=>i+1).join(', ')}. Каждый звонок — испытание Бернулли с p = ${f(p)}.`},
+  {t:'Сколько успехов среди первых n?',d:`Берём первые <b>n = ${n}</b> звонков (подложка) и считаем ●: <b>${yBin}</b>.`},
+  {t:'Сколько неуспехов до первого успеха?',d:`Считаем ○ до первого ●: <b>${yGeom}</b>.`},
+  {t:`Сколько неуспехов до ${r}-го успеха?`,d:`Считаем ○ до <b>${r}</b>-го ●: ${gaps.join(' + ')} = <b>${yNB}</b>: ○ до первого ● и ○ между первым и вторым.`}];
  const W=L+N*DX+64;
  function fig(k){
   let s=`<text class="f-lb" x="${L-10}" y="14" text-anchor="end">i</text>`+idxRow(14);
   const y=44;let shade=[],ring=[],dim=()=>false,res='';
-  if(k==1){shade=[[0,n,'f-a f-given']];dim=j=>j>=n;ring=ones.filter(i=>i<n);res=`Y = ${yBin}`}
-  if(k==2){shade=[[0,yGeom,'f-a f-given']];dim=j=>j>yGeom;ring=[ones[0]];res=`Y = ${yGeom}`}
-  if(k==3){shade=[[0,ones[0],'f-a f-given'],[ones[0]+1,ones[1],'f-b f-given']];dim=j=>j>ones[r-1];ring=ones.slice(0,r);res=`Y = ${yNB}`}
+  if(k==1){shade=[[0,n,'f-a f-given']];dim=j=>j>=n;ring=ones.filter(i=>i<n);res=`ответ: ${yBin}`}
+  if(k==2){shade=[[0,yGeom,'f-a f-given']];dim=j=>j>yGeom;ring=[ones[0]];res=`ответ: ${yGeom}`}
+  if(k==3){shade=[[0,ones[0],'f-a f-given'],[ones[0]+1,ones[1],'f-b f-given']];dim=j=>j>ones[r-1];ring=ones.slice(0,r);res=`ответ: ${yNB}`}
   s+=tapeRows(y,{shade,ring,dim,label:'контакт'});
   if(res)s+=`<text class="f-hi f-st f-num" x="${L+N*DX+10}" y="${y+4}">${res}</text>`;
   if(k==3){gaps.forEach((g,i)=>{const a=i?ones[i-1]+1:0;s+=`<text class="f-sm f-num ${i?'f-b':'f-a'}" x="${L+(a+g/2)*DX}" y="${y+32}" text-anchor="middle">${g}</text>`})}
@@ -189,8 +183,8 @@ if(mode=='disp'){
   return `<div><div class="f-ttl">${ttl}</div>${svg(x0+ks.length*(bw+gap)+14,y+26,s)}<p class="f-side" style="border:0;padding:0;margin:4px 0 0">${note}</p></div>`;
  }
  root.innerHTML=`<div style="display:grid;grid-template-columns:repeat(2,max-content);gap:32px">`+
-  panel(k=>pBin(nn,k),nn*p,sdB,`Bin(${nn}; ${f(p)}): заразившиеся из ${nn}`,`E = ${f(nn*p)}, <b>Var = ${f(nn*p*q)}</b> — меньше среднего.<br>Значения не выходят за 0…${nn}.`)+
-  panel(pGeom,q/p,sdG,`Geom(${f(p)}): ○ до первого ●`,`E = ${f(q/p)}, <b>Var = ${f(q/p**2)}</b> — больше среднего.<br>Правее 20 осталось ${f(q**21,3)} вероятности.`)+
+  panel(k=>pBin(nn,k),nn*p,sdB,`Bin(${nn}; ${f(p)}): заразившиеся из ${nn}`,`E = ${f(nn*p)}, <b>Var = ${f(nn*p*q)}</b> — меньше среднего, σ ≈ ${f(sdB,2)}.<br>Значения не выходят за 0…${nn}.`)+
+  panel(pGeom,q/p,sdG,`Geom(${f(p)}): ○ до первого ●`,`E = ${f(q/p)}, <b>Var = ${f(q/p**2)}</b> — больше среднего, σ ≈ ${f(sdG,2)}.<br>Отрезок обрезан на 0. P(Y &gt; 20) ≈ ${f(q**21,3)}.`)+
  `</div>`;
 }
 </script>
