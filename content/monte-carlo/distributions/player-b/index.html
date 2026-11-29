@@ -358,7 +358,7 @@ var $=function(i){return document.getElementById(i)}, v=$("v"), L=window.LESSONS
 var C=LessonCore(v,L,"monte-carlo/distributions",{osd:$("osd"),stage:mc.parentNode,
  fullscreen:function(){var b=mc.querySelector("media-fullscreen-button");if(b)b.click()}});
 var list=$("list");
-list.innerHTML=L.map(function(l,i){return '<li><a class="card" href="#lesson-'+l.n+'" data-i="'+i+'"><span class="th"><img src="'+l.poster+'" alt="" loading="lazy"><span class="dur">'+C.fmt(l.dur)+'</span><span class="ok">✓</span><span class="now"><span class="vl-eq"><i></i><i></i><i></i></span>Сейчас</span><span class="pb"><i></i></span></span><span class="tx"><b>УРОК '+l.n+'</b><span>'+l.title+'</span></span></a></li>'}).join("");
+list.innerHTML=L.map(function(l,i){return '<li><a class="card" href="#lesson-'+l.n+'" data-i="'+i+'"><span class="th"><img src="'+l.poster+'" alt=""><span class="dur">'+C.fmt(l.dur)+'</span><span class="ok">✓</span><span class="now"><span class="vl-eq"><i></i><i></i><i></i></span>Сейчас</span><span class="pb"><i></i></span></span><span class="tx"><b>УРОК '+l.n+'</b><span>'+l.title+'</span></span></a></li>'}).join("");
 var cards=[].slice.call(list.querySelectorAll(".card"));
 list.addEventListener("click",function(e){var a=e.target.closest(".card");if(!a)return;e.preventDefault();C.go(+a.dataset.i,{play:true});if(matchMedia("(min-width:901px)").matches)scrollTo({top:0,behavior:"smooth"})});
 $("prev").addEventListener("click",function(){C.prev()}); $("next").addEventListener("click",function(){C.next()});
