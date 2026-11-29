@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8">
+<!-- Three analyzers' lifetimes (schematic numbers): the first failure is the min, the last one is the max. Stepper after
+     the skill's assets/stepper.html; style «Роли», kit/fig.css. -->
+<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div>
+<div class="f-g"><div id="fig"></div><div id="steps"></div></div>
+<script>
+const T=[1.3,.5,2.2],n=T.length,mn=Math.min(...T),mx=Math.max(...T),tA=.4,tB=2.4,TM=2.6;
+const f=x=>String(+x.toFixed(2)).replace('.',','),sub=i=>'₁₂₃'[i];
+const im=T.indexOf(mn)+1,iM=T.indexOf(mx)+1;
+const x0=34,w=360,X=t=>x0+t/TM*w,y0=50,rh=26,gap=14,Yr=i=>y0+i*(rh+gap),H=Yr(n)-gap+10,W=x0+w+16,HT=H+44;
+function fig(k){
+ let s='';
+ T.forEach((t,i)=>{s+=`<rect class="f-a f-given" x="${x0}" y="${Yr(i)}" width="${X(t)-x0}" height="${rh}"/><rect class="f-a f-edge" x="${x0}" y="${Yr(i)}" width="${X(t)-x0}" height="${rh}"/>`;
+  s+=`<text class="f-m" x="${x0-8}" y="${Yr(i)+rh/2+5}" text-anchor="end">T<tspan class="f-up">${sub(i)}</tspan></text>`;
+  s+=`<text class="f-num" x="${X(t)+6}" y="${Yr(i)+rh/2+4}">${f(t)}</text>`;});
+ s+=`<path class="f-axis" d="M${x0} ${H}H${x0+w}"/>`;
+ for(let t=0;t<=2.5;t+=.5)s+=`<path class="f-axis" d="M${X(t)} ${H}v4"/><text class="f-sm f-num" x="${X(t)}" y="${H+16}" text-anchor="middle">${f(t)}</text>`;
+ const mark=(t,cls,lab,anc,up)=>`<path class="${cls}" d="M${X(t)} ${y0-10-up}V${H}"/><text class="${cls.includes('f-ans')?'f-hi':''}" x="${X(t)+(anc=='start'?4:-4)}" y="${y0-14-up}" text-anchor="${anc}">${lab}</text>`;
+ const guide=(t,lab)=>`<path class="f-guide" d="M${X(t)} ${y0-4}V${H}"/><text class="f-sm" x="${X(t)}" y="${H+32}" text-anchor="middle">${lab}</text>`;
+ if(k==1)s+=guide(tA,`t = ${f(tA)}`);
+ if(k==2)s+=guide(tB,`t = ${f(tB)}`);
+ if(k>=1)s+=mark(mn,k==1?'f-ans':'f-axis','первый отказ = min','start',0);
+ if(k>=2)s+=mark(mx,'f-ans','последний отказ = max','end',18);
+ return `<p class="f-ttl">Сроки службы трёх анализаторов, годы (числа условные)</p><svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
+}
+const S=[
+ {t:'Три срока службы',d:`Анализаторы включили в момент 0; <i>i</i>-й ломается в момент <i>T<sub>i</sub></i>: ${T.map((t,i)=>`<i>T</i>${sub(i)} = ${f(t)}`).join(', ')} года.`},
+ {t:'Первый отказ — минимум',d:`Первым ломается ${im}-й, в момент <b>min = ${f(mn)}</b>. Лаборатория, которой нужны все три анализатора, встаёт здесь.<br>min > <i>t</i> ⇔ все <i>T<sub>i</sub></i> > <i>t</i>: пунктир <i>t</i> = ${f(tA)} пересекает все три полосы.`},
+ {t:'Последний отказ — максимум',d:`Последним ломается ${iM}-й, в момент <b>max = ${f(mx)}</b>. Лаборатория, которой хватает одного анализатора, работает до этого момента.<br>max ≤ <i>t</i> ⇔ все <i>T<sub>i</sub></i> ≤ <i>t</i>: пунктир <i>t</i> = ${f(tB)} правее всех трёх полос.`}];
+let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+function draw(){
+ $('fig').innerHTML=fig(k);
+ $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+ $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+}
+function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
+$('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+k=0;$('steps').style.minHeight=hmax+'px';draw();
+</script>

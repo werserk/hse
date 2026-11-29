@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8">
+<!-- Merging two Poisson streams over one day (schematic times): local cases + imported cases = all cases;
+     given the total, each case is imported independently with probability λ₂/(λ₁+λ₂). Style «Роли», kit/fig.css. -->
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<script>
+const R=[{lab:'местные',cls:'f-a',lam:3,t:[.14,.46,.81]},{lab:'завозные',cls:'f-b',lam:1,t:[.3,.63]}];
+const L=R[0].lam+R[1].lam,n=R[0].t.length+R[1].t.length,m=R[1].t.length;   // m imported among n cases in the shown day
+const gcd=(a,b)=>b?gcd(b,a%b):a,C=(n,k)=>k?C(n-1,k-1)*n/k:1,fr=(a,b)=>{const g=gcd(a,b);return `${a/g}/${b/g}`};
+const num=C(n,m)*R[1].lam**m*R[0].lam**(n-m),den=L**n,f=x=>x.toFixed(3).replace('.',',');
+const x0=84,w=300,X=t=>x0+t*w,rows=[24,64,112],W=x0+w+80,HT=rows[2]+64;
+let s='';
+const axis=y=>`<path class="f-axis" d="M${x0} ${y}H${x0+w}M${x0} ${y-5}v10M${x0+w} ${y-5}v10"/>`;
+R.forEach((r,i)=>{const y=rows[i];
+ s+=axis(y)+`<text class="${r.cls}" x="${x0-12}" y="${y+4}" text-anchor="end">${r.lab}</text><text class="${r.cls} f-num" x="${x0+w+12}" y="${y+4}">${r.lam} в день</text>`;
+ r.t.forEach(t=>s+=`<path class="f-guide" d="M${X(t)} ${y+6}V${rows[2]-6}"/><circle class="${r.cls} f-obs" cx="${X(t)}" cy="${y}" r="5"/><circle class="${r.cls} f-obs" cx="${X(t)}" cy="${rows[2]}" r="5"/>`);
+});
+const y=rows[2];
+s+=axis(y)+`<text class="f-st" x="${x0-12}" y="${y+4}" text-anchor="end">все случаи</text><text class="f-st f-num" x="${x0+w+12}" y="${y+4}">${L} в день</text>`;
+s+=`<text class="f-sm f-num" x="${x0}" y="${y+18}" text-anchor="middle">0</text><text class="f-sm" x="${x0+w}" y="${y+18}" text-anchor="middle">1 день</text>`;
+const ty=y+48,tx=x0+w/2,ans=`P(ровно ${m} завозных из ${n}) = ${fr(num,den)} ≈ ${f(num/den)}`;
+s+=`<rect class="f-ans" x="${tx-150}" y="${ty-17}" width="300" height="26" rx="4"/><text class="f-hi f-st f-num" x="${tx}" y="${ty}" text-anchor="middle">${ans}</text>`;
+document.getElementById('fig').innerHTML=`<p class="f-ttl">Один день, моменты условные</p><svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
+document.getElementById('side').innerHTML=`Местные случаи — поток с интенсивностью ${R[0].lam} в день, завозные — независимый поток ${R[1].lam} в день. Вместе это пуассоновский поток <b>${R[0].lam} + ${R[1].lam} = ${L} в день</b>.<br><br>`+
+ `Следующий случай завозной с вероятностью <b>${R[1].lam}/${L}</b>, пропорционально интенсивности.<br><br>`+
+ `Если за день было ${n} случаев, каждый из них завозной независимо от других с вероятностью ${R[1].lam}/${L}: число завозных ~ <b>Bin(${n}, ${R[1].lam}/${L})</b>, и<br>`+
+ `P(ровно ${m}) = ${C(n,m)} · (${R[1].lam}/${L})<sup>${m}</sup> · (${R[0].lam}/${L})<sup>${n-m}</sup> = ${fr(num,den)} ≈ <b>${f(num/den)}</b>.`;
+</script>

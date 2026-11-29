@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8">
+<!-- A random parameter p ~ U(0, 1): average g(p) over p (area under g) versus plug in E p (one point). To scale. kit/fig.css. -->
+<style>.f-cmp{--w:250px}</style>
+<div class="f-cmp" id="root"></div>
+<script>
+const g=p=>4*p**3-3*p**4,G=[0,0,0,4,-3];   // P(at least 3 of 4 tests fire), coefficients of g
+const area=G.reduce((a,c,i)=>a+c/(i+1),0),pm=.5,gm=g(pm);
+const gcd=(a,b)=>b?gcd(b,a%b):a,fr=x=>{for(let q=1;q<=1000;q++){const p=Math.round(x*q);if(Math.abs(p/q-x)<1e-12){const d=gcd(p,q);return `${p/d}/${q/d}`}}};
+const f=(x,d=2)=>String(+x.toFixed(d)).replace('.',',');
+const S=190,x0=30,y0=12,X=p=>x0+p*S,Y=v=>y0+S-v*S,H=y0+S,W=x0+S+28,HT=H+40;
+const curve=Array.from({length:101},(_,i)=>{const p=i/100;return (i?'L':'M')+X(p).toFixed(1)+' '+Y(g(p)).toFixed(1)}).join('');
+function axes(){let s=`<rect class="f-axis" x="${x0}" y="${y0}" width="${S}" height="${S}"/>`;
+ for(const v of [0,.5,1])s+=`<text class="f-sm f-num" x="${X(v)}" y="${H+16}" text-anchor="middle">${f(v)}</text>`+(v?`<text class="f-sm f-num" x="${x0-6}" y="${Y(v)+4}" text-anchor="end">${f(v)}</text>`:'');
+ return s+`<text class="f-m" x="${x0+S+8}" y="${H+4}">p</text><text class="f-lb" x="${X(.5)}" y="${H+34}" text-anchor="middle">вероятность срабатывания теста</text>`}
+const gl=`<text class="f-a" x="${X(.04)}" y="${Y(.93)}"><tspan class="f-m">g</tspan> = 4<tspan class="f-m">p</tspan>³ − 3<tspan class="f-m">p</tspan>⁴</text>`;
+const svg=s=>`<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
+const ok=axes()+gl+`<path class="f-a f-given" d="${curve}L${X(1)} ${H}L${X(0)} ${H}Z"/><path class="f-a f-edge" d="${curve}"/>`+
+ `<text class="f-st f-num" x="${X(.68)}" y="${Y(.16)}" text-anchor="middle">${f(area)}</text><text class="f-lb" x="${X(.68)}" y="${Y(.16)-18}" text-anchor="middle">площадь</text>`;
+const bad=axes()+gl+`<path class="f-a f-edge" d="${curve}"/><path class="f-guide" d="M${X(pm)} ${H}V${Y(gm)}H${x0}"/><circle class="f-a f-obs" cx="${X(pm)}" cy="${Y(gm)}" r="4"/>`+
+ `<text class="f-st f-num" x="${X(pm)+8}" y="${Y(gm)+16}">${f(gm)}</text><text class="f-sm" x="${X(pm)+8}" y="${H-6}">E<tspan class="f-m">p</tspan> = 1/2</text>`;
+document.getElementById('root').innerHTML=
+ `<div class="ok"><div class="f-ttl">Площадь под кривой <i>g</i></div>${svg(ok)}<p class="f-v"><b>✓ усреднить по <i>p</i></b><br><i>g</i>(<i>p</i>) — вероятность, что сработают хотя бы 3 теста из 4. При <i>p</i> ~ U(0, 1) P(<i>A</i>) = ∫₀¹ <i>g</i>(<i>p</i>) d<i>p</i> = ${fr(area)} = <b>${f(area,3)}</b>: площадь под кривой, плотность <i>p</i> равна 1.</p></div>`+
+ `<div class="bad"><div class="f-ttl">Одна точка кривой <i>g</i></div>${svg(bad)}<p class="f-v"><b>✗ подставить среднее <i>p</i></b><br><i>g</i>(1/2) = ${fr(gm)} ≈ ${f(gm)} ≠ ${f(area,3)}. Кривая <i>g</i> не прямая, поэтому среднее <i>g</i>(<i>p</i>) не равно <i>g</i> от среднего <i>p</i>.</p></div>`;
+</script>

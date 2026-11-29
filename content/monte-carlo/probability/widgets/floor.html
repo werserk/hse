@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8">
+<!-- The whole part of T ~ Exp(1): the density cut into day strips [k, k+1), each strip's area = P(⌊T⌋ = k). To scale. kit/fig.css. -->
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<script>
+const lam=1,K=5,f=(x,d=3)=>x.toFixed(d).replace('.',','),dens=t=>lam*Math.exp(-lam*t);
+const P=k=>Math.exp(-lam*k)-Math.exp(-lam*(k+1)),p=P(0);   // strip area = (1 − e^−λ) e^−λk
+const x0=34,y0=26,w=360,h=160,X=t=>x0+t/K*w,Y=v=>y0+h-v*h,H=y0+h,W=x0+w+44,HT=H+46;
+const line=(a,b,m=80)=>Array.from({length:m+1},(_,i)=>{const t=a+(b-a)*i/m;return (i?'L':'M')+X(t).toFixed(1)+' '+Y(dens(t)).toFixed(1)}).join('');
+let s='';
+for(const v of [.5,1])s+=`<path class="f-guide" d="M${x0} ${Y(v)}H${x0+w}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(v)+4}" text-anchor="end">${String(v).replace('.',',')}</text>`;
+for(let k=0;k<K;k++){
+ s+=`<path class="f-a f-given"${k%2?' opacity=".45"':''} d="${line(k,k+1)}L${X(k+1)} ${H}L${X(k)} ${H}Z"/>`;
+ s+=`<text class="f-num${k?'':' f-st'}" x="${X(k+.5)}" y="${Y(dens(k))-8}" text-anchor="middle">${f(P(k))}</text>`;
+ s+=`<text class="f-sm" x="${X(k+.5)}" y="${H+34}" text-anchor="middle">⌊<tspan class="f-m">T</tspan>⌋ = ${k}</text>`;
+}
+s+=`<path class="f-a f-edge" d="${line(0,K,300)}"/><path class="f-axis" d="M${x0} ${H}H${x0+w}M${x0} ${H}V${y0-4}"/>`;
+for(let k=0;k<=K;k++)s+=`<path class="f-axis" d="M${X(k)} ${H}v4"/><text class="f-sm f-num" x="${X(k)}" y="${H+16}" text-anchor="middle">${k}</text>`;
+s+=`<text class="f-lb" x="${x0+w+8}" y="${H+4}">t, дни</text><text class="f-lb" x="${X(1.25)}" y="${Y(.62)}">плотность e<tspan class="f-up" dy="-6" style="font-size:11px">−t</tspan></text>`;
+document.getElementById('fig').innerHTML=`<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
+document.getElementById('side').innerHTML=`Время <i>T</i> до первого тяжёлого случая ~ Exp(1), в днях. Целая часть ⌊<i>T</i>⌋ = <i>k</i>, когда <i>T</i> попал в полосу [<i>k</i>, <i>k</i> + 1). Число над полосой — её площадь, P(⌊<i>T</i>⌋ = <i>k</i>) = (1 − e<sup>−1</sup>)e<sup>−<i>k</i></sup>.<br><br>`+
+ `Каждая следующая полоса в <b>e ≈ ${f(Math.E,2)}</b> раза меньше предыдущей. Значит, <b>⌊<i>T</i>⌋ ~ Geom(<i>p</i>)</b>, <i>p</i> = 1 − e<sup>−1</sup> ≈ ${f(p)}: число неуспехов до первого успеха, значения 0, 1, 2, …<br><br>`+
+ `Каждый день — испытание «будет ли сегодня тяжёлый случай»: из-за отсутствия памяти успех в нём имеет вероятность ${f(p)}, сколько бы дней ни прошло.`;
+</script>

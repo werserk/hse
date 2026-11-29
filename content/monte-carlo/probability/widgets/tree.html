@@ -1,21 +1,21 @@
 <!doctype html><meta charset="utf-8">
-<!-- Рис. 1.3: the factory tree in probabilities and in counts out of N parts. Roles and text classes: kit/fig.css. -->
+<!-- Рис. 1.1: the two-lab tree in probabilities and in counts out of N tests. Roles and text classes: kit/fig.css. -->
 <div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
 <script>
 const N=1000,D=[{n:'A',p:.6,d:.02,cls:'f-a'},{n:'B',p:.4,d:.05,cls:'f-b'}];
-const f=(x,d=3)=>String(+x.toFixed(d)).replace('.',',');
-const W=400,H=216,x0=4,x1=124,x2=268,ys=[60,156],leaf=[[30,90],[126,186]];
-let s=`<rect class="f-frame" x="${x0}" y="92" width="64" height="32" rx="4"/><text class="f-st f-num" x="${x0+32}" y="106" text-anchor="middle">${N}</text><text class="f-sm" x="${x0+32}" y="119" text-anchor="middle">деталей</text>`;
+const f=(x,d=3)=>String(+x.toFixed(d)).replace('.',','),f3=x=>x.toFixed(3).replace('.',',');
+const W=400,H=216,x0=4,x1=96,bw=104,x2=256,lw=144,ys=[60,156],leaf=[[30,90],[126,186]];
+let s=`<rect class="f-frame" x="${x0}" y="92" width="64" height="32" rx="4"/><text class="f-st f-num" x="${x0+32}" y="106" text-anchor="middle">${N}</text><text class="f-sm" x="${x0+32}" y="119" text-anchor="middle">анализов</text>`;
 D.forEach((c,i)=>{const y=ys[i],n1=N*c.p;
- s+=`<path class="f-frame" d="M${x0+64} 108L${x1} ${y}"/><text class="f-lb f-num" x="${(x0+64+x1)/2}" y="${(108+y)/2+(i?18:-8)}" text-anchor="middle">${f(c.p)}</text>`;
- s+=`<rect class="${c.cls} f-given" x="${x1}" y="${y-17}" width="76" height="34" rx="4"/><text x="${x1+38}" y="${y-3}" text-anchor="middle">завод <tspan class="f-m">${c.n}</tspan></text><text class="f-sm f-num" x="${x1+38}" y="${y+11}" text-anchor="middle">${n1} шт.</text>`;
- [[c.d,'брак',1],[1-c.d,'годен',0]].forEach(([pr,lab,bad],j)=>{const ly=leaf[i][j],cnt=Math.round(n1*pr);
-  s+=`<path class="f-frame" d="M${x1+76} ${y}L${x2} ${ly}"/><text class="f-lb f-num" x="${(x1+76+x2)/2}" y="${(y+ly)/2+(j?16:-6)}" text-anchor="middle">${f(pr,2)}</text>`;
-  s+=bad?`<rect class="${c.cls} f-obs" x="${x2}" y="${ly-14}" width="128" height="28" rx="4"/>`:`<rect class="f-guide" x="${x2}" y="${ly-14}" width="128" height="28" rx="4"/>`;
-  s+=`<text class="${bad?'f-inv':'f-lb'} f-num" x="${x2+64}" y="${ly+4}" text-anchor="middle">${lab} ${(c.p*pr).toFixed(3).replace('.',',')} · ${cnt} шт.</text>`;
+ s+=`<path class="f-frame" d="M${x0+64} 108L${x1} ${y}"/><text class="f-lb f-num" x="${(x0+64+x1)/2-(i?10:6)}" y="${(108+y)/2+(i?16:-8)}" text-anchor="middle">${f(c.p)}</text>`;
+ s+=`<rect class="${c.cls} f-given" x="${x1}" y="${y-17}" width="${bw}" height="34" rx="4"/><text x="${x1+bw/2}" y="${y-3}" text-anchor="middle">лаборатория <tspan class="f-m">${c.n}</tspan></text><text class="f-sm f-num" x="${x1+bw/2}" y="${y+11}" text-anchor="middle">${n1} анализов</text>`;
+ [[c.d,'с ошибкой',1],[1-c.d,'без ошибки',0]].forEach(([pr,lab,bad],j)=>{const ly=leaf[i][j],cnt=Math.round(n1*pr);
+  s+=`<path class="f-frame" d="M${x1+bw} ${y}L${x2} ${ly}"/><text class="f-lb f-num" x="${(x1+bw+x2)/2}" y="${(y+ly)/2+(j?16:-6)}" text-anchor="middle">${f(pr,2)}</text>`;
+  s+=bad?`<rect class="${c.cls} f-obs" x="${x2}" y="${ly-14}" width="${lw}" height="28" rx="4"/>`:`<rect class="f-guide" x="${x2}" y="${ly-14}" width="${lw}" height="28" rx="4"/>`;
+  s+=`<text class="${bad?'f-inv':'f-lb'} f-num" x="${x2+lw/2}" y="${ly+4}" text-anchor="middle">${lab} ${f3(c.p*pr)} · ${cnt}</text>`;
  });
 });
 document.getElementById('fig').innerHTML=`<svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`;
 const br=D.map(c=>c.p*c.d),cn=D.map(c=>Math.round(N*c.p*c.d)),pD=br[0]+br[1],cD=cn[0]+cn[1];
-document.getElementById('side').innerHTML=`Вероятность листа — произведение вероятностей вдоль ветки. В штуках: из ${N} деталей ${N*D[0].p} с завода A, из них ${cn[0]} с браком; ${N*D[1].p} с B, из них ${cn[1]}.<br><br><b>P(брак)</b> = ${br[0].toFixed(3).replace('.',',')} + ${br[1].toFixed(3).replace('.',',')} = <b>${pD.toFixed(3).replace('.',',')}</b>, то есть ${cD} деталей из ${N}.`;
+document.getElementById('side').innerHTML=`Вероятность листа — произведение вероятностей вдоль пути. В числах: из ${N} анализов ${N*D[0].p} сделала лаборатория A, из них ${cn[0]} с ошибкой; ${N*D[1].p} — лаборатория B, из них ${cn[1]} с ошибкой.<br><br><b>P(ошибка)</b> = ${f3(br[0])} + ${f3(br[1])} = <b>${f3(pD)}</b>, то есть ${cD} ошибочных анализов из ${N}.`;
 </script>

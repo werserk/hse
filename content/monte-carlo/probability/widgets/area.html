@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8">
-<!-- Рис. 1.4: total probability and Bayes as areas of the unit square, to scale. Stepper engine after the skill's
+<!-- Рис. 1.2: two labs; total probability and Bayes as areas of the unit square, to scale. Stepper engine after the skill's
      assets/stepper.html; controls, roles and text classes: kit/fig.css. -->
 <style>
 [data-s]{opacity:0}
@@ -9,7 +9,7 @@
 <div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div>
 <div class="f-g"><div id="fig"></div><div id="steps"></div></div>
 <script>
-// data: hypotheses (width = P(H)), defect rate P(D|H); every number below is computed from these
+// data: labs, the parts of the partition (width = P(H)), error rate P(D|H); every number below is computed from these
 const H=[{n:'A',p:.6,d:.02,cls:'f-a'},{n:'B',p:.4,d:.05,cls:'f-b'}];
 const piece=H.map(h=>h.p*h.d),pD=piece[0]+piece[1],post=piece.map(x=>x/pD);
 const gcd=(a,b)=>b?gcd(b,a%b):a;
@@ -34,15 +34,15 @@ s+=`<g data-s="2"><path class="f-guide" d="M${X} ${Y+S-band*S}H${X+S}"/><text cl
  <rect class="f-axis" x="${X}" y="${by}" width="${S}" height="${bh}"/></g>`;
 s+=`<g data-s="3"><text class="f-st f-num" x="${X+S/2}" y="${by+bh+20}" text-anchor="middle"><tspan class="f-m">P</tspan>(<tspan class="f-m">D</tspan>) = ${f3(piece[0])} + ${f3(piece[1])} = ${f3(pD)}</text></g>`;
 const a=post[0]*S;
-s+=`<g data-s="4"><text class="f-sm" x="${X+S/2}" y="${ry-8}" text-anchor="middle">только брак, растянут до длины 1</text>
+s+=`<g data-s="4"><text class="f-sm" x="${X+S/2}" y="${ry-8}" text-anchor="middle">только ошибки, растянуты до длины 1</text>
  <rect class="f-a f-obs" x="${X}" y="${ry}" width="${a}" height="28"/><rect class="f-b f-obs" x="${X+a}" y="${ry}" width="${S-a}" height="28"/>
  <text class="f-inv" x="${X+a/2}" y="${ry+18}" text-anchor="middle">A: ${frac(post[0])}</text><text class="f-inv" x="${X+a+(S-a)/2}" y="${ry+18}" text-anchor="middle">B: ${frac(post[1])}</text>
  <rect class="f-ans" x="${X}" y="${ry}" width="${a}" height="28"/></g>`;
 const ST=[
- {t:'Гипотезы делят Ω',d:`Ω — квадрат площади 1. Завод A — полоса шириной P(H<sub>A</sub>) = ${f(H[0].p)}, завод B — шириной ${f(H[1].p)}. Полосы не пересекаются и покрывают весь квадрат: это <b>полная группа</b> (опр. 1.1).`},
- {t:'Брак в каждой полосе',d:`Высота куска брака — доля брака на заводе, P(D | H). Площадь куска — ширина × высота = <b>P(H)·P(D | H)</b>: ${f(H[0].p)}·${f(H[0].d)} = ${f3(piece[0])} и ${f(H[1].p)}·${f(H[1].d)} = ${f3(piece[1])}. Куски тонкие, поэтому внизу они показаны под лупой.`},
- {t:'P(D) — сумма кусков',d:`Брак состоит из двух несовместных кусков, поэтому P(D) = ${f3(piece[0])} + ${f3(piece[1])} = <b>${f3(pD)}</b>. Это формула полной вероятности (теор. 1.2): по одному слагаемому на полосу.`},
- {t:'Знаем, что брак: Байес',d:`Всё, кроме брака, отбрасываем, и брак становится новым Ω, как на рис. 1.2. Растянем два куска до отрезка длины 1: доля A равна ${f3(piece[0])} / ${f3(pD)} = <b>${frac(post[0])}</b> (теор. 1.3). Полоса A шире, но её кусок меньше, потому что брака у A меньше.`}];
+ {t:'Лаборатории делят Ω',d:`Ω — квадрат площади 1, все анализы. Лаборатория A — полоса шириной P(A) = ${f(H[0].p)}, лаборатория B — шириной ${f(H[1].p)}. Полосы не пересекаются и покрывают весь квадрат: это <b>разбиение</b> Ω.`},
+ {t:'Ошибки в каждой полосе',d:`Высота куска ошибок — доля ошибок у лаборатории: P(D | A) = ${f(H[0].d)}, P(D | B) = ${f(H[1].d)}. Площадь куска — ширина × высота: <b>P(A)·P(D | A)</b> = ${f(H[0].p)}·${f(H[0].d)} = ${f3(piece[0])} и <b>P(B)·P(D | B)</b> = ${f(H[1].p)}·${f(H[1].d)} = ${f3(piece[1])}. Куски тонкие, поэтому внизу они показаны под лупой.`},
+ {t:'P(D) — сумма кусков',d:`Ошибки состоят из двух несовместных кусков, поэтому P(D) = ${f3(piece[0])} + ${f3(piece[1])} = <b>${f3(pD)}</b>. Это формула полной вероятности: по одному слагаемому на часть разбиения.`},
+ {t:'Знаем, что ошибка: Байес',d:`Всё, кроме ошибок, отбрасываем, и ошибки становятся новым Ω. Растянем два куска до отрезка длины 1: доля A равна ${f3(piece[0])} / ${f3(pD)} = <b>${frac(post[0])}</b> (пример 1.1). Полоса A шире, но её кусок меньше, потому что ошибок у A меньше.`}];
 const $=id=>document.getElementById(id);
 $('fig').innerHTML=`<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
 let k=0;window.stepperBusy=false;

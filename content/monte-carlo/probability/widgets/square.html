@@ -1,0 +1,80 @@
+<!doctype html><meta charset="utf-8">
+<!-- Geometric probability with two uniform moments, to scale. Style «Роли», kit/fig.css. data-mode:
+     meet (default): nurse a ~ U(0,1), courier b ~ U(0,1); band |a − b| < 1/4 and the tail of W = |a − b|.
+     wait (stepper): patient a ~ U(0,1), result b ~ U(0,2); W = max(b − a, 0) has an atom at 0 and a density after. -->
+<style>.open{fill:var(--background)}</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'meet';
+const gcd=(a,b)=>b?gcd(b,a%b):a,fr=x=>{for(let q=1;q<=1000;q++){const p=Math.round(x*q);if(Math.abs(p/q-x)<1e-9){const d=gcd(p,q);return d==q?`${p/d}`:`${p/d}/${q/d}`}}};
+const f=(x,d=2)=>String(+x.toFixed(d)).replace('.',',');
+const svg=(w,h,s)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${s}</svg>`;
+const root=document.getElementById('root');
+// a panel: data box [ax0,ax1]×[by0,by1] drawn at u px per unit, origin (x0, y0 = bottom)
+const panel=(x0,y0,u,ax0=0,by0=0)=>({X:a=>x0+(a-ax0)*u,Y:b=>y0-(b-by0)*u});
+const poly=(P,pts,cls)=>`<path class="${cls}" d="M${pts.map(([a,b])=>P.X(a).toFixed(1)+' '+P.Y(b).toFixed(1)).join('L')}Z"/>`;
+const crv=(P,fn,a,b,m=80)=>Array.from({length:m+1},(_,i)=>{const t=a+(b-a)*i/m;return (i?'L':'M')+P.X(t).toFixed(1)+' '+P.Y(fn(t)).toFixed(1)}).join('');
+const tx=(P,a,b,t,cls='',anc='middle')=>`<text class="${cls}" x="${P.X(a)}" y="${P.Y(b)}" text-anchor="${anc}">${t}</text>`;
+const xt=(P,vs,b,lab=fr)=>vs.map(v=>`<path class="f-axis" d="M${P.X(v)} ${P.Y(b)}v4"/>`+tx(P,v,b-16/P.u,lab(v),'f-sm f-num')).join('');
+const yt=(P,vs,a,lab=fr)=>vs.map(v=>`<path class="f-axis" d="M${P.X(a)} ${P.Y(v)}h-4"/><text class="f-sm f-num" x="${P.X(a)-7}" y="${P.Y(v)+4}" text-anchor="end">${lab(v)}</text>`).join('');
+
+if(mode=='meet'){
+ const d=1/4,leg=1-d,tri=leg*leg/2,band=1-2*tri,EW=1/3,tail=w=>(1-w)**2;   // E W = ∫(1 − w)² dw
+ const u=180,A={...panel(44,196,u),u},B={...panel(A.X(1)+76,196,150),u:150};
+ let s=poly(A,[[0,0],[d,0],[1,1-d],[1,1],[1-d,1],[0,d]],'f-hi f-res')+poly(A,[[d,0],[1,0],[1,1-d]],'f-a f-given')+poly(A,[[0,d],[0,1],[1-d,1]],'f-a f-given');
+ s+=`<rect class="f-axis" x="${A.X(0)}" y="${A.Y(1)}" width="${u}" height="${u}"/>`+poly(A,[[0,0],[d,0],[1,1-d],[1,1],[1-d,1],[0,d]],'f-ans');
+ s+=xt(A,[0,d,1],0)+yt(A,[d,1],0);
+ s+=`<text class="f-st f-num" x="${A.X(.5)}" y="${A.Y(.5)+4}" text-anchor="middle" transform="rotate(-45 ${A.X(.5)} ${A.Y(.5)})">|<tspan class="f-m">a</tspan> − <tspan class="f-m">b</tspan>| < ${fr(d)}: ${fr(band)}</text>`;
+ for(const [a,b] of [[.75,.3],[.25,.8]])s+=tx(A,a,b,`<tspan class="f-m">W</tspan> > ${fr(d)}`,'f-lb')+tx(A,a,b-.1,fr(tri),'f-num');
+ s+=`<text class="f-lb" x="${A.X(.5)}" y="${A.Y(0)+34}" text-anchor="middle"><tspan class="f-m">a</tspan> — медсестра вышла, ч</text>`;
+ s+=`<text class="f-lb" x="${A.X(0)-26}" y="${A.Y(.5)}" text-anchor="middle" transform="rotate(-90 ${A.X(0)-26} ${A.Y(.5)})"><tspan class="f-m">b</tspan> — курьер приехал, ч</text>`;
+ const c=crv(B,tail,0,1);
+ s+=`<path class="f-a f-given" d="${c}L${B.X(1)} ${B.Y(0)}L${B.X(0)} ${B.Y(0)}Z"/><path class="f-a f-edge" d="${c}"/><path class="f-axis" d="M${B.X(0)} ${B.Y(1)}V${B.Y(0)}H${B.X(1)}"/>`;
+ s+=xt(B,[0,d,1],0)+yt(B,[tail(d),1],0)+`<path class="f-guide" d="M${B.X(d)} ${B.Y(0)}V${B.Y(tail(d))}H${B.X(0)}"/><circle class="f-a f-obs" cx="${B.X(d)}" cy="${B.Y(tail(d))}" r="4"/>`;
+ s+=tx(B,d+.06,tail(d)+.04,`${fr(tri)} + ${fr(tri)} = ${fr(tail(d))}`,'f-sm','start');
+ s+=tx(B,.3,.12,`E<tspan class="f-m">W</tspan> = ${fr(EW)}`,'f-st f-num')+tx(B,.5,1.06,`P(<tspan class="f-m">W</tspan> > <tspan class="f-m">w</tspan>) = (1 − <tspan class="f-m">w</tspan>)²`,'f-a')+`<text class="f-m" x="${B.X(1)+8}" y="${B.Y(0)+4}">w</text>`;
+ root.innerHTML=`<div class="f-g"><div>${svg(B.X(1)+22,A.Y(0)+44,s)}</div><div class="f-side">Медсестра выходит с пробами в момент <i>a</i>, курьер приезжает в момент <i>b</i>; оба равномерны на [0, 1] ч и независимы, поэтому точка (<i>a</i>, <i>b</i>) равномерна в квадрате и вероятность — площадь.<br><br>`+
+  `Ожидание короче ${fr(d)} ч, когда <b>|<i>a</i> − <i>b</i>| < ${fr(d)}</b>. Это полоса вдоль диагонали площади 1 − 2 · ${fr(tri)} = <b>${fr(band)}</b>. Вне её — два треугольника с катетами ${fr(leg)}, по ${fr(tri)}.<br><br>`+
+  `Справа хвост времени ожидания <i>W</i> = |<i>a</i> − <i>b</i>|: P(<i>W</i> > <i>w</i>) = (1 − <i>w</i>)², те же два треугольника с катетами 1 − <i>w</i>. Площадь под хвостом — среднее: <b>E(<i>W</i>) = ${fr(EW)} ч</b> = ${Math.round(EW*60)} мин.</div></div>`;
+}
+
+if(mode=='wait'){
+ const w0=1/2,area=2,F=w=>w<0?0:w<1?1/4+w/2:w<2?1-(2-w)**2/4:1;   // W = max(b − a, 0), (a, b) uniform on [0,1]×[0,2]
+ const A0=1/2/area,Aw=((2-w0)+(2-w0-1))/2/area;   // P(W = 0) = (1/2)/2; P(W > w0) = area above b = a + w0, / 2
+ const u=100,A={...panel(46,226,u),u},cu=90,cv=140,C={X:w=>A.X(1)+92+(w+.25)*cu,Y:v=>226-v*cv,u:cv};   // CDF panel: w ∈ [−1/4, 9/4]
+ const S=[
+  {t:'<i>W</i> = 0: результат уже готов',d:`Точка (<i>a</i>, <i>b</i>) равномерна в прямоугольнике площади ${area}, поэтому P = площадь / ${area}. Ждать не нужно, если <i>b</i> ≤ <i>a</i>: треугольник площади 1/2 (число в нём), <b>P(<i>W</i> = 0) = ${fr(A0)}</b>. У одной точки <i>w</i> = 0 положительная вероятность — это <b>атом</b>.`},
+  {t:`<i>W</i> > ${fr(w0)}`,d:`Ждать дольше ${fr(w0)} ч — значит <i>b</i> > <i>a</i> + ${fr(w0)}: область над прямой площади ${fr(Aw*area)}, <b>P(<i>W</i> > ${fr(w0)}) = ${fr(Aw)}</b>.`},
+  {t:'Функция распределения <i>F<sub>W</sub></i>',d:`<i>F<sub>W</sub></i>(<i>w</i>) = 1 − (площадь над прямой <i>b</i> = <i>a</i> + <i>w</i>) / ${area}. В нуле скачок на ${fr(A0)} — атом; на [0, 1] <i>F</i> = 1/4 + <i>w</i>/2, на [1, 2] <i>F</i> = 1 − (2 − <i>w</i>)²/4, после 2 <i>F</i> = 1. Ни дискретное, ни непрерывное: <b>смешанное</b> распределение.`}];
+ function fig(k){
+  const T0=[[0,0],[1,0],[1,1]],T1=[[0,w0],[1,1+w0],[1,2],[0,2]];
+  let s=poly(A,T0,k==0?'f-hi f-res':'f-a f-given');
+  if(k>=1)s+=poly(A,T1,k==1?'f-hi f-res':'f-b f-given');
+  s+=`<rect class="f-axis" x="${A.X(0)}" y="${A.Y(2)}" width="${u}" height="${2*u}"/>`+xt(A,[0,1],0)+yt(A,[0,w0,1,2],0);
+  s+=k==0?poly(A,T0,'f-ans'):k==1?poly(A,T1,'f-ans'):'';
+  s+=tx(A,.68,.36,'<tspan class="f-m">W</tspan> = 0',k==0?'f-st':'f-lb')+tx(A,.68,.22,'1/2','f-num');
+  if(k>=1)s+=tx(A,.34,1.62,`<tspan class="f-m">W</tspan> > ${fr(w0)}`,k==1?'f-st':'f-lb')+tx(A,.34,1.48,fr(Aw*area),'f-num');
+  s+=`<text class="f-lb" x="${A.X(.5)}" y="${A.Y(0)+34}" text-anchor="middle"><tspan class="f-m">a</tspan>, ч</text>`;
+  s+=`<text class="f-lb" x="${A.X(0)-26}" y="${A.Y(1)}" text-anchor="middle" transform="rotate(-90 ${A.X(0)-26} ${A.Y(1)})"><tspan class="f-m">b</tspan>, ч</text>`;
+  if(k==2){
+   s+=`<path class="f-axis" d="M${C.X(-.25)} ${C.Y(0)}H${C.X(2.25)}M${C.X(0)} ${C.Y(0)}V${C.Y(1)-6}"/><path class="f-guide" d="M${C.X(0)} ${C.Y(1)}H${C.X(2.25)}M${C.X(w0)} ${C.Y(0)}V${C.Y(F(w0))}H${C.X(0)}"/>`;
+   s+=[0,w0,1,2].map(v=>`<path class="f-axis" d="M${C.X(v)} ${C.Y(0)}v4"/>`+tx(C,v,-16/cv,fr(v),'f-sm f-num')).join('');
+   s+=[F(0),F(w0),F(1),1].map(v=>`<text class="f-sm f-num" x="${C.X(0)-7}" y="${C.Y(v)+4}" text-anchor="end">${fr(v)}</text>`).join('');
+   s+=`<path class="f-ans" d="M${C.X(-.25)} ${C.Y(0)}H${C.X(0)-4}"/><path class="f-ans" d="${crv(C,F,0,2.0001,160)}L${C.X(2.25)} ${C.Y(1)}"/><path class="f-guide" d="M${C.X(0)} ${C.Y(0)-4}V${C.Y(F(0))}"/>`;
+   s+=`<circle class="f-hi f-edge open" cx="${C.X(0)}" cy="${C.Y(0)}" r="4"/><circle class="f-hi f-obs" cx="${C.X(0)}" cy="${C.Y(F(0))}" r="4"/><circle class="f-a f-obs" cx="${C.X(w0)}" cy="${C.Y(F(w0))}" r="3.5"/>`;
+   s+=tx(C,-.08,F(0)/2-.03,`атом ${fr(A0)}`,'f-hi','end')+tx(C,1.15,.56,`<tspan class="f-m">F</tspan><tspan class="f-m" dy="4" style="font-size:11px">W</tspan><tspan dy="-4">(</tspan><tspan class="f-m">w</tspan>)`,'f-hi','start')+`<text class="f-m" x="${C.X(2.25)+6}" y="${C.Y(0)+4}">w</text>`;
+  }
+  return svg(C.X(2.25)+20,A.Y(0)+44,s);
+ }
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ const draw=()=>{$('fig').innerHTML=fig(k);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`};
+ const go=i=>{k=Math.max(0,Math.min(S.length-1,i));draw()};
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+</script>
