@@ -1,0 +1,264 @@
+<!doctype html><meta charset="utf-8">
+<!-- §6 figures: joint, marginal and conditional distributions. One file, mode from the iframe's data-mode.
+     Discrete pair (X1, X) of experiment 1 (three contacts, p = 0.2) as a 2×4 table, rows X1 = 0, 1, columns X = 0..3.
+     A square's area is the cell's probability, to scale: the full 56 px box is probability 1.
+       pairs (outcomes in cells) · joint · margins (stepper) · cond (stepper) · eg (E of X1·X).
+     Lecture densities: e^{-y} on 0 < x < y (time to the first and to the second case, unit = 6 hours), 6xy² on the unit square.
+       density (density and joint CDF) · region (event X + Y ≥ 1) · slices (marginal densities) · cslices (conditional densities).
+     Every number is computed here from p and the densities. Style «Роли», kit/fig.css. -->
+<style>
+.cnt{min-width:64px}
+.wide{max-width:560px}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'pairs';
+const p=.2,q=1-p;
+const f=(x,d=3)=>String(+x.toFixed(d)).replace('.',',').replace('-','−');
+// a probability in thirds as a fraction (2/3), any other as a decimal
+const fr=x=>{const n=Math.round(x*3);return Math.abs(x*3-n)<1e-9&&n%3?`${n}/3`:f(x)};
+const root=document.getElementById('root');
+const svg=(w,h,body,cls='')=>`<svg class="f ${cls}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const sub=(s,i)=>`${s}<tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan><tspan dy="-4"></tspan>`;
+
+// ---------- discrete pair (X1, X): outcomes, joint table, margins, conditionals ----------
+const O=[];
+for(let m=0;m<8;m++){const s=[4,2,1].map(b=>m&b?'+':'-').join(''),x=[...s].filter(c=>c=='+').length;O.push({s,x1:s[0]=='+'?1:0,x,w:p**x*q**(3-x)})}
+const J=[0,1].map(a=>[0,1,2,3].map(x=>O.filter(o=>o.x1==a&&o.x==x).reduce((t,o)=>t+o.w,0)));
+const R=J.map(r=>r.reduce((a,b)=>a+b,0));                 // P(X1 = a)
+const C=[0,1,2,3].map(x=>J[0][x]+J[1][x]);                 // P(X = x)
+const LW=58,HH=30,CW=70,CH=80,G=10,S1=56;                  // label column, header, cell, gap to the margins, square for P = 1
+const cx=j=>LW+j*CW, ry=i=>HH+i*CH;                        // cell j = 0..3 (4 = margin column), row i = 0, 1 (2 = margin row)
+const mx=LW+4*CW+G, my=HH+2*CH+G;
+const X1lab=a=>`<text class="f-m" x="${LW-10}" y="${0}" text-anchor="end">${sub('X','1')}<tspan class="f-up"> = ${a}</tspan></text>`;
+function head(){
+ let s='';
+ for(let j=0;j<4;j++)s+=`<text class="f-m" x="${cx(j)+CW/2}" y="${HH-10}" text-anchor="middle">X<tspan class="f-up"> = ${j}</tspan></text>`;
+ for(let i=0;i<2;i++)s+=`<g transform="translate(0,${ry(i)+CH/2+5})">${X1lab(i)}</g>`;
+ return s;
+}
+// one cell: frame, a square of area v (to scale), the number under it; o: {x,y,v,cls,num,txt,fade,bg,dash,ring}
+function cell(o){
+ const {x,y,v}=o; let s=`<g${o.fade?' opacity=".28"':''}>`;
+ if(o.bg)s+=`<rect class="${o.bg}" x="${x}" y="${y}" width="${CW}" height="${CH}"/>`;
+ s+=`<rect class="${o.dash?'f-guide':'f-frame'}" x="${x+.5}" y="${y+.5}" width="${CW-1}" height="${CH-1}"/>`;
+ if(v!=null&&v>0){const a=S1*Math.sqrt(v);s+=`<rect class="${o.cls||'f-ink f-given'}" x="${x+CW/2-a/2}" y="${y+4+S1/2-a/2}" width="${a}" height="${a}"/>`}
+ if(v!=null)s+=`<text class="f-sm f-num${o.num?' '+o.num:''}" x="${x+CW/2}" y="${y+CH-7}" text-anchor="middle">${o.txt??f(v)}</text>`;
+ s+='</g>';
+ if(o.ring)s+=`<rect class="${o.ring}" x="${x+1.5}" y="${y+1.5}" width="${CW-3}" height="${CH-3}"/>`;
+ return s;
+}
+const table=opt=>{let s='';for(let i=0;i<2;i++)for(let j=0;j<4;j++)s+=cell({x:cx(j),y:ry(i),v:J[i][j],...(opt?opt(i,j):{})});return s};
+const W2=mx+CW+2,H2=my+CH+2;
+
+// stepper engine (assets/stepper.html of the konspekt skill): step i shows part[i] elements of its own layer
+function stepper(S,fig){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ const $=id=>document.getElementById(id);
+ let k=0,part=Infinity,cur=-1,timer=null;window.stepperBusy=false;
+ function draw(){
+  $('fig').innerHTML=fig(k,part,cur);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){
+  clearInterval(timer);window.stepperBusy=false;cur=-1;i=Math.max(0,Math.min(S.length-1,i));
+  const fwd=i==k+1,s=S[i];k=i;
+  if(fwd&&s.ms&&s.n){
+   window.stepperBusy=true;part=0;
+   const t=timer=setInterval(()=>{cur=part;part++;draw();if(part>=s.n){clearInterval(t);setTimeout(()=>{if(timer===t){cur=-1;part=Infinity;draw();window.stepperBusy=false}},s.ms)}},s.ms);
+   draw();return;
+  }
+  part=Infinity;draw();
+ }
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+
+if(mode=='pairs'){
+ // the outcomes of each cell as small tiles (the circles of fig. 1.1)
+ const TW=50,TH=20;
+ let s=head();
+ for(let i=0;i<2;i++)for(let j=0;j<4;j++){
+  const x=cx(j),y=ry(i),os=O.filter(o=>o.x1==i&&o.x==j);
+  s+=`<rect class="f-frame" x="${x+.5}" y="${y+.5}" width="${CW-1}" height="${CH-1}"/>`;
+  if(!os.length)s+=`<text class="f-sm" x="${x+CW/2}" y="${y+CH/2+4}" text-anchor="middle">нет</text>`;
+  os.forEach((o,r)=>{
+   const tx=x+(CW-TW)/2,ty=y+CH/2-(os.length*TH+(os.length-1)*8)/2+r*(TH+8);
+   s+=`<rect class="f-frame" x="${tx}" y="${ty}" width="${TW}" height="${TH}" rx="4"/>`;
+   [...o.s].forEach((c,b)=>s+=`<circle class="f-ink ${c=='+'?'f-obs':'f-edge'}" cx="${tx+13+b*12}" cy="${ty+TH/2}" r="4"/>`);
+  });
+ }
+ root.innerHTML=side(svg(LW+4*CW+2,HH+2*CH+2,s),
+ `Плитка — исход опыта 1, как на рис. 1.1: кружки — три контакта, ● — заразился.<br><br>`+
+ `Исход попадает в клетку <b>(X₁, X)</b>: строка — заразился ли первый, столбец — сколько всего заразилось.<br><br>`+
+ `Две клетки пусты: если первый здоров, заразиться могли не больше двух; если первый заразился, заражённых не меньше одного.`);
+}
+
+if(mode=='joint'){
+ const ev=(i,j)=>i==1&&j>=2;
+ const s=head()+table((i,j)=>({ring:ev(i,j)?'f-ans':''}));
+ const pe=O.filter(o=>o.x1==1&&o.x>=2).reduce((a,o)=>a+o.w,0);
+ root.innerHTML=side(svg(LW+4*CW+2,HH+2*CH+2,s),
+ `В клетке — вероятность того, что вектор попал в неё: сумма вероятностей её исходов (рис. 6.1). Площадь квадрата пропорциональна вероятности.<br><br>`+
+ `Сумма восьми клеток: <b>${f(J.flat().reduce((a,b)=>a+b,0))}</b>.<br><br>`+
+ `<span style="color:var(--fig-hi)">Красная рамка</span> — событие «первый заразился и он не единственный»: ${f(J[1][2])} + ${f(J[1][3])} = <b>${f(pe)}</b>.`);
+}
+
+if(mode=='margins'){
+ const S=[
+  {t:'Совместная таблица',d:'Таблица рис. 6.2. Справа и снизу — пустые поля для сумм.'},
+  {t:'Суммы по строкам',n:2,ms:900,d:`Сумма строки — вероятность её значения X₁: ${J[0].map(v=>f(v)).join(' + ')} = <b>${f(R[0])}</b>, во второй строке <b>${f(R[1])}</b>. Это распределение X₁.`},
+  {t:'Суммы по столбцам',n:4,ms:500,d:`Сумма столбца — вероятность значения X: например, ${f(J[0][1])} + ${f(J[1][1])} = <b>${f(C[1])}</b>. Получилось распределение X раздела 2. Сумма всех клеток — 1.`}];
+ stepper(S,(k,part,cur)=>{
+  const nr=k<1?0:k==1?Math.min(part,2):2, nc=k<2?0:Math.min(part,4);
+  let s=head()+table((i,j)=>({fade:(k==1&&cur>=0&&cur!=i)||(k==2&&cur>=0&&cur!=j)}));
+  s+=`<text class="f-lb" x="${mx+CW/2}" y="${HH-10}" text-anchor="middle">сумма</text><text class="f-lb" x="${LW-10}" y="${my+CH/2+5}" text-anchor="end">сумма</text>`;
+  for(let i=0;i<2;i++)s+=cell(i<nr?{x:mx,y:ry(i),v:R[i],cls:'f-hi f-res',num:'f-hi'}:{x:mx,y:ry(i),dash:1});
+  for(let j=0;j<4;j++)s+=cell(j<nc?{x:cx(j),y:my,v:C[j],cls:'f-hi f-res',num:'f-hi'}:{x:cx(j),y:my,dash:1});
+  s+=cell(nc>=4?{x:mx,y:my,v:1,cls:'f-hi f-res',num:'f-hi',txt:'1'}:{x:mx,y:my,dash:1});
+  return svg(W2,H2,s);
+ });
+}
+
+if(mode=='cond'){
+ const cr=J[1].map(v=>v/R[1]), cc=[J[0][1]/C[1],J[1][1]/C[1]];
+ const S=[
+  {t:'Условие X₁ = 1',d:`Известно, что первый заразился: остаётся вторая строка (синяя). Её сумма — P(X₁ = 1) = <b>${f(R[1])}</b>, а не 1.`},
+  {t:'Деление на P(X₁ = 1)',n:4,ms:600,d:`Каждую клетку строки делим на ${f(R[1])}: <b>${cr.map(v=>f(v)).join('; ')}</b>. Сумма — 1. Это условное распределение X при X₁ = 1. Квадраты выросли в ${f(1/R[1])} раз, отношения между ними прежние.`},
+  {t:'Условие X = 1',n:2,ms:700,d:`Известно, что заразился ровно один: остаётся столбец X = 1 (бежевый), его сумма ${f(C[1])}. После деления: <b>${fr(cc[0])}</b> и <b>${fr(cc[1])}</b>.`}];
+ stepper(S,(k,part,cur)=>{
+  const nb=k<1?0:k==1?Math.min(part,4):4, nr=k<2?0:Math.min(part,2);
+  let s=head()+table((i,j)=>({fade:k<2?i!=1:j!=1,bg:k<2?(i==1?'f-a f-given':''):(j==1?'f-b f-given':''),ring:(k==1&&cur==j&&i==1)||(k==2&&cur==i&&j==1)?'f-axis':''}));
+  if(k==2)s+=`<text class="f-hi" x="${mx+CW/2}" y="${HH-10}" text-anchor="middle">÷ ${f(C[1])}</text>`;
+  if(k>=1)s+=`<text class="f-hi" x="${LW-10}" y="${my+CH/2+5}" text-anchor="end">÷ ${f(R[1])}</text>`;
+  for(let j=0;j<4;j++)s+=cell(j<nb?{x:cx(j),y:my,v:cr[j],cls:'f-hi f-res',num:'f-hi'}:{x:cx(j),y:my,dash:1});
+  for(let i=0;i<2;i++)s+=cell(i<nr?{x:mx,y:ry(i),v:cc[i],cls:'f-hi f-res',num:'f-hi',txt:fr(cc[i])}:{x:mx,y:ry(i),dash:1});
+  return svg(W2,H2,s);
+ });
+}
+
+if(mode=='eg'){
+ // g(x1, x) = x1·x; each cell shows g and the probability; the sum of the products is E(X1·X)
+ let s=head();
+ for(let i=0;i<2;i++)for(let j=0;j<4;j++){
+  const g=i*j;
+  s+=cell({x:cx(j),y:ry(i),v:J[i][j],fade:!g,txt:`${g} · ${f(J[i][j])}`});
+  s+=`<text class="f-st f-num" x="${cx(j)+6}" y="${ry(i)+15}"${g?'':' opacity=".28"'}>${g}</text>`;
+ }
+ const E=O.reduce((a,o)=>a+o.x1*o.x*o.w,0);
+ root.innerHTML=side(svg(LW+4*CW+2,HH+2*CH+2,s),
+ `Жирное число в углу клетки — значение <b>g = x₁ · x</b>, под квадратом — g, умноженное на вероятность клетки.<br><br>`+
+ `В строке X₁ = 0 произведение равно 0. Сумма по клеткам:<br>${[1,2,3].map(j=>`${j} · ${f(J[1][j])}`).join(' + ')} = <b style="color:var(--fig-hi)">${f(E)}</b>.`);
+}
+
+// ---------- densities on the plane ----------
+// panel: square plot of [0,m]², origin at (ox, oy+P); returns mapping and axes
+function plane(m,P,ox=30,oy=8){
+ const X=v=>ox+v/m*P, Y=v=>oy+P-v/m*P;
+ const ticks=m<=1?[0,.5,1]:[0,1,2,3].filter(v=>v<=m);
+ let ax=`<line class="f-axis" x1="${X(0)}" y1="${Y(0)}" x2="${X(m)}" y2="${Y(0)}"/><line class="f-axis" x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(m)}"/>`;
+ for(const t of ticks){
+  ax+=`<text class="f-sm f-num" x="${X(t)}" y="${Y(0)+14}" text-anchor="middle">${f(t)}</text>`;
+  if(t&&t<m)ax+=`<text class="f-sm f-num" x="${X(0)-5}" y="${Y(t)+4}" text-anchor="end">${f(t)}</text>`;
+ }
+ ax+=`<text class="f-m" x="${X(m)+6}" y="${Y(0)+5}">x</text><text class="f-m" x="${X(0)-4}" y="${Y(m)-6}" text-anchor="middle">y</text>`;
+ return {X,Y,ax,m,P,ox,oy,W:ox+P+16,H:oy+P+22};
+}
+let cid=0;
+// density e^{-y} on 0<x<y as horizontal bands clipped to the support; a = opacity at density 1
+function expBands(pl,a=.7){
+ const {X,Y,m}=pl,k=++cid,n=60;
+ let s=`<defs><clipPath id="sup${k}"><path d="M${X(0)} ${Y(0)}L${X(m)} ${Y(m)}L${X(0)} ${Y(m)}Z"/></clipPath></defs><g clip-path="url(#sup${k})">`;
+ for(let i=0;i<n;i++){const y0=i*m/n,y1=(i+1)*m/n,d=Math.exp(-(y0+y1)/2);s+=`<rect class="f-a f-obs" opacity="${(a*d).toFixed(3)}" x="${X(0)}" y="${Y(y1)}" width="${X(m)-X(0)}" height="${Y(y0)-Y(y1)+.3}"/>`}
+ return s+`</g><line class="f-a f-edge" x1="${X(0)}" y1="${Y(0)}" x2="${X(m)}" y2="${Y(m)}"/>`;
+}
+// density 6xy² on the unit square as a grid of cells; opacity ∝ density / max
+function sqCells(pl,a=.7){
+ const {X,Y}=pl,n=20;let s='';
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=(i+.5)/n,y=(j+.5)/n;s+=`<rect class="f-a f-obs" opacity="${(a*x*y*y).toFixed(3)}" x="${X(i/n)}" y="${Y((j+1)/n)}" width="${X(1/n)-X(0)+.3}" height="${Y(0)-Y(1/n)+.3}"/>`}
+ return s+`<rect class="f-a f-edge" x="${X(0)}" y="${Y(1)}" width="${X(1)-X(0)}" height="${Y(0)-Y(1)}"/>`;
+}
+const pt=(pl,x,y,cls='f-hi')=>`<circle class="${cls} f-obs" cx="${pl.X(x)}" cy="${pl.Y(y)}" r="3.5"/>`;
+const ttl=t=>`<div class="f-ttl">${t}</div>`;
+
+if(mode=='density'){
+ const a=plane(3,200),b=plane(3,200);
+ const xq=1,yq=2,F=1-Math.exp(-1)-Math.exp(-2);
+ const A=expBands(a)+a.ax+`<text class="f-a f-m" x="${a.X(2.1)}" y="${a.Y(2.5)}">y = x</text><text class="f-lb" x="${a.X(1.9)}" y="${a.Y(.5)}">f = 0</text>`;
+ const B=expBands(b,.35)+`<path class="f-hi f-res" d="M${b.X(0)} ${b.Y(0)}L${b.X(xq)} ${b.Y(xq)}L${b.X(xq)} ${b.Y(yq)}L${b.X(0)} ${b.Y(yq)}Z"/>`+
+  `<line class="f-guide" x1="${b.X(xq)}" y1="${b.Y(0)}" x2="${b.X(xq)}" y2="${b.Y(yq)}"/><line class="f-guide" x1="${b.X(0)}" y1="${b.Y(yq)}" x2="${b.X(xq)}" y2="${b.Y(yq)}"/>`+
+  b.ax+pt(b,xq,yq)+`<text class="f-hi" x="${b.X(xq)+7}" y="${b.Y(yq)-6}">(x, y)</text>`;
+ root.innerHTML=`<div class="wide" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">`+
+ `<div>${ttl('Плотность f(x, y) = e<sup>−y</sup>')}${svg(a.W,a.H,A)}<p class="f-side" style="margin:8px 0 0">Чем темнее, тем больше плотность. Она зависит только от y: вдоль горизонтали одна и та же, вверх убывает. Под диагональю y = x плотность равна 0: второй случай не приходит раньше первого.</p></div>`+
+ `<div>${ttl('Функция распределения F(x, y)')}${svg(b.W,b.H,B)}<p class="f-side" style="margin:8px 0 0">F(x, y) — вероятность того, что X ≤ x и Y ≤ y: точка (X, Y) левее и ниже точки (x, y). Плотность есть только в красной части этого угла. Для x = ${xq}, y = ${yq}: F = <b>${f(F)}</b>.</p></div></div>`;
+}
+
+if(mode=='region'){
+ const a=plane(2.5,200),b=plane(1,200);
+ const P1=2*Math.exp(-.5)-Math.exp(-1),P2=.9,xs=.2;
+ const A=expBands(a,.45)+`<path class="f-hi f-res" d="M${a.X(0)} ${a.Y(1)}L${a.X(.5)} ${a.Y(.5)}L${a.X(2.5)} ${a.Y(2.5)}L${a.X(0)} ${a.Y(2.5)}Z"/>`+
+  `<path class="f-ink f-edge" d="M${a.X(0)} ${a.Y(0)}L${a.X(.5)} ${a.Y(.5)}L${a.X(0)} ${a.Y(1)}Z"/>`+
+  `<line class="f-guide" x1="${a.X(0)}" y1="${a.Y(1)}" x2="${a.X(1)}" y2="${a.Y(0)}"/>`+
+  `<line class="f-axis" x1="${a.X(xs)}" y1="${a.Y(xs)}" x2="${a.X(xs)}" y2="${a.Y(1-xs)}"/>`+
+  `<line class="f-axis" x1="${a.X(xs)-3}" y1="${a.Y(xs)}" x2="${a.X(xs)+3}" y2="${a.Y(xs)}"/><line class="f-axis" x1="${a.X(xs)-3}" y1="${a.Y(1-xs)}" x2="${a.X(xs)+3}" y2="${a.Y(1-xs)}"/>`+
+  a.ax+`<text class="f-lb" x="${a.X(1)+4}" y="${a.Y(.1)}">x + y = 1</text><text class="f-a f-m" x="${a.X(1.75)}" y="${a.Y(1.45)}">y = x</text>`;
+ const B=sqCells(b,.6)+`<path class="f-hi f-res" d="M${b.X(1)} ${b.Y(0)}L${b.X(1)} ${b.Y(1)}L${b.X(0)} ${b.Y(1)}Z"/>`+
+  `<line class="f-guide" x1="${b.X(0)}" y1="${b.Y(1)}" x2="${b.X(1)}" y2="${b.Y(0)}"/>`+b.ax+`<text class="f-lb" x="${b.X(.06)}" y="${b.Y(.2)}">x + y = 1</text>`;
+ root.innerHTML=`<div class="wide" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">`+
+ `<div>${ttl('f(x, y) = e<sup>−y</sup> при 0 &lt; x &lt; y')}${svg(a.W,a.H,A)}<p class="f-side" style="margin:8px 0 0">Красное — событие X + Y ≥ 1, оно не ограничено сверху. Обведённый треугольник — дополнение внутри области, где плотность положительна. Отрезок — путь внутреннего интеграла: от y = x до y = 1 − x.<br>P(X + Y ≥ 1) = <b style="color:var(--fig-hi)">${f(P1)}</b></p></div>`+
+ `<div>${ttl('f(x, y) = 6xy<sup>2</sup> на квадрате')}${svg(b.W,b.H,B)}<p class="f-side" style="margin:8px 0 0">Плотность больше у правого верхнего угла. Красное — событие X + Y ≥ 1: треугольник над диагональю квадрата.<br>P(X + Y ≥ 1) = <b style="color:var(--fig-hi)">${f(P2)}</b></p></div></div>`;
+}
+
+// a small curve panel; horizontal: argument along x (width P), value up (height h); vertical: argument along y, value to the right
+function curve(fn,{m,P,h,vmax,ox,oy,vert=false,cls='f-hi',dots=[],lab=''}){
+ const n=120;let d='';
+ for(let i=0;i<=n;i++){const t=i/n*m,v=fn(t);if(v==null)continue;const a=t/m*P,b=v/vmax*h;d+=(d?'L':'M')+(vert?`${ox+b} ${oy+P-a}`:`${ox+a} ${oy+h-b}`)}
+ let s=vert?`<line class="f-axis" x1="${ox}" y1="${oy}" x2="${ox}" y2="${oy+P}"/>`:`<line class="f-axis" x1="${ox}" y1="${oy+h}" x2="${ox+P}" y2="${oy+h}"/>`;
+ s+=`<path class="${cls} f-edge" style="stroke-width:2" d="${d}"/>`;
+ for(const t of dots){const v=fn(t),a=t/m*P,b=v/vmax*h;s+=vert?`<line class="f-guide" x1="${ox}" y1="${oy+P-a}" x2="${ox+b}" y2="${oy+P-a}"/><circle class="${cls} f-obs" cx="${ox+b}" cy="${oy+P-a}" r="3.5"/>`:`<line class="f-guide" x1="${ox+a}" y1="${oy+h}" x2="${ox+a}" y2="${oy+h-b}"/><circle class="${cls} f-obs" cx="${ox+a}" cy="${oy+h-b}" r="3.5"/>`}
+ return s;
+}
+
+if(mode=='slices'){
+ // marginals drawn on the margins of the plane: f_X under it (same x axis), f_Y to the right (same y axis)
+ const m=3,P=200,ox=30,oy=22,h=70,gap=14;
+ const a=plane(m,P,ox,oy),x0=.5,y0=2;
+ let s=expBands(a,.5)+a.ax;
+ s+=`<line class="f-hi f-edge" style="stroke-width:2.5" x1="${a.X(x0)}" y1="${a.Y(x0)}" x2="${a.X(x0)}" y2="${a.Y(m)}"/>`;
+ s+=`<line class="f-hi f-edge" style="stroke-width:2.5" x1="${a.X(0)}" y1="${a.Y(y0)}" x2="${a.X(y0)}" y2="${a.Y(y0)}"/>`;
+ const by=oy+P+24, rx=ox+P+gap+8;
+ s+=curve(x=>Math.exp(-x),{m,P,h,vmax:1,ox,oy:by,dots:[x0]});
+ s+=`<text class="f-sm" x="${ox+P}" y="${by+12}" text-anchor="end">f<tspan dy="3">X</tspan><tspan dy="-3">(x) = e</tspan><tspan dy="-5">−x</tspan></text>`;
+ s+=curve(y=>y*Math.exp(-y),{m,P,h,vmax:.5,ox:rx,oy,vert:true,dots:[y0]});
+ s+=`<text class="f-sm" x="${rx}" y="${oy+P+16}">f<tspan dy="3">Y</tspan><tspan dy="-3">(y) = y e</tspan><tspan dy="-5">−y</tspan></text>`;
+ s+=`<text class="f-hi" x="${a.X(x0)+5}" y="${a.Y(2.75)}">x = ${f(x0)}</text><text class="f-hi" x="${a.X(y0)+6}" y="${a.Y(y0)+4}">y = ${f(y0)}</text>`;
+ root.innerHTML=side(svg(rx+h+46,by+h+6,s),
+ `<b>Вертикаль x = ${f(x0)}</b> идёт от диагонали вверх: при этом x плотность положительна только при y &gt; x. Интеграл вдоль неё — высота кривой снизу:<br>f<sub>X</sub>(${f(x0)}) = e<sup>−${f(x0)}</sup> ≈ <b>${f(Math.exp(-x0))}</b>.<br><br>`+
+ `<b>Горизонталь y = ${f(y0)}</b> идёт от оси до диагонали, и плотность на ней постоянна, e<sup>−${f(y0)}</sup> ≈ ${f(Math.exp(-y0))}. Интеграл — длина ${f(y0)} на высоту:<br>f<sub>Y</sub>(${f(y0)}) = ${f(y0)} · e<sup>−${f(y0)}</sup> ≈ <b>${f(y0*Math.exp(-y0))}</b>.<br><br>`+
+ `Кривые нарисованы на краях плоскости: f<sub>X</sub> снизу, f<sub>Y</sub> справа.`);
+}
+
+if(mode=='cslices'){
+ // each slice of the density (blue) and the same slice divided by its integral (red): a conditional density
+ const m=3,P=220,h=120,vmax=1.05,x0=.5,y0=2;
+ const fy=Math.exp(-y0),FY=y0*Math.exp(-y0),FX=Math.exp(-x0);
+ function pan(slice,cond,arg,note){
+  const ox=30,oy=10;let s=`<line class="f-axis" x1="${ox}" y1="${oy}" x2="${ox}" y2="${oy+h}"/>`;
+  for(const t of [0,.5,1]){const y=oy+h-t/vmax*h;s+=`<text class="f-sm f-num" x="${ox-5}" y="${y+4}" text-anchor="end">${f(t)}</text>`;if(t)s+=`<line class="f-guide" x1="${ox}" y1="${y}" x2="${ox+P}" y2="${y}" opacity=".5"/>`}
+  for(const t of [0,1,2,3])s+=`<text class="f-sm f-num" x="${ox+t/m*P}" y="${oy+h+14}" text-anchor="middle">${t}</text>`;
+  s+=`<text class="f-m" x="${ox+P+6}" y="${oy+h+5}">${arg}</text>`;
+  s+=curve(slice,{m,P,h,vmax,ox,oy,cls:'f-a'}).replace(/<line class="f-axis"[^>]*\/>/,'');
+  s+=curve(cond,{m,P,h,vmax,ox,oy,cls:'f-hi'});
+  return svg(ox+P+18,oy+h+20,s);
+ }
+ const L=pan(t=>t<y0?fy:0,t=>t<y0?1/y0:0,'x'),Rt=pan(t=>t>x0?Math.exp(-t):0,t=>t>x0?Math.exp(-(t-x0)):0,'y');
+ const key=(c,t)=>`<span style="display:inline-block;width:14px;border-top:2px solid var(--${c});vertical-align:middle;margin-right:4px"></span>${t}`;
+ root.innerHTML=`<div class="wide" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">`+
+ `<div>${ttl('Горизонталь y = '+f(y0))}${L}<p class="f-side" style="margin:8px 0 0">${key('fig-a','срез f(x, '+f(y0)+') ≈ '+f(fy))}<br>${key('fig-hi','f(x | '+f(y0)+') = срез ÷ '+f(FY)+' = <b>'+f(1/y0)+'</b>')}<br>на (0; ${f(y0)}): равномерное распределение.</p></div>`+
+ `<div>${ttl('Вертикаль x = '+f(x0))}${Rt}<p class="f-side" style="margin:8px 0 0">${key('fig-a','срез f('+f(x0)+', y) = e<sup>−y</sup>')}<br>${key('fig-hi','f(y | '+f(x0)+') = срез ÷ '+f(FX)+' = <b>e<sup>−(y − '+f(x0)+')</sup></b>')}<br>при y &gt; ${f(x0)}: ожидание начинается заново.</p></div></div>`;
+}
+</script>

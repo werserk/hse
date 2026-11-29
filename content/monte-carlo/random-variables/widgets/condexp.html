@@ -1,0 +1,193 @@
+<!doctype html><meta charset="utf-8">
+<!-- §7 figures: conditional expectation and variance. One file, mode from the iframe's data-mode:
+       rows (static: X given X1 = 0 and X1 = 1, bars to scale, ▲ conditional mean) · map (E(X | X1) as a function on the 8 outcomes)
+       region (two panels: slices of f = e^{-y} on 0 < x < y, conditional means) · var (rows + spread E ± σ and contributions)
+       totalexp (law of X and law of E(X | X1), same mean) · totalvar (stepper: within + between = Var X).
+     Discrete pair of §6: X1 = «first contact infected», X = number infected of three, p = 0.2.
+     X1 = 1 is event A of §1 (blue, f-a); X1 = 0 is ochre (f-b). Every number is computed here from p. Style «Роли», kit/fig.css. -->
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'rows';
+const p=.2,q=1-p;
+const f=(x,d=4)=>String(+x.toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const X1=a=>`<tspan class="f-m">X</tspan><tspan class="f-up" style="font-size:11px" dy="4">1</tspan><tspan dy="-4"> = ${a}</tspan>`;
+const root=document.getElementById('root');
+
+// ---- data: outcomes of three contacts, the joint law of (X1, X), the conditional rows
+const OUT=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++){const s=[a,b,c],k=a+b+c;OUT.push({s,x1:a,x:k,w:p**k*q**(3-k)})}
+const joint=[0,1].map(a=>[0,1,2,3].map(x=>OUT.filter(o=>o.x1==a&&o.x==x).reduce((t,o)=>t+o.w,0)));
+const P1=joint.map(r=>r.reduce((a,b)=>a+b,0));                       // 0,8 and 0,2
+const cond=joint.map((r,a)=>r.map(v=>v/P1[a]));                       // rows renormalised
+const mean=cond.map(r=>r.reduce((t,v,x)=>t+x*v,0));                   // 0,4 and 1,4
+const m2=cond.map(r=>r.reduce((t,v,x)=>t+x*x*v,0));
+const cvar=cond.map((r,a)=>m2[a]-mean[a]**2);                         // 0,32 and 0,32
+const fX=[0,1,2,3].map(x=>joint[0][x]+joint[1][x]);
+const EX=fX.reduce((t,v,x)=>t+x*v,0), VX=fX.reduce((t,v,x)=>t+x*x*v,0)-EX**2;
+const within=P1[0]*cvar[0]+P1[1]*cvar[1], between=P1[0]*(mean[0]-EX)**2+P1[1]*(mean[1]-EX)**2;
+const ROLE=['f-b','f-a'];
+
+// ---- one row of bars on the common axis x = 0..3
+const LX=78,DX=58,BW=30,AXW=4*DX;
+const xp=v=>LX+v*DX+DX/2;
+const HB=84,YMAX=.8;                                                  // 0,8 ↦ 84 px
+function row(y0,a,{pmf=cond[a],tri=true,spread=false,contrib=false,lab=true,line=null,fadeBars=false}={}){
+ const H=y0+HB;let s='';
+ s+=`<text class="${ROLE[a]} f-st" x="${LX-12}" y="${H-HB/2+4}" text-anchor="end">${X1(a)}</text>`;
+ s+=`<line class="f-axis" x1="${LX}" x2="${LX+AXW}" y1="${H}" y2="${H}"/>`;
+ [0,1,2,3].forEach(x=>{
+  const v=pmf[x],bh=v/YMAX*HB,bx=xp(x)-BW/2;
+  s+=`<text class="f-m f-up f-num f-sm" x="${xp(x)}" y="${H+14}" text-anchor="middle">${x}</text>`;
+  if(!v)return;
+  s+=`<g${fadeBars?' opacity=".45"':''}><rect class="${ROLE[a]} f-given" x="${bx}" y="${H-bh}" width="${BW}" height="${bh}"/><rect class="${ROLE[a]} f-edge" x="${bx}" y="${H-bh}" width="${BW}" height="${bh}"/></g>`;
+  if(lab)s+=`<text class="f-sm f-num" x="${xp(x)}" y="${H-bh-5}" text-anchor="middle">${f(v,3)}</text>`;
+  if(contrib)s+=`<text class="f-sm f-num f-hi" x="${xp(x)}" y="${H+52}" text-anchor="middle">${f((x-mean[a])**2*v)}</text>`;
+ });
+ if(line!=null)s+=line;
+ if(tri){const xm=xp(mean[a]);
+  s+=`<path class="f-ink f-obs" d="M${xm} ${H+18} l-6 10 h12 z"/><text class="f-st f-num" x="${xm+10}" y="${H+28}">${f(mean[a])}</text>`;}
+ if(spread){const sd=Math.sqrt(cvar[a]),x1=xp(mean[a]-sd),x2=xp(mean[a]+sd),yy=H-HB-8;
+  s+=`<line class="f-axis" x1="${x1}" x2="${x2}" y1="${yy}" y2="${yy}"/><line class="f-axis" x1="${x1}" x2="${x1}" y1="${yy-4}" y2="${yy+4}"/><line class="f-axis" x1="${x2}" x2="${x2}" y1="${yy-4}" y2="${yy+4}"/>`;
+  s+=`<text class="f-sm" x="${x2+6}" y="${yy+4}">▲ ± σ</text>`;}
+ if(contrib){s+=`<text class="f-sm" x="${LX-12}" y="${H+52}" text-anchor="end">вклад</text>`;
+  s+=`<text class="f-hi f-st f-num" x="${LX+AXW+8}" y="${H+52}">= ${f(cvar[a])}</text>`;}
+ return s;
+}
+const xname=y=>`<text class="f-m" x="${LX+AXW+8}" y="${y}">x</text>`;
+
+if(mode=='rows'){
+ const RH=140,body=row(12,0)+row(12+RH,1)+xname(12+HB+14)+xname(12+RH+HB+14);
+ root.innerHTML=`<div class="f-g"><div>${svg(LX+AXW+24,2*RH+8,body)}</div><div class="f-side">`+
+ `Строка совместной таблицы, делённая на свою сумму. Высота столбика над x — условная вероятность <b>P(X = x | X<sub>1</sub> = 0)</b> сверху и <b>P(X = x | X<sub>1</sub> = 1)</b> снизу; высоты в масштабе.<br><br>`+
+ `X<sub>1</sub> = 0: строка ${joint[0].slice(0,3).map(v=>f(v,3)).join('; ')} делится на ${f(P1[0])}.<br>`+
+ `X<sub>1</sub> = 1: строка ${joint[1].slice(1).map(v=>f(v,3)).join('; ')} делится на ${f(P1[1])}.<br><br>`+
+ `▲ — среднее строки: <b>${f(mean[0])}</b> и <b>${f(mean[1])}</b>. Форма строк одинакова, вторая сдвинута на 1.</div></div>`;
+}
+
+if(mode=='var'){
+ const RH=176,body=row(24,0,{spread:true,contrib:true})+row(24+RH,1,{spread:true,contrib:true})+xname(24+HB+14)+xname(24+RH+HB+14);
+ root.innerHTML=`<div class="f-g"><div>${svg(LX+AXW+60,2*RH+20,body)}</div><div class="f-side">`+
+ `Строки рис. 7.1. Отрезок — от ▲ − σ до ▲ + σ, где ▲ — среднее строки, σ = √${f(cvar[0])} ≈ ${f(Math.sqrt(cvar[0]),2)}.<br><br>`+
+ `Под значением x — его <b>вклад</b>: (x − ▲)², умноженное на высоту столбика. Сумма вкладов строки — условная дисперсия.<br><br>`+
+ `Обе строки дают <b>${f(cvar[0])}</b>: форма одна, сдвиг разброс не меняет.</div></div>`;
+}
+
+// ---- E(X | X1) as a function on the eight outcomes
+if(mode=='map'){
+ const TW=64,TH=40,CW=74,RH=48,G=[30,206],TOP=34;
+ let s='';
+ [0,1].forEach(a=>{
+  const gx=G[a],os=OUT.filter(o=>o.x1==a);
+  s+=`<rect class="${ROLE[a]} f-given" x="${gx-8}" y="${TOP-8}" width="${2*CW+6}" height="${2*RH+8}" rx="8"/>`;
+  s+=`<text class="${ROLE[a]} f-st" x="${gx+CW-4}" y="${TOP-16}" text-anchor="middle">${X1(a)}</text>`;
+  os.forEach((o,i)=>{const x=gx+(i%2)*CW,y=TOP+Math.floor(i/2)*RH;
+   s+=`<rect class="f-frame" x="${x}" y="${y}" width="${TW}" height="${TH}" rx="4"/>`;
+   o.s.forEach((v,j)=>s+=`<circle class="f-ink ${v?'f-obs':'f-edge'}" cx="${x+16+j*16}" cy="${y+12}" r="5"/>`);
+   s+=`<text class="f-sm f-num" x="${x+TW/2}" y="${y+33}" text-anchor="middle"><tspan class="f-m">X</tspan> = ${o.x}</text>`;});
+ });
+ // number line for the values of E(X | X1)
+ const NL=26,NW=330,NY=TOP+2*RH+92,nx=v=>NL+v/3*NW;
+ s+=`<line class="f-axis" x1="${NL}" x2="${NL+NW}" y1="${NY}" y2="${NY}"/>`;
+ [0,1,2,3].forEach(v=>s+=`<line class="f-axis" x1="${nx(v)}" x2="${nx(v)}" y1="${NY-3}" y2="${NY+3}"/><text class="f-sm f-num" x="${nx(v)}" y="${NY+16}" text-anchor="middle">${v}</text>`);
+ [0,1].forEach(a=>{
+  const gx=G[a]+CW-4,gy=TOP+2*RH+2,tx=nx(mean[a]);
+  s+=`<path class="f-ink f-edge" d="M${gx} ${gy} L${tx} ${NY-12}"/><path class="f-ink f-obs" d="M${tx} ${NY-4} l-5 -10 h10 z"/>`;
+  s+=`<text class="f-hi f-st f-num" x="${tx}" y="${NY+34}" text-anchor="middle">${f(mean[a])}</text>`;
+ });
+ s+=`<text class="f-lb" x="${NL+NW+8}" y="${NY+4}">E(X | X₁)</text>`;
+ root.innerHTML=`<div class="f-g"><div>${svg(NL+NW+80,NY+44,s)}</div><div class="f-side">`+
+ `Восемь исходов рис. 1.1, разделённые по первому кружку: слева X<sub>1</sub> = 0, справа X<sub>1</sub> = 1.<br><br>`+
+ `Каждому исходу левой группы E(X | X<sub>1</sub>) ставит число <b>${f(mean[0])}</b>, правой — <b>${f(mean[1])}</b>: среднее X в своей группе.<br><br>`+
+ `Значение ${f(mean[0])} принимается с вероятностью ${f(P1[0])}, значение ${f(mean[1])} — с вероятностью ${f(P1[1])}.</div></div>`;
+}
+
+// ---- continuous pair f(x,y) = e^{-y} on 0 < x < y: slices and conditional means
+if(mode=='region'){
+ const U=34,XM=5,YM=6,L=30,T=30,W=L+XM*U+20,H=T+YM*U+34;
+ const px=x=>L+x*U,py=y=>T+(YM-y)*U;
+ function base(){
+  let s=`<polygon class="f-a f-given" points="${px(0)},${py(0)} ${px(0)},${py(YM)} ${px(XM)},${py(YM)} ${px(XM)},${py(XM)}"/>`;
+  s+=`<line class="f-guide" x1="${px(0)}" y1="${py(0)}" x2="${px(XM)}" y2="${py(XM)}"/>`;
+  s+=`<line class="f-axis" x1="${px(0)}" y1="${py(0)}" x2="${px(XM)}" y2="${py(0)}"/><line class="f-axis" x1="${px(0)}" y1="${py(0)}" x2="${px(0)}" y2="${py(YM)}"/>`;
+  for(let v=1;v<=XM;v++)s+=`<line class="f-axis" x1="${px(v)}" x2="${px(v)}" y1="${py(0)}" y2="${py(0)+3}"/><text class="f-sm f-num" x="${px(v)}" y="${py(0)+15}" text-anchor="middle">${v}</text>`;
+  for(let v=1;v<=YM;v++)s+=`<line class="f-axis" x1="${px(0)-3}" x2="${px(0)}" y1="${py(v)}" y2="${py(v)}"/><text class="f-sm f-num" x="${px(0)-6}" y="${py(v)+4}" text-anchor="end">${v}</text>`;
+  s+=`<text class="f-m" x="${px(XM)+6}" y="${py(0)+4}">x</text><text class="f-m" x="${px(0)}" y="${py(YM)-12}" text-anchor="middle">y</text>`;
+  s+=`<text class="f-sm" x="${px(3.9)}" y="${py(3.2)}">y = x</text>`;
+  return s;
+ }
+ const dot=(x,y)=>`<circle class="f-hi f-obs" cx="${px(x)}" cy="${py(y)}" r="4"/>`;
+ let a=base();
+ for(const x of [.5,1.5,2.5]){a+=`<line class="f-axis" x1="${px(x)}" y1="${py(x)}" x2="${px(x)}" y2="${py(YM)}"/>`+dot(x,x+1);}
+ a+=`<line class="f-hi f-edge" x1="${px(0)}" y1="${py(1)}" x2="${px(YM-1)}" y2="${py(YM)}"/>`;
+ a+=`<text class="f-hi f-st" x="${px(YM-1)+4}" y="${py(YM)-8}" text-anchor="end">E(Y | x) = x + 1</text>`;
+ let b=base();
+ for(const y of [1,2,4]){b+=`<line class="f-axis" x1="${px(0)}" y1="${py(y)}" x2="${px(y)}" y2="${py(y)}"/>`+dot(y/2,y);}
+ b+=`<line class="f-hi f-edge" x1="${px(0)}" y1="${py(0)}" x2="${px(YM/2)}" y2="${py(YM)}"/>`;
+ b+=`<text class="f-hi f-st" x="${px(YM/2)}" y="${py(YM)-8}" text-anchor="middle">E(X | y) = y/2</text>`;
+ const note=t=>`<p class="f-side" style="border:0;padding:0;margin:6px 0 0;max-width:${W}px">${t}</p>`;
+ root.innerHTML=`<div style="display:grid;grid-template-columns:repeat(2,max-content);gap:28px">`+
+ `<div><div class="f-ttl">Известно x: вертикальный срез</div>${svg(W,H,a)}`+
+ note(`На вертикали x условная плотность Y равна e<sup>−(y−x)</sup> при y &gt; x: она убывает вверх от диагонали. Среднее (точка) — на 1 выше диагонали.`)+`</div>`+
+ `<div><div class="f-ttl">Известно y: горизонтальный срез</div>${svg(W,H,b)}`+
+ note(`На горизонтали y условная плотность X постоянна на (0, y). Среднее (точка) — середина отрезка; длина отрезка, а с ней и разброс, растёт с y.`)+`</div></div>`;
+}
+
+// ---- law of X and law of E(X | X1): one mean
+if(mode=='totalexp'){
+ const RH=134,y0=14,H0=y0+HB;
+ let s=`<text class="f-m" x="${LX-12}" y="${H0-HB/2+4}" text-anchor="end">X</text><line class="f-axis" x1="${LX}" x2="${LX+AXW}" y1="${H0}" y2="${H0}"/>`;
+ [0,1,2,3].forEach(x=>{const v=fX[x],bh=v/YMAX*HB;
+  s+=`<rect class="f-ink f-given" x="${xp(x)-BW/2}" y="${H0-bh}" width="${BW}" height="${bh}"/><rect class="f-ink f-edge" x="${xp(x)-BW/2}" y="${H0-bh}" width="${BW}" height="${bh}"/>`;
+  s+=`<text class="f-sm f-num" x="${xp(x)}" y="${H0-bh-5}" text-anchor="middle">${f(v,3)}</text><text class="f-sm f-num" x="${xp(x)}" y="${H0+14}" text-anchor="middle">${x}</text>`;});
+ const tri=(H,lab)=>{const xm=xp(EX);return `<path class="f-ink f-obs" d="M${xm} ${H+18} l-6 10 h12 z"/><text class="f-st f-num" x="${xm+10}" y="${H+28}">${lab}</text>`};
+ s+=tri(H0,f(EX));
+ const H1=y0+RH+HB;
+ s+=`<text class="f-lb" x="${LX-12}" y="${H1-HB/2+4}" text-anchor="end">E(X | X₁)</text><line class="f-axis" x1="${LX}" x2="${LX+AXW}" y1="${H1}" y2="${H1}"/>`;
+ [0,1,2,3].forEach(x=>s+=`<text class="f-sm f-num" x="${xp(x)}" y="${H1+14}" text-anchor="middle">${x}</text>`);
+ [0,1].forEach(a=>{const v=P1[a],bh=v/YMAX*HB,bx=xp(mean[a])-10;
+  s+=`<rect class="${ROLE[a]} f-given" x="${bx}" y="${H1-bh}" width="20" height="${bh}"/><rect class="${ROLE[a]} f-edge" x="${bx}" y="${H1-bh}" width="20" height="${bh}"/>`;
+  s+=`<text class="f-sm f-num" x="${xp(mean[a])}" y="${H1-bh-5}" text-anchor="middle">${f(v)}</text>`;});
+ s+=tri(H1,f(P1[0]*mean[0]+P1[1]*mean[1]));
+ root.innerHTML=`<div class="f-g"><div>${svg(LX+AXW+20,2*RH+12,s)}</div><div class="f-side">`+
+ `Сверху — распределение числа заразившихся X (§ 5), снизу — распределение E(X | X<sub>1</sub>): значение ${f(mean[0])} с вероятностью ${f(P1[0])} и ${f(mean[1])} с вероятностью ${f(P1[1])}. Высоты в масштабе.<br><br>`+
+ `Среднее нижнего: ${f(P1[0])} · ${f(mean[0])} + ${f(P1[1])} · ${f(mean[1])} = <b>${f(P1[0]*mean[0]+P1[1]*mean[1])}</b> — столько же, сколько у X (▲ на одном месте).<br><br>`+
+ `Значения нижнего распределения теснее: усреднение по строке убрало разброс внутри строки.</div></div>`;
+}
+
+// ---- stepper: total variance = within + between
+if(mode=='totalvar'){
+ const S=[
+  {t:'Строки и средние',d:`Строки рис. 7.1 на общей оси. ▲ — средние строк ${f(mean[0])} и ${f(mean[1])}; пунктир — общее среднее E(X) = ${f(EX)}. Вес строки — P(X<sub>1</sub> = 0) = ${f(P1[0])} и P(X<sub>1</sub> = 1) = ${f(P1[1])}.`},
+  {t:'Разброс внутри строк',d:`Отрезок ▲ ± σ вокруг среднего своей строки. Условные дисперсии ${f(cvar[0])} и ${f(cvar[1])}; их среднее с весами строк: ${f(P1[0])} · ${f(cvar[0])} + ${f(P1[1])} · ${f(cvar[1])} = <b>${f(within)}</b>.`},
+  {t:'Разброс между строками',d:`Стрелки — отклонения средних строк от общего среднего: ${f(mean[0]-EX)} и ${f(mean[1]-EX)}. Средний квадрат с весами строк: ${f(P1[0])} · ${f((mean[0]-EX)**2)} + ${f(P1[1])} · ${f((mean[1]-EX)**2)} = <b>${f(between)}</b>.`},
+  {t:'Сумма',d:`${f(within)} + ${f(between)} = <b>${f(within+between)}</b> — дисперсия X из § 5: ${f(VX)}.`}];
+ const RH=172,y0=40,TOT=LX+AXW+120;
+ function fig(k){
+  let s='';
+  [0,1].forEach(a=>{const Y0=y0+a*RH;
+   s+=row(Y0,a,{lab:false,spread:k>=1,tri:true});
+   s+=`<text class="f-sm" x="${LX-12}" y="${Y0+HB/2+20}" text-anchor="end">вес ${f(P1[a])}</text>`;
+   if(k>=1)s+=`<text class="f-sm f-num" x="${LX+AXW+8}" y="${Y0+HB-28}">дисперсия ${f(cvar[a])}</text>`;
+   if(k>=2){const H=Y0+HB,y=H+42,xa=xp(EX),xb=xp(mean[a]),dir=xb>xa?-1:1;
+    s+=`<line class="f-hi f-edge" x1="${xa}" x2="${xb}" y1="${y}" y2="${y}"/><path class="f-hi f-obs" d="M${xb} ${y} l${6*dir} -4 v8 z"/>`;
+    s+=`<text class="f-hi f-sm f-num" x="${(xa+xb)/2}" y="${y+14}" text-anchor="middle">${f(mean[a]-EX)}</text>`;}
+  });
+  const xa=xp(EX);
+  s+=`<line class="f-guide" x1="${xa}" x2="${xa}" y1="${y0-14}" y2="${y0+2*RH-10}"/><text class="f-sm f-num" x="${xa}" y="${y0-18}" text-anchor="middle">E(X) = ${f(EX)}</text>`;
+  if(k>=3){s+=`<rect class="f-ans" x="${LX+AXW+2}" y="${y0+2*RH-34}" width="112" height="26" rx="4"/><text class="f-hi f-st f-num" x="${LX+AXW+58}" y="${y0+2*RH-16}" text-anchor="middle">${f(within)} + ${f(between)} = ${f(within+between)}</text>`;}
+  return svg(TOT,y0+2*RH-4,s);
+ }
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ function draw(){
+  $('fig').innerHTML=fig(k);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+</script>
