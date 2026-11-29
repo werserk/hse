@@ -1,44 +1,204 @@
-<style>
-.w{font-family:var(--font-sans)}
-.p{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
-.t{font-size:14px;font-weight:600;color:var(--foreground);margin:0 0 2px}
-.c{font-size:12px;color:var(--muted-foreground);margin:0 0 6px}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg text.k{fill:var(--foreground);font-weight:600}
-.ax{stroke:var(--border);stroke-width:1}
-.b1{fill:var(--chart-1)}
-.l1{stroke:var(--chart-1);stroke-width:2.2;fill:none}
-.ar{fill:color-mix(in srgb,var(--chart-1) 28%,transparent)}
-.mk{stroke:var(--warning);stroke-width:1.4;stroke-dasharray:4 3;fill:none}
-.dot{fill:var(--chart-1)}.odot{fill:var(--background);stroke:var(--chart-1);stroke-width:1.6}
-</style>
-<div class="w"><div class="p">
-<div><div class="t">Дискретная: X — число заразившихся</div><div class="c">функция вероятности f<sub>X</sub> и ступенчатая F<sub>X</sub></div><svg id="d"></svg></div>
-<div><div class="t">Непрерывная: T — время до случая, дни</div><div class="c">плотность f<sub>T</sub> и гладкая F<sub>T</sub></div><svg id="c"></svg></div>
-</div></div>
+<!doctype html><meta charset="utf-8">
+<!-- §3 figures: distribution functions of X «number infected of three contacts» (p = 0.2) and of the waiting time T
+     (days, 4 cases a day: F = 1 − e^(−4t)). One file, mode from the iframe's data-mode:
+       build (stepper: bars → running sums → staircase) · exp (F_T) · interval (F(b) − F(a) on both) ·
+       jump (the jump of F_X at 1 = the bar over 1; right-continuity) · kinds (discrete, continuous, mixed) ·
+       geom (F of the call number with the first infected) · density (f_T with an area next to the rise of F_T).
+     Heights are to scale. Style «Роли», kit/fig.css. Every number is computed here from the data. -->
+<style>.cnt{min-width:64px}</style>
+<div id="root"></div>
 <script>
-const W=300,H=150,L=34,R=10,T=10,B=24;
-const f=v=>v.toFixed(3).replace('.',',');
-function frame(id,h){const s=document.getElementById(id);s.setAttribute('viewBox',`0 0 ${W} ${h}`);s.setAttribute('width',W);s.setAttribute('height',h);return s}
-// discrete
-const p=0.2,pm=[0,1,2,3].map(k=>[1,3,3,1][k]*p**k*(1-p)**(3-k)),cm=pm.map((_,k)=>pm.slice(0,k+1).reduce((a,b)=>a+b,0));
-function panel(y0,ymax,yt,x0,xmax,xt,body,ylab){ // one chart; x0 = left end of the x axis
- const X=x=>L+(W-L-R)*(x-x0)/(xmax-x0),Y=y=>y0+H-B-(H-B-T)*y/ymax;let s=`<line class="ax" x1="${L}" y1="${Y(0)}" x2="${W-R}" y2="${Y(0)}"/><line class="ax" x1="${L}" y1="${y0+T}" x2="${L}" y2="${Y(0)}"/>`;
- yt.forEach(v=>{s+=`<text x="${L-5}" y="${Y(v)+4}" text-anchor="end">${String(v).replace('.',',')}</text>`});
- xt.forEach(v=>{s+=`<text x="${X(v)}" y="${Y(0)+15}" text-anchor="middle">${String(v).replace('.',',')}</text>`});
- s+=`<text x="${L+4}" y="${y0+T+2}" class="k">${ylab}</text>`;
- return s+body(X,Y);
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'build';
+const p=.2,q=1-p,lam=4;
+const f=(x,d=3)=>String(+x.toFixed(d)).replace('.',',').replace('-','−');
+const pX=[0,1,2,3].map(k=>[1,3,3,1][k]*p**k*q**(3-k));
+const cX=pX.map((_,k)=>pX.slice(0,k+1).reduce((a,b)=>a+b,0));
+const FT=t=>t<0?0:1-Math.exp(-lam*t), fT=t=>t<0?0:lam*Math.exp(-lam*t);
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const sub=(s,i)=>`${s}<tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan><tspan dy="-4"></tspan>`;
+const root=document.getElementById('root');
+
+// one coordinate frame: y axis on the left edge, x axis at y = 0; ticks are [value, label]
+function frame({w,h,l=40,r=12,t=12,b=30,xmin,xmax,ymax=1,xt=[],yt=[[0,'0'],[.5,'0,5'],[1,'1']],xl='x',yl='F',one=true}){
+ const X=v=>l+(w-l-r)*(v-xmin)/(xmax-xmin),Y=v=>t+(h-t-b)*(1-v/ymax);
+ let s='';
+ if(one)s+=`<line class="f-guide" x1="${l}" x2="${w-r}" y1="${Y(1)}" y2="${Y(1)}"/>`;
+ s+=`<line class="f-axis" x1="${l}" x2="${w-r}" y1="${Y(0)}" y2="${Y(0)}"/><line class="f-axis" x1="${l}" x2="${l}" y1="${t-4}" y2="${Y(0)}"/>`;
+ for(const [v,lab] of yt)s+=`<line class="f-axis" x1="${l-4}" x2="${l}" y1="${Y(v)}" y2="${Y(v)}"/><text class="f-sm f-num" x="${l-7}" y="${Y(v)+4}" text-anchor="end">${lab}</text>`;
+ for(const [v,lab] of xt)s+=`<line class="f-axis" x1="${X(v)}" x2="${X(v)}" y1="${Y(0)}" y2="${Y(0)+4}"/><text class="f-sm f-num" x="${X(v)}" y="${Y(0)+17}" text-anchor="middle">${lab}</text>`;
+ s+=`<text class="f-m" x="${w-r}" y="${Y(0)+28}" text-anchor="end">${xl}</text>`;
+ if(yl)s+=`<text class="f-m" x="${l+6}" y="${t+6}">${yl}</text>`;
+ return {X,Y,s,l,r,w,h,t};
 }
-let s=panel(0,0.6,[0,0.5],-0.5,3.6,[0,1,2,3],(X,Y)=>pm.map((q,k)=>`<rect class="b1" x="${X(k)-9}" y="${Y(q)}" width="18" height="${Y(0)-Y(q)}"/><text x="${X(k)}" y="${Y(q)-4}" text-anchor="middle">${f(q)}</text>`).join(''),'f');
-s+=panel(H,1.1,[0,0.5,1],-0.5,3.6,[0,1,2,3],(X,Y)=>{let r=`<line class="l1" x1="${L}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(0)}"/>`;
- cm.forEach((c,k)=>{const x2=k<3?X(k+1):X(3.6);r+=`<line class="l1" x1="${X(k)}" y1="${Y(c)}" x2="${x2}" y2="${Y(c)}"/><circle class="odot" cx="${X(k)}" cy="${Y(k?cm[k-1]:0)}" r="3.2"/><circle class="dot" cx="${X(k)}" cy="${Y(c)}" r="3.2"/>`;if(k<3)r+=`<text x="${X(k)+6}" y="${Y(c)-5}">${f(c)}</text>`});return r},'F');
-const d=frame('d',2*H);d.innerHTML=s;
-// continuous
-const lam=4,tm=1.25,N=120;
-let c=panel(0,4.4,[0,2,4],0,tm,[0,0.25,0.5,0.75,1],(X,Y)=>{let a=`M${X(0)} ${Y(0)}`,l='';for(let i=0;i<=N;i++){const t=tm*i/N;l+=(i?'L':'M')+X(t)+' '+Y(lam*Math.exp(-lam*t))}
- for(let i=0;i<=30;i++){const t=0.25*i/30;a+=`L${X(t)} ${Y(lam*Math.exp(-lam*t))}`}a+=`L${X(0.25)} ${Y(0)}Z`;
- return `<path class="ar" d="${a}"/><path class="l1" d="${l}"/><text x="${X(0.07)}" y="${Y(1.0)}" class="k" style="fill:var(--chart-1)">0,632</text><text x="${X(0)+8}" y="${Y(4)+4}">f(0) = 4</text>`},'f');
-c+=panel(H,1.1,[0,0.5,1],0,tm,[0,0.25,0.5,0.75,1],(X,Y)=>{let l='';for(let i=0;i<=N;i++){const t=tm*i/N;l+=(i?'L':'M')+X(t)+' '+Y(1-Math.exp(-lam*t))}const v=1-Math.exp(-1);
- return `<path class="mk" d="M${L} ${Y(v)}H${X(0.25)}V${Y(0)}"/><path class="l1" d="${l}"/><text x="${X(0.25)+6}" y="${Y(v)+12}">F(0,25) = ${f(v)}</text>`},'F');
-const cc=frame('c',2*H);cc.innerHTML=c;
+const nums=(a,b,step=1,fmt=v=>f(v,2))=>{const o=[];for(let v=a;v<=b+1e-9;v+=step)o.push([+v.toFixed(6),fmt(v)]);return o};
+// staircase: jumps at xs with levels cs (value at and right of x_i); pieces = how many horizontal pieces to draw
+function stair(F,xs,cs,xmin,xmax,{pieces=99,cls='f-ink',dots=true}={}){
+ const {X,Y}=F;let s='';const lv=[0,...cs],ends=[xmin,...xs,xmax];
+ for(let i=0;i<lv.length&&i<pieces;i++){
+  s+=`<line class="${cls} f-edge" x1="${X(ends[i])}" x2="${X(ends[i+1])}" y1="${Y(lv[i])}" y2="${Y(lv[i])}"/>`;
+  if(i>0&&dots){
+   s+=`<line class="f-guide" x1="${X(xs[i-1])}" x2="${X(xs[i-1])}" y1="${Y(lv[i-1])}" y2="${Y(lv[i])}"/>`;
+   s+=`<circle class="${cls} f-edge" style="fill:var(--background)" cx="${X(xs[i-1])}" cy="${Y(lv[i-1])}" r="3.5"/><circle class="${cls} f-obs" cx="${X(xs[i-1])}" cy="${Y(lv[i])}" r="3.5"/>`;
+  }
+ }
+ return s;
+}
+function curve(F,g,a,b,n=160,cls='f-ink'){
+ let d='';for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;d+=(i?'L':'M')+F.X(t).toFixed(2)+' '+F.Y(g(t)).toFixed(2)}
+ return `<path class="${cls} f-edge" d="${d}"/>`;
+}
+const guideTo=(F,x,y)=>`<line class="f-guide" x1="${F.l}" x2="${F.X(x)}" y1="${F.Y(y)}" y2="${F.Y(y)}"/><line class="f-guide" x1="${F.X(x)}" x2="${F.X(x)}" y1="${F.Y(y)}" y2="${F.Y(0)}"/>`;
+// a gap F(b) − F(a): dashed levels from the graph to a red vertical segment just right of b, and the event (a, b] on the x axis
+function gap(F,a,b,Fa,Fb,dx=14){
+ const xg=F.X(b)+dx;
+ return `<line class="f-guide" x1="${F.X(a)}" x2="${xg}" y1="${F.Y(Fa)}" y2="${F.Y(Fa)}"/><line class="f-guide" x1="${F.X(b)}" x2="${xg}" y1="${F.Y(Fb)}" y2="${F.Y(Fb)}"/>`+
+  `<line class="f-ans" x1="${xg}" x2="${xg}" y1="${F.Y(Fa)}" y2="${F.Y(Fb)}"/>`+
+  `<text class="f-hi f-st f-num" x="${xg+6}" y="${(F.Y(Fa)+F.Y(Fb))/2+4}">${f(Fb-Fa)}</text>`+
+  `<rect class="f-hi f-res" x="${F.X(a)}" y="${F.Y(0)-3}" width="${F.X(b)-F.X(a)}" height="6"/>`;
+}
+const panel=(ttl,fig,note)=>`<div><div class="f-ttl">${ttl}</div>${fig}<div class="f-side" style="border:0;padding:0;margin-top:4px">${note}</div></div>`;
+const grid=(n,cells,w)=>`<div style="display:grid;grid-template-columns:repeat(${n},${w}px);gap:24px">${cells.join('')}</div>`;
+const xtX=[0,1,2,3].map(v=>[v,String(v)]);
+
+// ---- stepper: bars of X → running sums → staircase F_X
+if(mode=='build'){
+ const W=400,H=230,bw=22,xmin=-1,xmax=4.2;
+ const S=[
+  {t:'Столбики',fill:0,pieces:0,d:`Вероятности значений X из рис. 2.4: ${pX.map(v=>f(v)).join('; ')}.`},
+  {t:'Накопленные суммы',fill:4,pieces:0,ms:900,d:`Над каждым значением x ставим друг на друга все столбики не правее x: P(X ≤ 0) = ${f(cX[0])}, P(X ≤ 1) = ${f(pX[0])} + ${f(pX[1])} = <b>${f(cX[1])}</b>, P(X ≤ 2) = ${f(cX[2])}, P(X ≤ 3) = ${f(cX[3])}.`},
+  {t:'Между значениями',fill:4,pieces:5,ms:500,d:`Между соседними значениями сумма не меняется: при 1 ≤ x &lt; 2 событие {X ≤ x} состоит из тех же исходов, что {X ≤ 1}. Левее 0 сумма равна 0, начиная с 3 — единице. Получаются <b>ступеньки</b>: закрашенная точка — значение в точке скачка, пустая — конец ступеньки слева от неё.`}];
+ let k=0,fill=0,pieces=0,timer=null;window.stepperBusy=false;
+ const $=id=>document.getElementById(id);
+ function fig(){
+  const F=frame({w:W,h:H,xmin,xmax,xt:[[-1,'−1'],...xtX,[4,'4']],yl:''});
+  let s=F.s;const fade=pieces>0?' opacity=".45"':'';
+  pX.forEach((v,i)=>{
+   const x=F.X(i)-bw/2;s+=`<g${fade}>`;
+   if(i<fill){ // stacked column: bars 0..i on top of each other
+    for(let j=0;j<=i;j++){const lo=j?cX[j-1]:0,hi=cX[j];
+     s+=`<rect class="f-a f-given" x="${x}" y="${F.Y(hi)}" width="${bw}" height="${F.Y(lo)-F.Y(hi)}"/><rect class="f-a f-edge" x="${x}" y="${F.Y(hi)}" width="${bw}" height="${F.Y(lo)-F.Y(hi)}"/>`;}
+    s+=`</g><text class="f-sm f-num f-st" x="${F.X(i)}" y="${F.Y(cX[i])-7}" text-anchor="middle">${f(cX[i])}</text>`;
+   }else{
+    s+=`<rect class="f-a f-given" x="${x}" y="${F.Y(v)}" width="${bw}" height="${F.Y(0)-F.Y(v)}"/><rect class="f-a f-edge" x="${x}" y="${F.Y(v)}" width="${bw}" height="${F.Y(0)-F.Y(v)}"/></g>`;
+    s+=`<text class="f-sm f-num" x="${F.X(i)}" y="${F.Y(v)-7}" text-anchor="middle">${f(v)}</text>`;
+   }
+  });
+  if(pieces)s+=stair(F,[0,1,2,3],cX,xmin,xmax,{pieces});
+  return svg(W,H,s);
+ }
+ function draw(){
+  $('fig').innerHTML=fig();
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){
+  clearInterval(timer);window.stepperBusy=false;i=Math.max(0,Math.min(S.length-1,i));
+  const fwd=i==k+1,s=S[i];k=i;
+  const key=s.pieces>pieces?'pieces':s.fill>fill?'fill':null;
+  if(fwd&&s.ms&&key){
+   if(key=='pieces')fill=s.fill;
+   window.stepperBusy=true;
+   const t=timer=setInterval(()=>{if(key=='fill')fill++;else pieces++;draw();
+    if((key=='fill'?fill:pieces)>=s[key]){clearInterval(t);setTimeout(()=>{if(timer===t)window.stepperBusy=false},s.ms)}},s.ms);
+   draw();return;
+  }
+  fill=s.fill;pieces=s.pieces;draw();
+ }
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+
+const xtT=[[0,'0'],[.25,'0,25'],[.5,'0,5'],[.75,'0,75'],[1,'1']];
+
+// ---- F_T: smooth, no jumps
+if(mode=='exp'){
+ const F=frame({w:400,h:220,xmin:-.25,xmax:1.3,xt:xtT,xl:'t, дни'});
+ const t1=.25;
+ let s=F.s+guideTo(F,t1,FT(t1))+`<text class="f-sm f-num" x="${F.X(t1)+6}" y="${F.Y(FT(t1))+14}">${f(FT(t1))}</text>`;
+ s+=`<line class="f-ink f-edge" x1="${F.X(-.25)}" x2="${F.X(0)}" y1="${F.Y(0)}" y2="${F.Y(0)}"/>`+curve(F,FT,0,1.3);
+ root.innerHTML=`<div class="f-g"><div>${svg(400,220,s)}</div><div class="f-side">`+
+ `<b>F<sub>T</sub>(t)</b> — вероятность того, что следующий случай зарегистрируют не позже чем через t дней.<br><br>`+
+ `Через 6 ч (t = 0,25): <b>${f(FT(.25))}</b>. Через сутки: ${f(FT(1))}.<br><br>`+
+ `При t &lt; 0 значение 0: отрицательного времени ожидания не бывает. Скачков нет; к 1 кривая приближается, но не достигает её.</div></div>`;
+}
+
+// ---- interval: P(a < X ≤ b) = F(b) − F(a) on both graphs
+if(mode=='interval'){
+ const w=280,h=200;
+ const A=frame({w,h,xmin:-.8,xmax:3.8,xt:xtX,yl:'',r:40});
+ let a=A.s+stair(A,[0,1,2,3],cX,-.8,3.8)+gap(A,0,2,cX[0],cX[2]);
+ const B=frame({w,h,xmin:-.15,xmax:1.05,xt:xtT.filter(v=>v[0]<1.01),xl:'t, дни',yl:'',r:40});
+ let b=B.s+`<line class="f-ink f-edge" x1="${B.X(-.15)}" x2="${B.X(0)}" y1="${B.Y(0)}" y2="${B.Y(0)}"/>`+curve(B,FT,0,1.05)+gap(B,.25,.5,FT(.25),FT(.5));
+ root.innerHTML=grid(2,[
+  panel('Число заразившихся X',svg(w,h,a),`P(0 &lt; X ≤ 2) = F(2) − F(0) = ${f(cX[2])} − ${f(cX[0])} = <b>${f(cX[2]-cX[0])}</b>`),
+  panel('Время ожидания T, дни',svg(w,h,b),`P(0,25 &lt; T ≤ 0,5) = F(0,5) − F(0,25) ≈ ${f(FT(.5))} − ${f(FT(.25))} = <b>${f(FT(.5)-FT(.25))}</b>`)],w);
+}
+
+// ---- the jump of F_X at 1 and right-continuity
+if(mode=='jump'){
+ const W=400,H=230,F=frame({w:W,h:H,xmin:-.3,xmax:2.5,xt:[[0,'0'],[1,'1'],[2,'2']],yt:[[0,'0'],[cX[0],f(cX[0])],[cX[1],f(cX[1])],[1,'1']],l:44});
+ let s=F.s;
+ const bw=18;s+=`<rect class="f-a f-given" x="${F.X(1)-bw/2}" y="${F.Y(pX[1])}" width="${bw}" height="${F.Y(0)-F.Y(pX[1])}"/><rect class="f-a f-edge" x="${F.X(1)-bw/2}" y="${F.Y(pX[1])}" width="${bw}" height="${F.Y(0)-F.Y(pX[1])}"/>`;
+ s+=`<text class="f-a f-sm f-num" x="${F.X(1)+bw/2+5}" y="${F.Y(pX[1]/2)+4}">${f(pX[1])}</text>`;
+ s+=`<line class="f-guide" x1="${F.l}" x2="${F.X(1)}" y1="${F.Y(cX[0])}" y2="${F.Y(cX[0])}"/><line class="f-guide" x1="${F.l}" x2="${F.X(1)}" y1="${F.Y(cX[1])}" y2="${F.Y(cX[1])}"/>`;
+ s+=stair(F,[0,1,2],cX.slice(0,3),-.3,2.5);
+ s+=`<line class="f-ans" x1="${F.X(1)}" x2="${F.X(1)}" y1="${F.Y(cX[0])-4}" y2="${F.Y(cX[1])+4}"/>`;
+ s+=`<text class="f-hi f-st f-num" x="${F.X(1)-8}" y="${F.Y((cX[0]+cX[1])/2)+4}" text-anchor="end">${f(cX[1]-cX[0])}</text>`;
+ for(const d of [.45,.25,.12])s+=`<circle class="f-ink f-obs" cx="${F.X(1+d)}" cy="${F.Y(cX[1])}" r="2.5"/><circle class="f-ink f-obs" cx="${F.X(1-d)}" cy="${F.Y(cX[0])}" r="2.5"/>`;
+ s+=`<text class="f-sm" x="${F.X(1.12)}" y="${F.Y(cX[1])-9}">← справа</text><text class="f-sm" x="${F.X(.88)}" y="${F.Y(cX[0])-9}" text-anchor="end">слева →</text>`;
+ root.innerHTML=`<div class="f-g"><div>${svg(W,H,s)}</div><div class="f-side">`+
+ `<b>Скачок</b> в точке 1 (красный): ${f(cX[1])} − ${f(cX[0])} = <b>${f(cX[1]-cX[0])}</b> — та же высота, что у столбика P(X = 1) под ним.<br><br>`+
+ `<b>Справа</b> от 1 значения F равны ${f(cX[1])} = F(1): при подходе справа предел равен значению в точке.<br><br>`+
+ `<b>Слева</b> от 1 значения F равны ${f(cX[0])} = P(X &lt; 1), а не F(1).</div></div>`;
+}
+
+// ---- three kinds: only jumps, no jumps, both
+if(mode=='kinds'){
+ const w=184,h=160,c=.25,o={w,h,l:30,r:8,b:28,yt:[[0,'0'],[1,'1']]};
+ const A=frame({...o,xmin:-.8,xmax:3.6,xt:xtX,yl:''});
+ const a=A.s+stair(A,[0,1,2,3],cX,-.8,3.6);
+ const xt2=[[0,'0'],[.25,'0,25'],[.5,'0,5']];
+ const B=frame({...o,xmin:-.1,xmax:.62,xt:xt2,xl:'t',yl:''});
+ const b=B.s+`<line class="f-ink f-edge" x1="${B.X(-.1)}" x2="${B.X(0)}" y1="${B.Y(0)}" y2="${B.Y(0)}"/>`+curve(B,FT,0,.62);
+ const C=frame({...o,xmin:-.1,xmax:.62,xt:xt2,xl:'t',yl:''});
+ let cc=C.s+`<line class="f-ink f-edge" x1="${C.X(-.1)}" x2="${C.X(0)}" y1="${C.Y(0)}" y2="${C.Y(0)}"/>`+curve(C,FT,0,c-1e-9,80);
+ cc+=`<line class="f-ink f-edge" x1="${C.X(c)}" x2="${C.X(.62)}" y1="${C.Y(1)}" y2="${C.Y(1)}"/><line class="f-guide" x1="${C.X(c)}" x2="${C.X(c)}" y1="${C.Y(FT(c))}" y2="${C.Y(1)}"/>`;
+ cc+=`<circle class="f-ink f-edge" style="fill:var(--background)" cx="${C.X(c)}" cy="${C.Y(FT(c))}" r="3.5"/><circle class="f-ink f-obs" cx="${C.X(c)}" cy="${C.Y(1)}" r="3.5"/>`;
+ root.innerHTML=grid(3,[
+  panel('Дискретная',svg(w,h,a),'Число заразившихся X: функция распределения растёт <b>только скачками</b>.'),
+  panel('Непрерывная',svg(w,h,b),'Время ожидания T: <b>скачков нет</b>.'),
+  panel('Ни та, ни другая',svg(w,h,cc),`Время ожидания при наблюдении 0,25 дня: рост до ${f(FT(c))}, затем <b>скачок ${f(1-FT(c))}</b> в точке 0,25.`)],w);
+}
+
+// ---- geometric: the call number K of the first infected contact, p = 0.2
+if(mode=='geom'){
+ const N=12,xs=Array.from({length:N},(_,i)=>i+1),cs=xs.map(n=>1-q**n);
+ const F=frame({w:400,h:220,xmin:0,xmax:N+.7,xt:xs.map(v=>[v,String(v)]),yl:''});
+ let s=F.s+stair(F,xs,cs,0,N+.7);
+ s+=`<circle class="f-ans" cx="${F.X(3)}" cy="${F.Y(cs[2])}" r="7"/><text class="f-hi f-st f-num" x="${F.X(3)-10}" y="${F.Y(cs[2])-10}" text-anchor="end">${f(cs[2])}</text>`;
+ root.innerHTML=`<div class="f-g"><div>${svg(400,220,s)}</div><div class="f-side">`+
+ `Функция распределения номера звонка K с первым заразившимся при p = ${f(p)}; показаны первые ${N} ступенек.<br><br>`+
+ `<b>F(n) = 1 − ${f(q)}ⁿ</b>: ${cs.slice(0,4).map(v=>f(v)).join('; ')}; …; F(${N}) ≈ ${f(cs[N-1])}.<br><br>`+
+ `Красный круг — F(3) = ${f(cs[2])}: заразившийся найден не позже третьего звонка. Ступенек бесконечно много, и ни одна не достигает 1.</div></div>`;
+}
+
+// ---- density: the area under f_T over (0, 0.25] equals the rise of F_T over the same interval
+if(mode=='density'){
+ const w=280,h=210,t1=.25,xt=xtT.filter(v=>v[0]<1.01);
+ const A=frame({w,h,xmin:0,xmax:1.05,ymax:4.4,xt,xl:'t, дни',yl:'',one:false,yt:[[0,'0'],[1,'1'],[2,'2'],[3,'3'],[4,'4']]});
+ let d=`M${A.X(0)} ${A.Y(0)}`;for(let i=0;i<=60;i++){const t=t1*i/60;d+=`L${A.X(t).toFixed(2)} ${A.Y(fT(t)).toFixed(2)}`}d+=`L${A.X(t1)} ${A.Y(0)}Z`;
+ let a=A.s+`<path class="f-hi f-res" d="${d}"/>`+curve(A,fT,0,1.05);
+ a+=`<text class="f-hi f-st f-num" x="${A.X(t1/2)}" y="${A.Y(.8)}" text-anchor="middle">${f(FT(t1))}</text>`;
+ a+=`<text class="f-sm f-num" x="${A.X(0)+8}" y="${A.Y(4)+4}">f(0) = ${f(fT(0))}</text>`;
+ const B=frame({w,h,xmin:0,xmax:1.05,xt,xl:'t, дни',yl:''});
+ let b=B.s+curve(B,FT,0,1.05)+`<line class="f-guide" x1="${B.l}" x2="${B.X(t1)}" y1="${B.Y(FT(t1))}" y2="${B.Y(FT(t1))}"/>`;
+ b+=`<line class="f-ans" x1="${B.X(t1)}" x2="${B.X(t1)}" y1="${B.Y(0)}" y2="${B.Y(FT(t1))}"/><text class="f-hi f-st f-num" x="${B.X(t1)+7}" y="${B.Y(FT(t1)/2)+4}">${f(FT(t1))}</text>`;
+ b+=`<rect class="f-hi f-res" x="${B.X(0)}" y="${B.Y(0)-3}" width="${B.X(t1)-B.X(0)}" height="6"/>`;
+ root.innerHTML=grid(2,[
+  panel('Плотность f<sub>T</sub>',svg(w,h,a),`Площадь под кривой над (0; 0,25] — <b>${f(FT(t1))}</b>. Вся площадь равна 1.`),
+  panel('Функция распределения F<sub>T</sub>',svg(w,h,b),`Прирост от 0 до 0,25: F(0,25) − F(0) = <b>${f(FT(t1))}</b> — та же вероятность.`)],w);
+}
 </script>

@@ -1,0 +1,100 @@
+<!doctype html><meta charset="utf-8">
+<!-- §2 figures: the random variable X «number infected» on the eight outcomes of three contacts (p = 0.2).
+     One file, mode from the iframe's data-mode:
+       map (X as arrows from outcomes to the number line) · event (the event {X = 1} = B) ·
+       ind (indicators X1, X2, X3 and their sum X) · dist (distribution of X, bars to scale).
+     Tiles copy outcomes.html (§1). Style «Роли», kit/fig.css. Every number is computed here from p. -->
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'map';
+const p=.2,q=1-p;
+const f=(x,d=3)=>String(+x.toFixed(d)).replace('.',',');
+// outcomes in the order of §1 (grouped by the number infected); '+' = infected
+const S=['---','+--','-+-','--+','++-','+-+','-++','+++'];
+const O=S.map(s=>{const j=[...s].filter(c=>c=='+').length;return{s,j,w:p**j*q**(3-j)}});
+const pX=[0,1,2,3].map(x=>O.filter(o=>o.j==x).reduce((a,o)=>a+o.w,0));
+const TW=58,TH=40,CW=64,L0=12;           // tile size, pitch, left inset inside Ω
+const tx=i=>L0+i*CW, tcx=i=>tx(i)+TW/2;
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const sub=(s,i,cls='f-m')=>`<tspan class="${cls}">${s}</tspan><tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan><tspan dy="-4"></tspan>`;
+function tile(i,y,{cls=[],fade=false}={}){
+ const o=O[i],x=tx(i);let s=`<g${fade?' opacity=".28"':''}><rect class="f-frame" x="${x}" y="${y}" width="${TW}" height="${TH}" rx="4"/>`;
+ for(const c of cls)s+=`<rect class="${c}" x="${x}" y="${y}" width="${TW}" height="${TH}" rx="4"/>`;
+ [...o.s].forEach((ch,k)=>s+=`<circle class="f-ink ${ch=='+'?'f-obs':'f-edge'}" cx="${x+13+k*16}" cy="${y+12}" r="5"/>`);
+ return s+`<text class="f-sm f-num" x="${x+TW/2}" y="${y+33}" text-anchor="middle">${f(o.w)}</text></g>`;
+}
+const WO=tx(7)+TW+L0;                     // width of the Ω frame
+function omega(y0,h,style){
+ let s=`<rect class="f-frame" x="0" y="${y0}" width="${WO}" height="${h}" rx="10"/><text class="f-m f-up" x="${WO+8}" y="${y0+18}">Ω</text>`;
+ O.forEach((_,i)=>s+=tile(i,y0+12,style(i)));
+ return s;
+}
+const root=document.getElementById('root');
+
+// ---- map and event: Ω on top, the number line below, one arrow per outcome
+if(mode=='map'||mode=='event'){
+ const ev=mode=='event',Y0=0,TY=12,AY=196;     // Ω top, tile top, axis y
+ const x0=tcx(0),x3=tcx(7),px=v=>x0+v*(x3-x0)/3; // to scale: equal spacing of 0..3
+ const on=o=>!ev||o.j==1;
+ let s=omega(Y0,TH+24,i=>ev?(O[i].j==1?{cls:['f-b f-given']}:{fade:true}):{});
+ // arrows: from the bottom of a tile to its value; the head is a small triangle along the arrow
+ O.forEach((o,i)=>{
+  const xa=tcx(i),ya=Y0+TY+TH+12+2,xb=px(o.j),yb=AY-9,a=Math.atan2(yb-ya,xb-xa),hl=8,hw=4;
+  const cls=ev&&o.j==1?'f-b':'f-ink',op=on(o)?'':' opacity=".25"';
+  const ex=xb-Math.cos(a)*hl,ey=yb-Math.sin(a)*hl,nx=-Math.sin(a)*hw,ny=Math.cos(a)*hw;
+  s+=`<g${op}><line class="${cls} f-edge" x1="${xa}" y1="${ya}" x2="${ex}" y2="${ey}"/>`+
+   `<path class="${cls} f-obs" d="M${xb} ${yb}L${ex+nx} ${ey+ny}L${ex-nx} ${ey-ny}Z"/></g>`;
+ });
+ // number line
+ s+=`<line class="f-axis" x1="${x0-34}" y1="${AY}" x2="${x3+34}" y2="${AY}"/><path class="f-ink f-obs" d="M${x3+40} ${AY}l-7 -3.5v7z"/>`;
+ s+=`<text class="f-m f-up" x="${WO+8}" y="${AY+4}">ℝ</text>`;
+ for(let v=0;v<4;v++){const c=ev&&v==1?'f-b':'f-ink';
+  s+=`<circle class="${c} f-obs" cx="${px(v)}" cy="${AY}" r="4"/><text class="f-m f-up f-num${ev&&v==1?' f-b':''}" x="${px(v)}" y="${AY+22}" text-anchor="middle">${v}</text>`;}
+ const side=ev
+  ?`Событие <b>{X = 1}</b> — три исхода, из которых стрелки ведут в 1 (бежевые). Это событие <b style="color:var(--fig-b)">B</b> «заразился ровно один» раздела 1.<br><br>`+
+   `Поэтому P(X = 1) = P(B) = 3 · ${f(O[1].w)} = <b>${f(pX[1])}</b>.`
+  :`Каждому исходу <b>s</b> величина X ставит в соответствие число <b>X(s)</b> — сколько кружков закрашено. Стрелка ведёт от исхода к этому числу на числовой прямой.<br><br>`+
+   `Из каждого исхода выходит ровно одна стрелка, а в одно число может вести несколько.`;
+ root.innerHTML=`<div>${svg(WO+24,AY+30,s)}<div class="f-side" style="margin-top:10px">${side}</div></div>`;
+}
+
+// ---- indicators: X1, X2, X3 under each outcome, their sum X in the last row
+if(mode=='ind'){
+ const LW=36,RH=22,y1=TH+24+22;              // label column, row height, first row baseline
+ let s=`<g transform="translate(${LW},0)">`+omega(0,TH+24,i=>O[i].s[0]=='+'?{cls:['f-a f-given']}:{});
+ const rows=[[1,o=>+(o.s[0]=='+')],[2,o=>+(o.s[1]=='+')],[3,o=>+(o.s[2]=='+')]];
+ rows.forEach(([k,g],r)=>{
+  const y=y1+r*RH;
+  s+=`<text x="-10" y="${y}" text-anchor="end">${sub('X',k)}</text>`;
+  O.forEach((o,i)=>{const v=g(o),blue=k==1&&v;s+=`<text class="f-m f-up f-num${blue?' f-a f-st':''}" x="${tcx(i)}" y="${y}" text-anchor="middle">${v}</text>`});
+ });
+ const ys=y1+3*RH+8;
+ s+=`<line class="f-axis" x1="${tx(0)}" y1="${ys-16}" x2="${tx(7)+TW}" y2="${ys-16}"/>`;
+ s+=`<text class="f-m f-hi" x="-10" y="${ys}" text-anchor="end">X</text>`;
+ O.forEach((o,i)=>s+=`<text class="f-m f-up f-num f-hi f-st" x="${tcx(i)}" y="${ys}" text-anchor="middle">${o.j}</text>`);
+ s+='</g>';
+ const nA=O.filter(o=>o.s[0]=='+');
+ root.innerHTML=`<div>${svg(LW+WO+24,ys+8,s)}<div class="f-side" style="margin-top:10px">`+
+ `<b>X₁</b> равна 1 на четырёх исходах, где первый кружок закрашен (синие, событие <b style="color:var(--fig-a)">A</b>), и 0 на остальных; X₂ и X₃ — то же для второго и третьего контакта.<br><br>`+
+ `В каждом столбце X₁ + X₂ + X₃ — число закрашенных кружков, т. е. <b>X</b> (красная строка). P(X₁ = 1) = ${nA.map(o=>f(o.w)).join(' + ')} = <b>${f(nA.reduce((a,o)=>a+o.w,0))}</b>.</div></div>`;
+}
+
+// ---- distribution of X: bars to scale, the value of each bar = the sum over its outcomes
+if(mode=='dist'){
+ const x0=40,h=160,top=22,H=top+h,bw=40,gap=28,ymax=.6;
+ const bx=v=>x0+gap/2+v*(bw+gap);
+ let s='';
+ for(const t of [0,.2,.4,.6]){const y=H-t/ymax*h;s+=`<line class="f-guide" x1="${x0}" x2="${x0+4*(bw+gap)}" y1="${y}" y2="${y}"/><text class="f-sm f-num" x="${x0-6}" y="${y+4}" text-anchor="end">${f(t,1)}</text>`;}
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+4*(bw+gap)}" y1="${H}" y2="${H}"/>`;
+ pX.forEach((v,x)=>{const bh=v/ymax*h;
+  s+=`<rect class="f-a f-given" x="${bx(x)}" y="${H-bh}" width="${bw}" height="${bh}"/><rect class="f-a f-edge" x="${bx(x)}" y="${H-bh}" width="${bw}" height="${bh}"/>`;
+  s+=`<text class="f-sm f-num" x="${bx(x)+bw/2}" y="${H-bh-6}" text-anchor="middle">${f(v)}</text>`;
+  s+=`<text class="f-m f-up f-num" x="${bx(x)+bw/2}" y="${H+18}" text-anchor="middle">${x}</text>`;});
+ s+=`<text class="f-m" x="${x0-6}" y="${H+18}" text-anchor="end">x</text>`;
+ const terms=x=>{const os=O.filter(o=>o.j==x);return os.length>1?`${os.length} · ${f(os[0].w)} = `:''};
+ root.innerHTML=`<div class="f-g"><div>${svg(x0+4*(bw+gap)+8,H+28,s)}</div><div class="f-side">`+
+ `Высота столбика над x — <b>P(X = x)</b>, в масштабе: сумма вероятностей исходов, из которых стрелки рис. 2.1 ведут в x.<br><br>`+
+ [0,1,2,3].map(x=>`P(X = ${x}) = ${terms(x)}${f(pX[x])}`).join('<br>')+
+ `<br><br>Сумма высот: <b>${f(pX.reduce((a,b)=>a+b,0))}</b>.</div></div>`;
+}
+</script>

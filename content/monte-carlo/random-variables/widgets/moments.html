@@ -1,26 +1,154 @@
-<style>
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;font-family:var(--font-sans);align-items:start}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg text.k{fill:var(--foreground);font-weight:600}
-.ax{stroke:var(--border)}
-.b1{fill:var(--chart-1)}
-.fu{fill:var(--warning)}
-.cb{fill:color-mix(in srgb,var(--chart-3) 30%,transparent);stroke:var(--chart-3)}
-.side{font-size:13px;line-height:1.55;color:var(--muted-foreground);border-left:2px solid var(--border);padding-left:14px}
-.side b{color:var(--foreground)}
-.t{font-size:14px;font-weight:600;color:var(--foreground);margin:0 0 6px}
-</style>
-<div class="g"><div><div class="t">f<sub>X</sub>(x), ожидание и вклады в дисперсию</div><svg id="s"></svg></div><div class="side" id="n"></div></div>
+<!doctype html><meta charset="utf-8">
+<!-- §5 figures: expectation and variance on the running examples of chapter 1. One file, mode from the iframe's data-mode:
+       mean   — pmf of X (number infected of three contacts, p = 0.2), ▲ at E(X): the balance point of the bars;
+       exp    — density of the waiting time T (4 cases a day), half of the area, ▲ at E(T); axis in days and hours;
+       lotus  — E(Y) for Y = 1{X ≥ 1} two ways: through the pmf of Y and over the values of X;
+       spread — X and 3·X1 have the same mean; contributions (x − μ)² f(x) under the bars sum to the variance;
+       best   — E((X − b)²) as a function of the number b: a parabola with its minimum Var(X) at b = E(X).
+     Bars and areas to scale. Style «Роли», kit/fig.css. Every number is computed here from p and the rate. -->
+<div id="root"></div>
 <script>
-const p=0.2,pm=[0,1,2,3].map(k=>[1,3,3,1][k]*p**k*(1-p)**(3-k));
-const mu=pm.reduce((a,q,k)=>a+k*q,0),con=pm.map((q,k)=>(k-mu)**2*q),v=con.reduce((a,b)=>a+b,0);
-const fm=(x,d=3)=>x.toFixed(d).replace('.',',');
-const W=320,H=250,L=60,R=14,X=x=>L+(W-L-R)*(x+0.4)/3.8,Y=y=>130-110*y/0.55;
-let s=`<line class="ax" x1="${L}" y1="${Y(0)}" x2="${W-R}" y2="${Y(0)}"/>`;
-pm.forEach((q,k)=>{s+=`<rect class="b1" x="${X(k)-12}" y="${Y(q)}" width="24" height="${Y(0)-Y(q)}"/><text x="${X(k)}" y="${Y(q)-4}" text-anchor="middle">${fm(q)}</text><text x="${X(k)}" y="${Y(0)+14}" text-anchor="middle" class="k">${k}</text>`});
-s+=`<path class="fu" d="M${X(mu)} ${Y(0)+18}l-7 12h14z"/><text x="${X(mu)}" y="${Y(0)+42}" text-anchor="middle" class="k" style="fill:var(--warning)">E(X) = ${fm(mu,1)}</text>`;
-s+=`<text x="${L-8}" y="${Y(0)+14}" text-anchor="end">x</text><text x="${L-8}" y="${Y(0)+42+28}" text-anchor="end">(x−μ)²f</text>`;
-const cy=Y(0)+60,cm=0.2;con.forEach((c,k)=>{const h=40*c/cm;s+=`<rect class="cb" x="${X(k)-12}" y="${cy+40-h}" width="24" height="${h}"/><text x="${X(k)}" y="${cy+54}" text-anchor="middle">${fm(c)}</text>`});
-const e=document.getElementById('s');e.setAttribute('viewBox',`0 0 ${W} ${H}`);e.setAttribute('width',W);e.setAttribute('height',H);e.innerHTML=s;
-document.getElementById('n').innerHTML=`<b>Ожидание</b>: Σ x·f(x) = ${fm(mu,1)} — значения, взвешенные по их вероятностям (▲).<br><br><b>Дисперсия</b>: сумма нижних вкладов ${con.map(c=>fm(c)).join(' + ')} = <b>${fm(v,2)}</b>.<br><br>Самый маленький столбик (x = 3) даёт заметный вклад: он далеко от среднего, а отклонение входит в квадрате.`;
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'mean';
+const p=.2,q=1-p,lam=4;
+const f=(x,d=3)=>String(+x.toFixed(d)).replace('.',',').replace('-','−');
+const C=(n,k)=>{let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r};
+const xs=[0,1,2,3],fX=xs.map(k=>C(3,k)*p**k*q**(3-k));
+const E=(v,w)=>v.reduce((a,x,i)=>a+x*w[i],0);
+const mu=E(xs,fX),EX2=E(xs.map(x=>x*x),fX),VX=EX2-mu*mu;
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const sub=(s,i)=>`${s}<tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan><tspan dy="-4"></tspan>`;
+const m=s=>`<tspan class="f-m">${s}</tspan>`;
+const tri=(x,y)=>`<path class="f-ink f-obs" d="M${x} ${y} l-6 10 h12 z"/>`;
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+const root=document.getElementById('root');
+
+// bars of a pmf over the value axis; pos(x) maps a value to pixels
+function bars({vals,probs,pos,base,h,ymax,bw,cls=()=>'f-a',fade=()=>false,lab=true,ticks=[]}){
+ let s='';
+ const xa=pos(vals[0])-bw/2-10,xb=pos(vals[vals.length-1])+bw/2+10;
+ for(const t of ticks){const y=base-t/ymax*h;s+=`<line class="f-guide" x1="${xa}" x2="${xb}" y1="${y}" y2="${y}"/>`;}
+ s+=`<line class="f-axis" x1="${xa}" x2="${xb}" y1="${base}" y2="${base}"/>`;
+ vals.forEach((x,i)=>{
+  const v=probs[i],bh=v/ymax*h,X=pos(x)-bw/2,o=fade(x)?' opacity=".3"':'';
+  s+=`<g${o}><rect class="${cls(x)} f-given" x="${X}" y="${base-bh}" width="${bw}" height="${bh}"/>`;
+  s+=`<rect class="${cls(x)} f-edge" x="${X}" y="${base-bh}" width="${bw}" height="${bh}"/>`;
+  if(lab)s+=`<text class="f-sm f-num" x="${pos(x)}" y="${base-bh-6}" text-anchor="middle">${f(v)}</text>`;
+  s+=`<text class="f-m f-up f-num" x="${pos(x)}" y="${base+17}" text-anchor="middle">${x}</text></g>`;
+ });
+ return s;
+}
+
+// ---- Рис. 5.1: pmf of X, ▲ at the balance point
+if(mode=='mean'){
+ const x0=44,pitch=68,bw=40,base=176,h=150,ymax=.6,pos=x=>x0+bw/2+x*pitch;
+ let s=bars({vals:xs,probs:fX,pos,base,h,ymax,bw,ticks:[.2,.4]});
+ [.2,.4].forEach(t=>s+=`<text class="f-sm f-num" x="${x0-16}" y="${base-t/ymax*h+4}" text-anchor="end">${f(t,1)}</text>`);
+ s+=`<text class="f-m" x="${x0-14}" y="${base+17}" text-anchor="end">x</text>`;
+ s+=tri(pos(mu),base+26)+`<text class="f-lb" x="${pos(mu)}" y="${base+52}" text-anchor="middle">${m('E')}(${m('X')}) = ${f(mu,2)}</text>`;
+ const W=pos(3)+bw/2+12,N=1000,cnt=fX.map(v=>Math.round(N*v)),tot=E(xs,cnt);
+ root.innerHTML=side(svg(W,base+60,s),
+  `Высота столбика над <b>x</b> — вероятность f<sub>X</sub>(x), высоты в масштабе.<br><br>`+
+  `<b>Из ${N} испытаний</b> 0 заразившихся будет примерно в ${cnt[0]}, 1 — в ${cnt[1]}, 2 — в ${cnt[2]}, 3 — в ${cnt[3]}. `+
+  `Всего заразившихся: ${xs.map((x,i)=>`${x}·${cnt[i]}`).join(' + ')} = ${tot}, в среднем <b>${f(tot/N,2)}</b> на испытание.<br><br>`+
+  `<b>▲ — точка равновесия:</b> если столбики — грузы на невесомой линейке, линейка уравновешивается на опоре в точке ${f(mu,2)}.`);
+}
+
+// ---- Рис. 5.2: density of T, half of the area, ▲ at E(T); axis in days and hours
+if(mode=='exp'){
+ const x0=52,W0=330,tmax=1.25,base=150,h=128,ymax=4,px=t=>x0+t/tmax*W0,py=y=>base-y/ymax*h;
+ const dens=t=>lam*Math.exp(-lam*t),med=Math.log(2)/lam,ET=1/lam;
+ const path=(a,b)=>{let d='';for(let i=0;i<=200;i++){const t=a+(b-a)*i/200;d+=(i?'L':'M')+px(t).toFixed(1)+' '+py(dens(t)).toFixed(1)}return d};
+ let s='';
+ [1,2,3,4].forEach(y=>s+=`<line class="f-guide" x1="${x0}" x2="${px(tmax)}" y1="${py(y)}" y2="${py(y)}"/><text class="f-sm f-num" x="${x0-8}" y="${py(y)+4}" text-anchor="end">${y}</text>`);
+ s+=`<path class="f-a f-given" d="${path(0,med)}L${px(med)} ${base}L${px(0)} ${base}Z"/>`;
+ s+=`<path class="f-a f-edge" d="${path(0,tmax)}"/>`;
+ s+=`<line class="f-axis" x1="${x0}" x2="${px(tmax)}" y1="${base}" y2="${base}"/>`;
+ s+=`<line class="f-guide" x1="${px(med)}" x2="${px(med)}" y1="${py(dens(med))}" y2="${base}"/>`;
+ s+=`<text class="f-st f-num" x="${px(med)/2+x0/2}" y="${base-14}" text-anchor="middle">${f(1-Math.exp(-lam*med),1)}</text>`;
+ s+=`<text class="f-st f-num" x="${px(.42)}" y="${base-14}" text-anchor="middle">${f(Math.exp(-lam*med),1)}</text>`;
+ s+=`<text class="f-sm f-num" x="${px(med)+4}" y="${py(dens(med))-6}">${f(med)}</text>`;
+ const days=[0,.25,.5,.75,1,1.25];
+ days.forEach(t=>s+=`<line class="f-axis" x1="${px(t)}" x2="${px(t)}" y1="${base}" y2="${base+4}"/><text class="f-sm f-num" x="${px(t)}" y="${base+17}" text-anchor="middle">${f(t,2)}</text><text class="f-sm f-num" x="${px(t)}" y="${base+33}" text-anchor="middle">${f(24*t,0)}</text>`);
+ s+=`<text class="f-lb" x="${x0-8}" y="${base+17}" text-anchor="end">дни</text><text class="f-lb" x="${x0-8}" y="${base+33}" text-anchor="end">часы</text>`;
+ s+=`<text class="f-m" x="${x0-8}" y="${py(4)-12}" text-anchor="end">${sub('f','T')}</text>`;
+ s+=tri(px(ET),base+40)+`<text class="f-lb" x="${px(ET)+12}" y="${base+50}">${m('E')}(${m('T')}) = ${f(ET,2)} дня = ${f(24*ET,0)} ч</text>`;
+ root.innerHTML=side(svg(px(tmax)+14,base+60,s),
+  `Кривая — плотность f<sub>T</sub>(t) = 4e<sup>−4t</sup>; площадь под ней на отрезке — вероятность попасть в этот отрезок.<br><br>`+
+  `<b>Синяя часть</b> левее ${f(med)} дня (${f(24*med,1)} ч) — половина площади: половина ожиданий короче ${f(24*med,1)} ч.<br><br>`+
+  `<b>▲ — точка равновесия площади:</b> ${f(ET,2)} дня, т. е. ${f(24*ET,0)} ч. Она правее ${f(med)}: редкие длинные ожидания справа далеко от нуля и перевешивают.`);
+}
+
+// ---- Рис. 5.3: E(Y), Y = 1{X ≥ 1}, two ways
+if(mode=='lotus'){
+ const g=x=>x>=1?1:0,fY=[fX[0],fX[1]+fX[2]+fX[3]],EY=E([0,1],fY),EgX=E(xs.map(g),fX);
+ const base=150,h=120,ymax=.6,bw=32;
+ // left: pmf of Y, the bar y = 1 stacked from x = 1, 2, 3
+ const posL=y=>48+y*96;
+ let L=bars({vals:[0,1],probs:fY,pos:posL,base,h,ymax,bw,lab:false});
+ let acc=0;[1,2,3].forEach(x=>{const y0=base-acc/ymax*h,hh=fX[x]/ymax*h;acc+=fX[x];if(hh>=1)L+=`<line class="f-a f-edge" x1="${posL(1)-bw/2}" x2="${posL(1)+bw/2}" y1="${y0-hh}" y2="${y0-hh}"/>`;});
+ L+=`<text class="f-sm f-num" x="${posL(0)}" y="${base-fY[0]/ymax*h-6}" text-anchor="middle">${f(fY[0])}</text>`;
+ L+=`<rect class="f-ans" x="${posL(1)-bw/2-2}" y="${base-fY[1]/ymax*h-2}" width="${bw+4}" height="${fY[1]/ymax*h+4}"/>`;
+ L+=`<text class="f-sm f-num f-hi" x="${posL(1)}" y="${base-fY[1]/ymax*h-8}" text-anchor="middle">${f(fY[1])}</text>`;
+ L+=`<text class="f-sm" x="${posL(1)+bw/2+6}" y="${base-fY[1]/ymax*h+22}">из x = 1, 2, 3</text>`;
+ L+=`<text class="f-m" x="${posL(0)-bw/2-8}" y="${base+17}" text-anchor="end">y</text>`;
+ // right: pmf of X with g(x) under the bars
+ const posR=x=>44+x*58;
+ let R=bars({vals:xs,probs:fX,pos:posR,base,h,ymax,bw,cls:x=>g(x)?'f-a':'f-ink',fade:x=>!g(x)});
+ R+=`<text class="f-m" x="${posR(0)-bw/2-8}" y="${base+17}" text-anchor="end">x</text>`;
+ R+=`<text class="f-m" x="${posR(0)-bw/2-8}" y="${base+37}" text-anchor="end">g</text>`;
+ xs.forEach(x=>R+=`<text class="f-m f-up f-num${g(x)?' f-a':''}" x="${posR(x)}" y="${base+37}" text-anchor="middle">${g(x)}</text>`);
+ const panel=(t,body,w,note)=>`<div><div class="f-ttl">${t}</div>${svg(w,base+46,body)}<div class="f-side" style="border:0;padding:0;margin-top:4px">${note}</div></div>`;
+ root.innerHTML=`<div style="display:grid;grid-template-columns:250px 260px;gap:32px">`+
+  panel('По распределению Y',L,250,`Столбик <i>y</i> = 1 сложен из столбиков x = 1, 2, 3.<br>E(Y) = 0 · ${f(fY[0])} + 1 · ${f(fY[1])} = <b style="color:var(--fig-hi)">${f(EY)}</b>`)+
+  panel('По значениям X',R,260,`Под столбиком — g(x) = 𝟙{x ≥ 1}.<br>Σ g(x) f<sub>X</sub>(x) = ${xs.map(x=>`${g(x)} · ${f(fX[x])}`).join(' + ')} = <b style="color:var(--fig-hi)">${f(EgX)}</b>`)+
+  `</div>`;
+}
+
+// ---- Рис. 5.4: X and 3·X1, same mean, different spread; contributions (x − μ)² f(x) under the bars
+if(mode=='spread'){
+ const P=[{t:'X: число заразившихся',vals:xs,probs:fX},{t:'3X₁: первый контакт × 3',vals:[0,3],probs:[q,p]}];
+ P.forEach(o=>{o.mu=E(o.vals,o.probs);o.con=o.vals.map((x,i)=>(x-o.mu)**2*o.probs[i]);o.v=o.con.reduce((a,b)=>a+b,0)});
+ const cmax=Math.max(...P.flatMap(o=>o.con));
+ const base=118,h=96,ymax=.8,bw=30,pos=x=>46+x*58,cb=base+70,ch=72;
+ const panel=o=>{
+  let s=bars({vals:xs,probs:xs.map(x=>{const i=o.vals.indexOf(x);return i<0?0:o.probs[i]}),pos,base,h,ymax,bw,
+   fade:x=>!o.vals.includes(x),lab:true});
+  s+=`<text class="f-m" x="${pos(0)-bw/2-8}" y="${base+17}" text-anchor="end">x</text>`;
+  s+=tri(pos(o.mu),base+24)+`<text class="f-lb" x="${pos(o.mu)+10}" y="${base+34}">${m('μ')} = ${f(o.mu,2)}</text>`;
+  s+=`<line class="f-axis" x1="${pos(0)-bw/2-10}" x2="${pos(3)+bw/2+10}" y1="${cb}" y2="${cb}"/>`;
+  o.vals.forEach((x,i)=>{const hh=o.con[i]/cmax*ch;
+   s+=`<rect class="f-hi f-res" x="${pos(x)-bw/2}" y="${cb}" width="${bw}" height="${hh}"/>`;
+   s+=`<text class="f-sm f-num f-hi" x="${pos(x)}" y="${cb+hh+13}" text-anchor="middle">${f(o.con[i],4)}</text>`;});
+  return `<div><div class="f-ttl">${o.t}</div>${svg(pos(3)+bw+6,cb+ch+20,s)}`+
+   `<div class="f-side" style="border:0;padding:0;margin-top:2px">Сумма красных вкладов: ${o.con.map(c=>f(c,4)).join(' + ')} = <b style="color:var(--fig-hi)">${f(o.v,2)}</b></div></div>`;
+ };
+ root.innerHTML=`<div style="display:grid;grid-template-columns:repeat(2,250px);gap:36px">${P.map(panel).join('')}</div>`;
+}
+
+// ---- Рис. 5.5: E((X − b)²) as a function of b
+if(mode=='best'){
+ const x0=48,W0=300,b0=-.4,b1=1.6,base=176,h=150,ymax=1.6,px=b=>x0+(b-b0)/(b1-b0)*W0,py=y=>base-y/ymax*h;
+ const mse=b=>E(xs.map(x=>(x-b)**2),fX);
+ let s='';
+ [.4,.8,1.2,1.6].forEach(y=>s+=`<line class="f-guide" x1="${x0}" x2="${px(b1)}" y1="${py(y)}" y2="${py(y)}"/><text class="f-sm f-num" x="${x0-8}" y="${py(y)+4}" text-anchor="end">${f(y,1)}</text>`);
+ s+=`<line class="f-axis" x1="${x0}" x2="${px(b1)}" y1="${base}" y2="${base}"/>`;
+ [-.4,0,.4,.8,1.2,1.6].forEach(b=>s+=`<line class="f-axis" x1="${px(b)}" x2="${px(b)}" y1="${base}" y2="${base+4}"/><text class="f-sm f-num" x="${px(b)}" y="${base+17}" text-anchor="middle">${f(b,1)}</text>`);
+ s+=`<text class="f-m" x="${px(b1)+8}" y="${base+5}">b</text>`;
+ const bq=1,vq=mse(bq);
+ s+=`<rect class="f-a f-given" x="${px(bq)-7}" y="${py(VX)}" width="14" height="${base-py(VX)}"/>`;
+ s+=`<rect class="f-b f-obs" x="${px(bq)-7}" y="${py(vq)}" width="14" height="${py(VX)-py(vq)}"/>`;
+ s+=`<text class="f-sm f-num" x="${px(bq)+12}" y="${(py(VX)+base)/2+4}">${f(VX,2)}</text>`;
+ s+=`<text class="f-sm f-num" x="${px(bq)+12}" y="${(py(vq)+py(VX))/2+4}">+ ${f((bq-mu)**2,2)}</text>`;
+ let d='';for(let i=0;i<=200;i++){const b=b0+(b1-b0)*i/200;d+=(i?'L':'M')+px(b).toFixed(1)+' '+py(mse(b)).toFixed(1)}
+ s+=`<path class="f-ink f-edge" d="${d}"/>`;
+ s+=`<line class="f-guide" x1="${x0}" x2="${px(b1)}" y1="${py(VX)}" y2="${py(VX)}"/>`;
+ s+=`<circle class="f-ink f-obs" cx="${px(0)}" cy="${py(mse(0))}" r="3.5"/><text class="f-sm f-num" x="${px(0)+8}" y="${py(mse(0))-4}">${f(mse(0),2)}</text>`;
+ s+=`<line class="f-guide" x1="${px(mu)}" x2="${px(mu)}" y1="${py(VX)}" y2="${base}"/>`;
+ s+=`<circle class="f-ans" cx="${px(mu)}" cy="${py(VX)}" r="5"/><circle class="f-hi f-obs" cx="${px(mu)}" cy="${py(VX)}" r="2.5"/>`;
+ s+=tri(px(mu),base+24)+`<text class="f-lb" x="${px(mu)}" y="${base+48}" text-anchor="middle">${m('E')}(${m('X')}) = ${f(mu,2)}</text>`;
+ root.innerHTML=side(svg(px(b1)+18,base+56,s),
+  `Точка кривой над <b>b</b> — средний квадрат ошибки E((X − b)²), если заменить X числом b.<br><br>`+
+  `<b style="color:var(--fig-hi)">Минимум</b> — при b = E(X) = ${f(mu,2)}; он равен Var(X) = ${f(VX,2)} (пунктир).<br><br>`+
+  `При b = ${bq}: ${f(VX,2)} + (${bq} − ${f(mu,2)})² = <b>${f(vq,2)}</b> — синяя и бежевая части столбика.<br>При b = 0: ${f(mse(0),2)} = E(X²).`);
+}
 </script>

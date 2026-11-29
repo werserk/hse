@@ -1,0 +1,271 @@
+<!doctype html><meta charset="utf-8">
+<!-- §4 figures: transformations of random variables. One file, mode from the iframe's data-mode:
+       merge    (4.1) discrete: bars of X (three contacts, p = 0.2) merge into the bars of Y = 1{X ≥ 1}
+       uniform  (4.2) U(0,1): density with an area and the CDF with the same rise
+       strip    (4.3) monotone g(u) = −ln(u)/4: two strips of U go to two strips of Y; areas to scale
+       normal   (4.4) the standard normal density with P(−1 < Z ≤ 1)
+       branches (4.5) Y = Z²: two strips of Z go to one strip of Y; f_Y stacked from the two branches
+       inverse  (4.6) continuous inverse CDF: u = 0.5 → t on the graph of F_T (4 cases a day)
+       stair    (4.7) discrete generalised inverse: u = 0.95 → x = 2 on the staircase of F_X
+       scale    (4.8) T in days and Y = 24T in hours: the same curve with rescaled axes
+     Every number is computed here from the data. Style «Роли», kit/fig.css. -->
+<style>
+.row{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-start}
+.pn .f-side{border:0;padding:0;margin:6px 0 0}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'merge';
+const root=document.getElementById('root');
+const f=(x,d=3)=>String(+x.toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const P=pts=>'M'+pts.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L');
+const sample=(fn,a,b,n=240)=>Array.from({length:n+1},(_,i)=>{const x=a+(b-a)*i/n;return [x,fn(x)]});
+const tx=(s,x,y,cls='f-lb',a='middle')=>`<text class="${cls}" x="${x}" y="${y}" text-anchor="${a}">${s}</text>`;
+const sub=(s,i)=>`${s}<tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan><tspan dy="-4"></tspan>`;
+const line=(x1,y1,x2,y2,cls='f-axis')=>`<line class="${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+const arrowDown=(x,y)=>`<path class="f-ink f-obs" d="M${x-4} ${y-7}L${x+4} ${y-7}L${x} ${y}Z"/>`;
+const arrowRight=(x,y)=>`<path class="f-ink f-obs" d="M${x-7} ${y-4}L${x-7} ${y+4}L${x} ${y}Z"/>`;
+const side=(fig,text)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${text}</div></div>`;
+
+// data of the running examples
+const p=.2,q=1-p,C=[1,3,3,1];
+const pmf=[0,1,2,3].map(k=>C[k]*p**k*q**(3-k));
+const cdf=pmf.map((_,k)=>pmf.slice(0,k+1).reduce((a,b)=>a+b,0));
+const lam=4;                                   // cases per day
+const FT=t=>t<0?0:1-Math.exp(-lam*t), fT=t=>t<0?0:lam*Math.exp(-lam*t);
+const phi=z=>Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);
+const erf=x=>{const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))};
+const Phi=z=>.5*(1+erf(z/Math.SQRT2));
+
+// ---------- 4.1 discrete: bars merge
+if(mode=='merge'){
+ const x0=40,H=176,h=150,ymax=.6,bw=34,gap=14,Y=v=>H-v/ymax*h;
+ const grid=(n)=>{let s='';for(const t of [0,.2,.4]){s+=line(x0,Y(t),x0+n*(bw+gap),Y(t),'f-guide')+tx(f(t,1),x0-6,Y(t)+4,'f-sm f-num','end')}return s+line(x0,H,x0+n*(bw+gap),H)};
+ const bar=(x,y0,v,cls)=>`<rect class="${cls} f-given" x="${x}" y="${Y(v+y0)}" width="${bw}" height="${(v)/ymax*h}"/><rect class="${cls} f-edge" x="${x}" y="${Y(v+y0)}" width="${bw}" height="${v/ymax*h}"/>`;
+ // panel X
+ let a=grid(4);
+ pmf.forEach((v,k)=>{const x=x0+k*(bw+gap)+gap/2;a+=bar(x,0,v,k?'f-a':'f-ink');
+  a+=tx(f(v),x+bw/2,Y(v)-6,'f-sm f-num')+tx(k,x+bw/2,H+16,'f-m f-up f-num')});
+ a+=tx('x',x0-6,H+16,'f-m','end');
+ // panel Y
+ let b=grid(2);const xb=k=>x0+k*(bw+gap)+gap/2;
+ b+=bar(xb(0),0,pmf[0],'f-ink')+tx(f(pmf[0]),xb(0)+bw/2,Y(pmf[0])-6,'f-sm f-num');
+ let acc=0;const labs=[];
+ for(let k=1;k<=3;k++){b+=bar(xb(1),acc,pmf[k],'f-a');labs.push([k,Y(acc+pmf[k]/2)]);acc+=pmf[k]}
+ b+=`<rect class="f-ans" x="${xb(1)-1}" y="${Y(acc)-1}" width="${bw+2}" height="${acc/ymax*h+2}"/>`;
+ b+=tx(f(acc),xb(1)+bw/2,Y(acc)-8,'f-hi f-st f-num');
+ // labels «из x = k» right of the stack, kept 13 px apart
+ let last=1e9;labs.forEach(([k,y])=>{const yy=Math.min(y+4,last-13);last=yy;
+  b+=line(xb(1)+bw+2,y,xb(1)+bw+8,yy-4,'f-guide')+tx(`из x = ${k}`,xb(1)+bw+10,yy,'f-sm','start')});
+ [0,1].forEach(k=>b+=tx(k,xb(k)+bw/2,H+16,'f-m f-up f-num'));
+ b+=tx('y',x0-6,H+16,'f-m','end');
+ const W1=x0+4*(bw+gap)+6,W2=x0+2*(bw+gap)+64;
+ root.innerHTML=side(`<div class="row"><div><div class="f-ttl">X — число заразившихся</div>${svg(W1,H+24,a)}</div>`+
+  `<div><div class="f-ttl">Y = g(X) — заразился хотя бы один</div>${svg(W2,H+24,b)}</div></div>`,
+  `<b>g</b> переводит 0 в 0, а 1, 2 и 3 — в 1.<br><br>Синие столбики — значения X, которые g переводит в 1. В Y они складываются в один столбик:<br>`+
+  `${f(pmf[1])} + ${f(pmf[2])} + ${f(pmf[3])} = <b>${f(acc)}</b>.`);
+}
+
+// ---------- 4.2 uniform U(0,1)
+if(mode=='uniform'){
+ const a=.2,b=.5,x0=30,S=140,lo=-.25,hi=1.25,X=u=>x0+(u-lo)*S,top=14;
+ const W=x0+(hi-lo)*S+16;
+ function frame(H,h,ymax,ticks){let s='';for(const t of ticks)s+=line(X(lo),H-t/ymax*h,X(hi),H-t/ymax*h,'f-guide')+tx(f(t,1),x0-6,H-t/ymax*h+4,'f-sm f-num','end');
+  s+=line(X(lo),H,X(hi),H);for(const t of [0,a,b,1])s+=tx(f(t,1),X(t),H+16,'f-sm f-num');return s+tx('u',X(hi),H+16,'f-m','end')}
+ // density
+ const H=top+110,h=90,ymax=1.2,Yd=v=>H-v/ymax*h;
+ let d=frame(H,h,ymax,[0,1]);
+ d+=`<rect class="f-a f-given" x="${X(0)}" y="${Yd(1)}" width="${S}" height="${Yd(0)-Yd(1)}"/>`;
+ d+=`<rect class="f-hi f-res" x="${X(a)}" y="${Yd(1)}" width="${(b-a)*S}" height="${Yd(0)-Yd(1)}"/>`;
+ d+=`<path class="f-a f-edge" d="M${X(lo)} ${Yd(0)}H${X(0)}V${Yd(1)}H${X(1)}V${Yd(0)}H${X(hi)}"/>`;
+ d+=tx(f(b-a,1),X((a+b)/2),Yd(.5)+4,'f-st f-num f-hi');
+ // CDF
+ const Yc=v=>H-v/ymax*h;
+ let c=frame(H,h,ymax,[0,.2,.5,1]);
+ c+=`<path class="f-a f-edge" d="M${X(lo)} ${Yc(0)}H${X(0)}L${X(1)} ${Yc(1)}H${X(hi)}"/>`;
+ c+=line(X(a),Yc(0),X(a),Yc(a),'f-guide')+line(X(b),Yc(0),X(b),Yc(b),'f-guide')+line(X(a),Yc(a),X(b),Yc(a),'f-guide');
+ c+=`<line class="f-hi f-ans" x1="${X(b)}" y1="${Yc(a)}" x2="${X(b)}" y2="${Yc(b)}"/>`;
+ c+=tx(f(b-a,1),X(b)+8,Yc((a+b)/2)+4,'f-st f-num f-hi','start');
+ root.innerHTML=side(`<div class="row"><div class="pn"><div class="f-ttl">плотность</div>${svg(W,H+24,d)}</div>`+
+  `<div class="pn"><div class="f-ttl">функция распределения</div>${svg(W,H+24,c)}</div></div>`,
+  `Плотность равна <b>1</b> на (0, 1) и 0 вне его.<br><br>Площадь над (${f(a,1)}; ${f(b,1)}] — длина интервала, умноженная на высоту 1: <b>${f(b-a,1)}</b>.<br><br>`+
+  `Функция распределения F(u) = u на [0, 1] поднимается на том же интервале на <b>${f(b-a,1)}</b>.`);
+}
+
+// ---------- 4.3 monotone transform: strips, areas to scale
+if(mode=='strip'){
+ const g=u=>-Math.log(u)/lam, fY=fT;
+ const PW=128,gx0=24+PW,GW=200,gy0=22,GH=200,ymax=.8;
+ const Su=GW,Sy=GH/ymax,Sfu=40,Sfy=Su*Sfu/Sy;     // equal probability ⇒ equal area in px²
+ const X=u=>gx0+u*Su,Y=y=>gy0+GH-y*Sy;
+ const by=gy0+GH+26+Sfu+6, Yu=v=>by-v*Sfu;      // baseline of the f_U panel
+ const strips=[[.1,.2,'f-a'],[.6,.7,'f-b']];
+ let s='';
+ // graph frame and ticks
+ s+=line(gx0,gy0,gx0,gy0+GH)+line(gx0,gy0+GH,gx0+GW,gy0+GH);
+ for(const t of [0,.2,.4,.6,.8])s+=line(gx0+GW,Y(t),gx0+GW+4,Y(t))+tx(f(t,1),gx0+GW+8,Y(t)+4,'f-sm f-num','start');
+ s+=line(gx0+GW,gy0,gx0+GW,gy0+GH,'f-frame');
+ for(const t of [0,.5,1])s+=tx(f(t,1),X(t),gy0+GH+14,'f-sm f-num');
+ s+=tx('y',gx0+GW+8,gy0-8,'f-m','start');
+ // strips: guides, f_U strip, f_Y strip
+ for(const [u1,u2,cls] of strips){
+  const y1=g(u2),y2=g(u1);
+  for(const u of [u1,u2])s+=line(X(u),Yu(1),X(u),Y(g(u)),'f-guide')+line(X(u),Y(g(u)),gx0,Y(g(u)),'f-guide');
+  s+=`<rect class="${cls} f-given" x="${X(u1)}" y="${Yu(1)}" width="${(u2-u1)*Su}" height="${Sfu}"/>`;
+  const pts=sample(y=>fY(y),y1,y2,40).map(([y,v])=>[gx0-v*Sfy,Y(y)]);
+  s+=`<path class="${cls} f-res" d="${P([[gx0,Y(y1)],...pts,[gx0,Y(y2)]])}Z"/>`;
+ }
+ // curve g, densities
+ const cv=sample(u=>g(u),Math.exp(-lam*ymax),1,200).map(([u,y])=>[X(u),Y(y)]);
+ s+=`<path class="f-ink f-edge" d="${P(cv)}"/>`;
+ s+=tx('y = g(u)',X(.42),Y(g(.42))-8,'f-lb','start');
+ s+=line(X(0),by,X(1),by)+`<path class="f-a f-edge" d="M${X(0)} ${by}V${Yu(1)}H${X(1)}V${by}"/>`;
+ s+=tx('u',X(1)+8,by+4,'f-m','start')+tx('плотность U',X(.5),by+16,'f-sm');
+ const fy=sample(y=>fY(y),0,ymax,200).map(([y,v])=>[gx0-v*Sfy,Y(y)]);
+ s+=`<path class="f-a f-edge" d="${P(fy)}"/>`;
+ s+=tx('плотность Y',gx0-PW/2,Y(ymax)+10,'f-sm');
+ root.innerHTML=side(svg(gx0+GW+34,by+22,s),
+  strips.map(([u1,u2,cls],i)=>{const y1=g(u2),y2=g(u1);return `<b>${i?'Охристая':'Синяя'} полоса.</b> u от ${f(u1,1)} до ${f(u2,1)} (вероятность ${f(u2-u1,1)}) переходит в y от ${f(y1)} до ${f(y2)}: ширина ${f(y2-y1)}, средняя плотность ${f((u2-u1)/(y2-y1),2)}.`}).join('<br><br>')+
+  `<br><br>Площади закрашенных полос одинаковы и равны ${f(.1,1)}: там, где g сжимает полосу, плотность Y выше.`);
+}
+
+// ---------- 4.4 standard normal density
+if(mode=='normal'){
+ const x0=30,S=50,lo=-3,hi=3,X=z=>x0+(z-lo)*S,H=150,h=120,ymax=.42,Y=v=>H-v/ymax*h;
+ let s='';
+ for(const t of [0,.2,.4])s+=line(X(lo),Y(t),X(hi),Y(t),'f-guide')+tx(f(t,1),x0-6,Y(t)+4,'f-sm f-num','end');
+ s+=line(X(lo),H,X(hi),H);
+ const area=sample(phi,-1,1,80).map(([z,v])=>[X(z),Y(v)]);
+ s+=`<path class="f-hi f-res" d="${P([[X(-1),H],...area,[X(1),H]])}Z"/>`;
+ s+=`<path class="f-a f-edge" d="${P(sample(phi,lo,hi).map(([z,v])=>[X(z),Y(v)]))}"/>`;
+ for(let z=lo;z<=hi;z++)s+=tx(f(z,0),X(z),H+16,'f-sm f-num');
+ s+=tx('z',X(hi)+10,H+16,'f-m','start');
+ s+=tx(f(Phi(1)-Phi(-1)),X(0),Y(.12),'f-st f-num f-hi');
+ root.innerHTML=side(svg(X(hi)+20,H+24,s),
+  `Плотность стандартной нормальной величины: «колокол», симметричный относительно 0.<br><br>`+
+  `Высота в нуле 1/√(2π) ≈ <b>${f(phi(0))}</b>.<br><br>Площадь над (−1, 1] (красная) ≈ <b>${f(Phi(1)-Phi(-1))}</b>; над (−2, 2] — ${f(Phi(2)-Phi(-2))}.`);
+}
+
+// ---------- 4.5 two branches of y = z²
+if(mode=='branches'){
+ const PW=110,gx0=24+PW,zl=-2.5,zh=2.5,Sz=50,GW=(zh-zl)*Sz,gy0=26,GH=200,ymax=4,Sy=GH/ymax;
+ const Sfz=125,Sfy=Sz*Sfz/Sy;
+ const X=z=>gx0+(z-zl)*Sz,Y=y=>gy0+GH-y*Sy;
+ const by=gy0+GH+26+.4*Sfz+6,Yz=v=>by-v*Sfz;
+ const y1=1,y2=1.5,r1=Math.sqrt(y1),r2=Math.sqrt(y2);
+ const half=y=>phi(Math.sqrt(y))/(2*Math.sqrt(y));
+ let s=`<defs><clipPath id="cp"><rect x="${gx0-PW}" y="${gy0}" width="${PW}" height="${GH}"/></clipPath><clipPath id="cg"><rect x="${gx0}" y="${gy0}" width="${GW}" height="${GH}"/></clipPath></defs>`;
+ s+=line(gx0,gy0,gx0,gy0+GH)+line(gx0,gy0+GH,gx0+GW,gy0+GH)+line(gx0+GW,gy0,gx0+GW,gy0+GH,'f-frame');
+ for(const t of [0,1,2,3,4])s+=line(gx0+GW,Y(t),gx0+GW+4,Y(t))+tx(f(t,0),gx0+GW+8,Y(t)+4,'f-sm f-num','start');
+ for(let z=-2;z<=2;z++)s+=tx(f(z,0),X(z),gy0+GH+14,'f-sm f-num');
+ // z-strips with guides
+ const zs=[[-r2,-r1,'f-a'],[r1,r2,'f-b']];
+ for(const [a,b,cls] of zs){
+  for(const z of [a,b])s+=line(X(z),Yz(phi(z)),X(z),gy0+GH+20,'f-guide')+line(X(z),gy0+GH,X(z),Y(z*z),'f-guide');
+  const pts=sample(phi,a,b,30).map(([z,v])=>[X(z),Yz(v)]);
+  s+=`<path class="${cls} f-res" d="${P([[X(a),by],...pts,[X(b),by]])}Z"/>`;
+ }
+ for(const y of [y1,y2])s+=line(gx0,Y(y),X(r2),Y(y),'f-guide');
+ // f_Y stacked: blue half (z < 0 branch) next to the axis, ochre half (z > 0) outside it
+ const ys=sample(y=>half(y),.02,ymax,300);
+ const inner=ys.map(([y,v])=>[gx0-v*Sfy,Y(y)]),outer=ys.map(([y,v])=>[gx0-2*v*Sfy,Y(y)]);
+ let c=`<g clip-path="url(#cp)">`;
+ c+=`<path class="f-a f-given" d="${P([[gx0,Y(.02)],...inner,[gx0,Y(ymax)]])}Z"/>`;
+ c+=`<path class="f-b f-given" d="${P([...inner,...outer.slice().reverse()])}Z"/>`;
+ const band=sample(y=>half(y),y1,y2,30);
+ c+=`<path class="f-a f-res" d="${P([[gx0,Y(y1)],...band.map(([y,v])=>[gx0-v*Sfy,Y(y)]),[gx0,Y(y2)]])}Z"/>`;
+ c+=`<path class="f-b f-res" d="${P([...band.map(([y,v])=>[gx0-v*Sfy,Y(y)]),...band.slice().reverse().map(([y,v])=>[gx0-2*v*Sfy,Y(y)])])}Z"/>`;
+ c+=`<path class="f-ink f-edge" d="${P(outer)}"/></g>`;
+ s+=c+tx('→ ∞ при y → 0',gx0-PW/2,gy0+GH-4,'f-sm');
+ s+=tx('плотность Y',gx0-PW/2,gy0+10,'f-sm');
+ // curve z²
+ s+=`<path class="f-ink f-edge" clip-path="url(#cg)" d="${P(sample(z=>z*z,zl,zh).map(([z,y])=>[X(z),Y(y)]))}"/>`;
+ s+=tx('y = z²',X(1.75),Y(2.2),'f-lb','start');
+ // f_Z panel
+ s+=line(X(zl),by,X(zh),by)+`<path class="f-ink f-edge" d="${P(sample(phi,zl,zh).map(([z,v])=>[X(z),Yz(v)]))}"/>`;
+ s+=tx('z',X(zh)+8,by+4,'f-m','start')+tx('плотность Z',X(0),by+16,'f-sm');
+ s+=tx('y',gx0+GW+8,gy0-12,'f-m','start');
+ const pz=Phi(r2)-Phi(r1);
+ root.innerHTML=side(svg(gx0+GW+30,by+22,s),
+  `В полосу y от ${f(y1,0)} до ${f(y2,1)} попадают две полосы значений Z: <b>синяя</b> от −${f(r2)} до −${f(r1,0)} (ветвь z &lt; 0) и <b>охристая</b> от ${f(r1,0)} до ${f(r2)} (ветвь z &gt; 0).<br><br>`+
+  `Вероятность каждой ≈ ${f(pz,4)}, полосы Y — их сумма ≈ <b>${f(2*pz)}</b>.<br><br>Плотность Y слева — сумма двух вкладов: синий слой от ветви z &lt; 0, охристый от ветви z &gt; 0. Площади в одном масштабе.`);
+}
+
+// ---------- 4.6 inverse CDF, continuous T
+if(mode=='inverse'){
+ const u=.5,t=-Math.log(1-u)/lam;
+ const x0=34,S=200,hi=1.25,X=v=>x0+v*S,top=10,H=top+170,h=160,Y=v=>H-v*h;
+ let s='';
+ for(const v of [0,.5,1])s+=line(X(0),Y(v),X(hi),Y(v),'f-guide')+tx(f(v,1),x0-6,Y(v)+4,'f-sm f-num','end');
+ s+=line(X(0),H,X(hi),H)+line(X(0),Y(0),X(0),Y(1.05));
+ for(const v of [0,.25,.5,.75,1,1.25])s+=tx(f(v,2),X(v),H+16,'f-sm f-num');
+ s+=tx('t, дни',X(hi),H+32,'f-lb','end');
+ s+=`<path class="f-a f-edge" d="${P(sample(FT,0,hi).map(([x,v])=>[X(x),Y(v)]))}"/>`;
+ s+=tx('F(t) = 1 − e⁻⁴ᵗ',X(.62),Y(FT(.62))+18,'f-lb','start');
+ s+=`<path class="f-axis" d="M${X(0)} ${Y(u)}H${X(t)-1}"/>`+arrowRight(X(t),Y(u));
+ s+=`<path class="f-axis" d="M${X(t)} ${Y(u)}V${H-1}"/>`+arrowDown(X(t),H);
+ s+=`<circle class="f-ink f-obs" cx="${X(t)}" cy="${Y(u)}" r="3"/>`;
+ s+=tx(`u = ${f(u,1)}`,X(0)+6,Y(u)-6,'f-st f-num','start');
+ s+=tx(`t ≈ ${f(t)}`,X(t)+6,H-6,'f-hi f-st f-num','start');
+ root.innerHTML=side(svg(X(hi)+12,H+36,s),
+  `<b>Вниз:</b> от u = ${f(u,1)} по горизонтали до графика, затем вниз:<br>t = F⁻¹(u) = −ln(1 − u)/4 ≈ <b>${f(t)}</b> дня ≈ ${f(24*t,1)} ч.<br><br>`+
+  `<b>Вверх:</b> от значения t к F(t) — тот же путь в обратную сторону.`);
+}
+
+// ---------- 4.7 generalised inverse, discrete X
+if(mode=='stair'){
+ const u=.95,x=cdf.findIndex(c=>c>=u);
+ const x0=56,lo=-.7,hi=3.7,S=66,X=v=>x0+(v-lo)*S,top=10,H=top+210,h=200,Y=v=>H-v*h;
+ let s='';
+ for(const v of [0,.5,1])s+=line(X(lo),Y(v),X(hi),Y(v),'f-guide');
+ s+=line(X(lo),H,X(hi),H)+line(X(lo),Y(0),X(lo),Y(1.03));
+ for(const v of [0,.5,1])s+=tx(f(v,1),X(lo)-6,Y(v)+4,'f-sm f-num','end');
+ for(let k=0;k<=3;k++)s+=tx(k,X(k),H+16,'f-m f-up f-num');
+ s+=tx('x',X(hi),H+16,'f-m','end');
+ // the u-interval that goes to x: (F(x−1), F(x)]
+ s+=`<rect class="f-a f-res" x="${X(lo)-10}" y="${Y(cdf[x])}" width="8" height="${(cdf[x]-cdf[x-1])*h}"/>`;
+ // staircase
+ let st=`M${X(lo)} ${Y(0)}H${X(0)}`;s+=`<path class="f-a f-edge" d="${st}"/>`;
+ cdf.forEach((c,k)=>{
+  const prev=k?cdf[k-1]:0;
+  s+=line(X(k),Y(prev),X(k),Y(c),'f-guide');
+  s+=`<path class="f-a f-edge" d="M${X(k)} ${Y(c)}H${k<3?X(k+1):X(hi)}"/>`;
+  s+=`<circle class="f-a f-edge" cx="${X(k)}" cy="${Y(prev)}" r="3.5" style="fill:var(--background)"/>`;
+  s+=`<circle class="f-a f-obs" cx="${X(k)}" cy="${Y(c)}" r="3.5"/>`;
+ });
+ s+=tx(`F(1) = ${f(cdf[1])}`,X(1)+8,Y(cdf[1])+16,'f-sm f-num','start');
+ s+=tx(`F(2) = ${f(cdf[2])}`,X(2)+8,Y(cdf[2])+16,'f-sm f-num','start');
+ // path of u
+ s+=`<path class="f-axis" d="M${X(lo)} ${Y(u)}H${X(x)-1}"/>`+arrowRight(X(x),Y(u));
+ s+=`<path class="f-axis" d="M${X(x)} ${Y(u)}V${H-1}"/>`+arrowDown(X(x),H);
+ s+=tx(`u = ${f(u,2)}`,X(lo)+6,Y(u)-6,'f-st f-num','start');
+ s+=tx(`x = ${x}`,X(x)+6,H-6,'f-hi f-st f-num','start');
+ const rows=cdf.map((c,k)=>`(${f(k?cdf[k-1]:0)}; ${f(c)}${k<3?']':')'} → <b>${k}</b>`).join('<br>');
+ root.innerHTML=side(svg(X(hi)+8,H+24,s),
+  `Уровень u = ${f(u,2)} лежит в скачке над x = ${x}: F(1) = ${f(cdf[1])} &lt; ${f(u,2)} ≤ F(2) = ${f(cdf[2])} (синяя полоса у оси).<br><br>`+
+  `Какое значение получится при каком u:<br>${rows}<br><br>Длины интервалов — вероятности значений: ${pmf.map(v=>f(v)).join(', ')}. Скачок ${f(pmf[3])} над x = 3 на графике почти не виден.`);
+}
+
+// ---------- 4.8 change of units: days → hours
+if(mode=='scale'){
+ const x0=40,S=176,hi=1.25,X=v=>x0+v*S,H=150,h=124,ymax=4.2,Y=v=>H-v/ymax*h,t6=.25;
+ function panel(k,ticksX,ticksY,ttl,note){
+  let s='';
+  ticksY.forEach(([v,lab])=>s+=line(X(0),Y(v),X(hi),Y(v),'f-guide')+tx(lab,x0-6,Y(v)+4,'f-sm f-num','end'));
+  s+=line(X(0),H,X(hi),H)+line(X(0),H,X(0),Y(ymax));
+  ticksX.forEach(([v,lab])=>s+=tx(lab,X(v),H+16,'f-sm f-num'));
+  const ar=sample(fT,0,t6,60).map(([t,v])=>[X(t),Y(v)]);
+  s+=`<path class="f-hi f-res" d="${P([[X(0),H],...ar,[X(t6),H]])}Z"/>`;
+  s+=`<path class="f-a f-edge" d="${P(sample(fT,0,hi).map(([t,v])=>[X(t),Y(v)]))}"/>`;
+  s+=tx(f(FT(t6)),X(t6)+8,Y(fT(t6))-10,'f-hi f-st f-num','start');
+  s+=tx(k?'y, часы':'t, дни',X(hi),H+32,'f-lb','end');
+  return `<div class="pn"><div class="f-ttl">${ttl}</div>${svg(X(hi)+10,H+36,s)}<p class="f-side">${note}</p></div>`;
+ }
+ const days=[0,.25,.5,.75,1,1.25];
+ root.innerHTML=`<div class="row">`+
+  panel(0,days.map(v=>[v,f(v,2)]),[[0,'0'],[2,'2'],[4,'4']],'T — время ожидания в днях',`Плотность 4e<sup>−4t</sup>, в нуле <b>4</b>.<br>Первые четверть дня (6 ч): площадь <b>${f(FT(t6))}</b>.`)+
+  panel(1,days.map(v=>[v,f(24*v,0)]),[[0,'0'],[2,'1/12'],[4,'1/6']],'Y = 24T — то же время в часах',`Плотность e<sup>−y/6</sup>/6, в нуле <b>1/6 ≈ ${f(1/6)}</b>.<br>Первые 6 ч: та же площадь <b>${f(FT(t6))}</b>.`)+
+ `</div>`;
+}
+</script>
