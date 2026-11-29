@@ -20,7 +20,14 @@
 .tk-word .tk-lbl { margin-top: 0 !important; }
 .tk-word .tk-q { font-size: 1.05em; margin: 0 0 6px !important; }
 .tk-src { font: 13px/1.4 var(--font-sans); color: var(--subtle-foreground); margin: 0 !important; }
-.tk-use { font: 14px/1.5 var(--font-sans); color: var(--muted-foreground); margin: 0 0 8px !important; }
+.tk-use { font: 14px/1.5 var(--font-sans); color: var(--muted-foreground); margin: 2px 0 8px !important; }
+
+/* a folded section: the hint, «ещё по теме» */
+.tk-sec { margin: 14px 0 0; }
+.tk-sec > summary { cursor: pointer; list-style: none; font: 700 13px/1.4 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--brand); padding: 6px 0; }
+.tk-sec > summary::-webkit-details-marker { display: none; }
+.tk-sec > summary::before { content: "▸ "; } .tk-sec[open] > summary::before { content: "▾ "; }
+.tk-sec > summary span { font-weight: 400; color: var(--muted-foreground); text-transform: none; letter-spacing: 0; margin-left: 6px; }
 
 /* a hint: name in the summary, opened-up text inside */
 .hn { border-bottom: 1px solid var(--border); }

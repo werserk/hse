@@ -99,10 +99,11 @@ def card(q, qid, lab):
     more = "\n\n".join(point(q, it, lab) for it in q["more"])
     return (f'<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">{q["wording"]}</p>'
             f'<p class="tk-src">{q["source"]}</p></div>\n\n'
-            f'<p class="tk-lbl">Подсказка: что рассказать</p>\n\n'
+            f'<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>{len(q["hint"])} пунктов</span></summary>\n\n'
             f'<p class="tk-use">Вспомни и расскажи каждый пункт сам, потом раскрой его и сверься.</p>\n\n'
-            f'<div class="hn-list" markdown="1">\n\n{hints}\n\n</div>\n\n'
-            f'<p class="tk-lbl">Ещё по теме, если спросят</p>\n\n<div class="hn-list more" markdown="1">\n\n{more}\n\n</div>')
+            f'<div class="hn-list" markdown="1">\n\n{hints}\n\n</div>\n\n</details>\n\n'
+            f'<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>{len(q["more"])} пунктов</span></summary>\n\n'
+            f'<div class="hn-list more" markdown="1">\n\n{more}\n\n</div>\n\n</details>')
 
 
 def ch_links(qq, chs):
