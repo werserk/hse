@@ -1,0 +1,296 @@
+<!doctype html><meta charset="utf-8">
+<!-- §3 figures: the Poisson flow of new cases in a district, λ = 4 a day, and the distributions read from it.
+     One file, mode from the iframe's data-mode:
+       flow (base picture) · q3 (stepper: count, gap, time to the 3rd case) · chop (stepper: day 1 cut into n pieces) ·
+       lim (stepper: Bin(n, 4/n) → Pois(4)) · pois · exp · memo · gammar · gshape.
+     ● a registered case, ○ a piece without one. Bars and curves are to scale. Style «Роли», kit/fig.css.
+     Every number is computed here from λ and the event times. -->
+<style>
+.cnt{min-width:64px}
+.ev{stroke:var(--background);stroke-width:1px}
+.thk{stroke-width:2.5px}
+.ldr{fill:none;stroke:var(--muted-foreground);stroke-width:1px}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'flow';
+const lam=4;
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const sup=(s,e)=>`${s}<tspan class="f-up" style="font-size:11px" dy="-6">${e}</tspan><tspan dy="6"></tspan>`;
+const root=document.getElementById('root');
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const lnF=(()=>{const t=[0];for(let i=1;i<=4000;i++)t[i]=t[i-1]+Math.log(i);return k=>t[k]})();
+const pPois=k=>Math.exp(-lam+k*Math.log(lam)-lnF(k));
+const pBin=(n,p,k)=>k>n?0:p==1?(k==n?1:0):Math.exp(lnF(n)-lnF(k)-lnF(n-k)+k*Math.log(p)+(n-k)*Math.log(1-p));
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+
+// ---- the flow: registration times of new cases, in days
+const E=[0.12,0.31,0.47,0.58,0.86,1.20,1.66,1.93,2.08,2.35,2.41,2.70],D=3,N=E.length;
+const day=t=>Math.floor(t);
+const perDay=range(0,D-1).map(d=>E.filter(t=>day(t)==d).length);
+const gaps=E.map((t,i)=>t-(i?E[i-1]:0));
+const r2=x=>Math.round(x*100)/100,f2=x=>x.toFixed(2).replace('.',',');
+const DW=120,L=12,tx=t=>L+t*DW,RV=4.5;
+const yAx=40;
+function flowBase({dim=()=>false,ring=[],shade=null,ticks=true}={}){
+ let s='';
+ if(shade)s+=`<rect class="${shade[2]}" x="${tx(shade[0])}" y="${yAx-13}" width="${(shade[1]-shade[0])*DW}" height="26" rx="5"/>`;
+ for(let d=0;d<D;d++)s+=`<text class="f-lb" x="${tx(d+.5)}" y="14" text-anchor="middle">день ${d+1}</text>`;
+ for(let d=1;d<D;d++)s+=`<line class="f-guide" x1="${tx(d)}" x2="${tx(d)}" y1="22" y2="${yAx+12}"/>`;
+ s+=`<line class="f-axis" x1="${tx(0)}" x2="${tx(D)}" y1="${yAx}" y2="${yAx}"/>`;
+ for(const d of [0,D])s+=`<line class="f-axis" x1="${tx(d)}" x2="${tx(d)}" y1="${yAx-5}" y2="${yAx+5}"/>`;
+ if(ticks)for(let d=0;d<=D;d++)s+=`<text class="f-sm f-num" x="${tx(d)}" y="${yAx+18}" text-anchor="middle">${d}</text>`;
+ E.forEach((t,i)=>{
+  s+=`<circle class="f-ink f-obs ev" cx="${tx(t)}" cy="${yAx}" r="${RV}"${dim(i)?' opacity=".3"':''}/>`;
+  if(ring.includes(i))s+=`<circle class="f-ink f-edge" cx="${tx(t)}" cy="${yAx}" r="6.6"/>`;
+ });
+ return s;
+}
+
+if(mode=='flow'){
+ let s=flowBase();
+ s+=`<text class="f-lb" x="${tx(D)+10}" y="${yAx+4}">t, дни</text>`;
+ perDay.forEach((c,d)=>s+=`<text class="f-st f-num" x="${tx(d+.5)}" y="80" text-anchor="middle">${c}</text>`);
+ s+=`<text class="f-lb" x="${tx(D)+10}" y="80">случаев за день</text>`;
+ root.innerHTML=side(svg(tx(D)+112,88,s),
+  `Каждый ● — зарегистрированный случай.<br>За ${D} дня их ${N}: в среднем <b>${f(N/D)} в день</b>.`);
+}
+
+// ---- stepper (as in bernoulli.html, mode steps)
+function stepper(S,fig){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ function draw(){
+  $('fig').innerHTML=fig(k);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){k=Math.max(0,Math.min(S.length-1,i));draw()}
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+
+// ---- three questions to one flow
+if(mode=='q3'){
+ const iG=perDay[0];               // the gap after the last case of day 1
+ const t3=E[2],g3=gaps.slice(0,3);
+ const S=[
+  {t:'Поток случаев',d:`За ${D} дня зарегистрировано ${N} случаев, в среднем ${f(N/D)} в день; каждый ● — момент регистрации.`},
+  {t:'Сколько случаев за день?',d:`Берём день 1 (подложка) и считаем ●: <b>${perDay[0]}</b>. В дни 2 и 3 — ${perDay[1]} и ${perDay[2]}.`},
+  {t:'Сколько ждать следующего случая?',d:`Промежутки между соседними ● — отрезки внизу. После ${iG}-го случая (${f2(E[iG-1])}) следующий пришёл в ${f2(E[iG])}: ждали <b>${f(r2(gaps[iG]),2)} дня</b>; первого с начала — ${f(gaps[0],2)}.`},
+  {t:'Когда наступит 3-й случай?',d:`Время до 3-го ● — сумма трёх первых промежутков: ${g3.map(g=>f(r2(g),2)).join(' + ')} = <b>${f(t3,2)} дня</b>.`}];
+ const yG=74,W=tx(D)+118;
+ function seg(a,b,cls,lab,row){
+  let s=`<line class="${cls}" x1="${tx(a)+1}" x2="${tx(b)-1}" y1="${yG}" y2="${yG}"/>`;
+  if(lab)s+=`<text class="f-sm f-num${cls.includes('f-b')?' f-b':cls.includes('f-a')?' f-a':''}" x="${tx((a+b)/2)}" y="${yG+15+row*12}" text-anchor="middle">${lab}</text>`;
+  return s;
+ }
+ function gapRow(hi){
+  let s='';
+  E.forEach((t,i)=>{const a=i?E[i-1]:0;const h=hi[i];
+   s+=h?seg(a,t,`${h} f-edge thk`,f(r2(gaps[i]),2),hi.row?hi.row[i]||0:0):seg(a,t,'f-axis','',0)+'';
+  });
+  s=s.replace(/class="f-axis"/g,'class="f-axis" opacity=".45"');
+  for(const t of [0,...E])s+=`<line class="f-axis" x1="${tx(t)}" x2="${tx(t)}" y1="${yG-3}" y2="${yG+3}"/>`;
+  return s;
+ }
+ function fig(k){
+  let s='',res='';
+  if(k==0)s+=flowBase();
+  if(k==1){s+=flowBase({shade:[0,1,'f-a f-given'],dim:i=>day(E[i])!=0,ring:range(0,perDay[0]-1)});res=`ответ: ${perDay[0]}`}
+  if(k==2){s+=flowBase({ring:[iG-1,iG]});s+=gapRow({0:'f-b',[iG]:'f-a'});res=`ответ: ${f(r2(gaps[iG]),2)} дня`}
+  if(k==3){
+   s+=flowBase({dim:i=>i>2,ring:[2]});
+   s+=gapRow({0:'f-a',1:'f-b',2:'f-a',row:{1:1}});
+   s+=`<path class="f-ans" d="M${tx(0)} 32 V26 H${tx(t3)} V32"/>`;
+   res=`ответ: ${f(t3,2)} дня`;
+  }
+  if(res)s+=`<text class="f-hi f-st f-num" x="${tx(D)+14}" y="${yAx+4}">${res}</text>`;
+  return svg(W,104,s);
+ }
+ stepper(S,fig);
+}
+
+// ---- day 1 cut into n equal pieces
+if(mode=='chop'){
+ const ev=E.filter(t=>t<1),DW1=432,x1=t=>L+t*DW1,ns=[5,24,96],yA=30,yC=72;
+ const word={2:'два',3:'три',4:'четыре',5:'пять'};
+ const plen=n=>{const m=1440/n;return m>=60?`${f(m/60,1)} ч`:`${f(m,1)} мин`};
+ const cnt=n=>{const c=Array(n).fill(0);ev.forEach(t=>c[Math.floor(t*n)]++);return c};
+ const S=ns.map(n=>{const c=cnt(n),occ=c.filter(v=>v).length,mx=Math.max(...c);
+  return {t:`n = ${n}: кусок ${plen(n)}`,d:`p = λ/n = ${lam}/${n} = ${f(lam/n)}. Кусков со случаем — ${occ} из ${n}, а случаев ${ev.length}: `+
+   (mx>1?`${word[mx]} попали в один кусок (красная рамка).`:`в каждом куске не больше одного.`)}});
+ function fig(k){
+  const n=ns[k],c=cnt(n),w=DW1/n;let s='';
+  if(n<=24)for(let i=1;i<n;i++)s+=`<line class="f-guide" x1="${x1(i/n)}" x2="${x1(i/n)}" y1="${yA-10}" y2="${yC+13}"/>`;
+  s+=`<line class="f-axis" x1="${x1(0)}" x2="${x1(1)}" y1="${yA}" y2="${yA}"/>`;
+  for(const d of [0,1])s+=`<line class="f-axis" x1="${x1(d)}" x2="${x1(d)}" y1="${yA-5}" y2="${yA+5}"/>`;
+  s+=`<text class="f-sm f-num" x="${x1(0)}" y="${yA+18}" text-anchor="middle">0</text><text class="f-sm f-num" x="${x1(1)}" y="${yA+18}" text-anchor="middle">1 день</text>`;
+  s+=`<text class="f-lb" x="${x1(0)}" y="10">случаи</text><text class="f-lb" x="${x1(0)}" y="${yC+30}">куски</text>`;
+  ev.forEach(t=>s+=`<circle class="f-ink f-obs ev" cx="${x1(t)}" cy="${yA}" r="${RV}"/>`);
+  const rr=n<=5?9:n<=24?6:2;
+  c.forEach((v,i)=>{const cx=x1((i+.5)/n);
+   s+=n<=24?`<circle class="f-ink ${v?'f-obs':'f-edge'}" cx="${cx}" cy="${yC}" r="${rr}"/>`
+           :`<rect class="f-ink ${v?'f-obs':'f-given'}" x="${x1(i/n)+.5}" y="${yC-9}" width="${w-1}" height="18"/>`;
+   if(v>1)s+=`<rect class="f-ans" x="${x1(i/n)+3}" y="${yC-14}" width="${w-6}" height="28" rx="5"/>`;
+  });
+  return svg(x1(1)+24,108,s);
+ }
+ stepper(S,fig);
+}
+
+// ---- bars to scale (as in bernoulli.html), with optional markers of a second pmf
+function bars({pmf,ks,x0=40,y0=22,dec=4,h=150,bw,gap=4,ymax,hi=[],mean,lab=[],labStart=[],xlab=[],mark=null}){
+ const H=y0+h,X=i=>x0+i*(bw+gap)+gap/2;let s='';
+ const ticks=ymax<=.25?[0,.1,.2]:ymax<=.5?[0,.2,.4]:[0,.4,.8];
+ for(const t of ticks){const y=H-t/ymax*h;s+=`<line class="f-guide" x1="${x0}" x2="${x0+ks.length*(bw+gap)}" y1="${y}" y2="${y}"/><text class="f-sm f-num" x="${x0-6}" y="${y+4}" text-anchor="end">${f(t,1)}</text>`;}
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+ks.length*(bw+gap)}" y1="${H}" y2="${H}"/>`;
+ ks.forEach((k,i)=>{
+  const v=pmf(k),bh=v/ymax*h,x=X(i);
+  if(bh>0){s+=`<rect class="f-a f-given" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;
+   s+=`<rect class="f-a f-edge" x="${x}" y="${H-bh}" width="${bw}" height="${bh}"/>`;}
+  if(hi.includes(k))s+=`<rect class="f-ans" x="${x-1}" y="${H-bh-1}" width="${bw+2}" height="${bh+2}"/>`;
+  if(lab.includes(k)){const st=labStart.includes(k);s+=`<text class="f-sm f-num${hi.includes(k)?' f-hi':''}" x="${st?x:x+bw/2}" y="${H-bh-6}" text-anchor="${st?'start':'middle'}">${f(v,dec)}</text>`;}
+  if(xlab.includes(k))s+=`<text class="f-m f-up f-num" x="${x+bw/2}" y="${H+16}" text-anchor="middle">${k}</text>`;
+ });
+ if(mark)ks.forEach((k,i)=>{const y=H-mark(k)/ymax*h,x=X(i);
+  s+=`<line class="f-b f-edge thk" x1="${x-2}" x2="${x+bw+2}" y1="${y}" y2="${y}"/><circle class="f-b f-obs" cx="${x+bw/2}" cy="${y}" r="3"/>`;});
+ if(mean!=null){const xm=X(mean-ks[0])+bw/2;
+  s+=`<path class="f-ink f-obs" d="M${xm} ${H+22} l-6 10 h12 z"/><text class="f-lb" x="${xm}" y="${H+46}" text-anchor="middle">E = ${f(mean,2)}</text>`;}
+ return s;
+}
+const xname=(t,x,y)=>`<text class="f-m" x="${x}" y="${y}" text-anchor="end">${t}</text>`;
+
+// ---- Bin(n, λ/n) → Pois(λ)
+if(mode=='lim'){
+ const ns=[5,10,24,100,2000],ks=range(0,12),bw=22,gap=6,x0=40;
+ const tv=n=>{const p=lam/n,K=Math.min(n,400);let s=0,sb=0,sp=0;
+  for(let k=0;k<=K;k++){const b=pBin(n,p,k),q=pPois(k);s+=Math.abs(b-q);sb+=b;sp+=q}
+  return (s+(1-sb)+(1-sp))/2};
+ const S=ns.map(n=>({t:`n = ${n}`,d:`p = ${lam}/n = ${f(lam/n)}. P(k = 4): Bin ${f(pBin(n,lam/n,4))}, Pois ${f(pPois(4))}. Расстояние ½Σ|Bin − Pois| = <b>${f(tv(n),4)}</b>.`}));
+ const W=x0+ks.length*(bw+gap)+10;
+ function fig(i){
+  const n=ns[i];
+  let s=bars({pmf:k=>pBin(n,lam/n,k),ks,x0,bw,gap,ymax:.5,xlab:ks,mean:lam,mark:pPois});
+  const lx=x0+8*(bw+gap);
+  s+=`<rect class="f-a f-given" x="${lx}" y="6" width="14" height="12"/><rect class="f-a f-edge" x="${lx}" y="6" width="14" height="12"/><text class="f-sm" x="${lx+20}" y="16">Bin(${n}; ${f(lam/n)})</text>`;
+  s+=`<line class="f-b f-edge thk" x1="${lx-1}" x2="${lx+15}" y1="30" y2="30"/><circle class="f-b f-obs" cx="${lx+7}" cy="30" r="3"/><text class="f-sm" x="${lx+20}" y="34">Pois(${lam})</text>`;
+  return svg(W,224,s+xname('k',x0-4,188));
+ }
+ stepper(S,fig);
+}
+
+if(mode=='pois'){
+ const ks=range(0,12),bw=22,gap=6,x0=40,hi=ks.filter(k=>k>=8);
+ const tail=1-range(0,7).reduce((a,k)=>a+pPois(k),0),rest=1-ks.reduce((a,k)=>a+pPois(k),0);
+ const body=bars({pmf:pPois,ks,x0,bw,gap,ymax:.25,lab:[0,4],xlab:ks,hi,mean:lam});
+ const W=x0+ks.length*(bw+gap)+10;
+ const same=Math.abs(pPois(3)-pPois(4))<1e-12;
+ root.innerHTML=side(svg(W,224,body+xname('k',x0-4,188)),
+  `Число случаев за день при λ = ${lam}.<br><br><b>P(0) = ${f(pPois(0))}</b>, <b>P(4) = ${f(pPois(4))}</b>${same?' — столько же, сколько P(3)':''}.<br><br>`+
+  `Красная рамка: <b>P(k ≥ 8) ≈ ${f(tail,3)}</b>.<br>Правее 12 осталось ${f(rest,4)}.<br><br>Среднее <b>${lam}</b>.`);
+}
+
+// ---- curves
+function plot({x0=40,y0=22,w=360,h=150,xmax,ymax,xt,yt,xd=2,yd=1,xunit=''}){
+ const X=t=>x0+t/xmax*w,Y=v=>y0+h-v/ymax*h,H=y0+h;let s='';
+ for(const t of yt){s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(t)+4}" text-anchor="end">${f(t,yd)}</text>`;}
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${H}" y2="${H}"/>`;
+ for(const t of xt)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${H}" y2="${H+4}"/><text class="f-sm f-num" x="${X(t)}" y="${H+16}" text-anchor="middle">${f(t,xd)}</text>`;
+ if(xunit)s+=`<text class="f-lb" x="${x0+w+8}" y="${H+4}">${xunit}</text>`;
+ const line=(fn,a,b,m=240)=>{let d='';for(let i=0;i<=m;i++){const t=a+(b-a)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+Y(fn(t)).toFixed(2)}return d};
+ const area=(fn,a,b,m=240)=>line(fn,a,b,m)+`L${X(b).toFixed(2)} ${H}L${X(a).toFixed(2)} ${H}Z`;
+ const grid=yt.flatMap(v=>range(0,Math.round(w/2)).map(i=>[x0+2*i,Y(v)]));
+ const vline=(x,y1,y2)=>range(0,Math.round(Math.abs(y2-y1)/2)).map(i=>[x,Math.min(y1,y2)+2*i]);
+ const tri=(t,lab)=>`<path class="f-ink f-obs" d="M${X(t)} ${H+22} l-6 10 h12 z"/><text class="f-lb" x="${X(t)}" y="${H+46}" text-anchor="middle">${lab}</text>`;
+ return {X,Y,H,s,line,area,tri,grid,vline};
+}
+// a label box that touches no curve and no earlier label: try spots around the anchor, nearest first
+const meas=(()=>{const c=document.createElement('canvas').getContext('2d');return (txt,px)=>{c.font=`${px}px ${getComputedStyle(document.body).fontFamily}`;return c.measureText(txt).width}})();
+function placer(curves,X,Y,extra=[]){
+ const pts=curves.flatMap(([fn,a,b])=>range(0,400).map(i=>{const t=a+(b-a)*i/400;return [X(t),Y(fn(t))]})).concat(extra);
+ const boxes=[];
+ const hit=(x,y,w,h)=>pts.some(([px,py])=>px>x-3&&px<x+w+3&&py>y-3&&py<y+h+3)||boxes.some(b=>x<b[0]+b[2]+4&&x+w+4>b[0]&&y<b[1]+b[3]+2&&y+h+2>b[1]);
+ return (txt,ax,ay,{px=11,cls='f-sm',lim=[0,0,1e4,1e4],a0=0}={})=>{
+  const w=meas(txt.replace(/<[^>]+>/g,''),px),h=px*.8;
+  for(let r=4;r<=160;r+=2)for(let a=a0;a<a0+360;a+=10){
+   const x=ax+r*Math.cos(a*Math.PI/180)-w/2,y=ay-r*Math.sin(a*Math.PI/180)-h/2;
+   if(x<lim[0]||y<lim[1]||x+w>lim[2]||y+h>lim[3])continue;
+   if(!hit(x,y,w,h)){boxes.push([x,y,w,h]);return `<text class="${cls}" x="${x.toFixed(1)}" y="${(y+h).toFixed(1)}">${txt}</text>`}
+  }
+  return `<text class="${cls}" x="${ax}" y="${ay}">${txt}</text>`;
+ };
+}
+
+const dExp=t=>lam*Math.exp(-lam*t);
+const expPlot=()=>plot({xmax:1.25,ymax:4,xt:[0,.25,.5,.75,1,1.25],yt:[0,1,2,3,4],yd:0,xunit:'t, дни'});
+
+if(mode=='exp'){
+ const c=.25,P=Math.exp(-lam*c),pl=expPlot();
+ let s=pl.s+`<path class="f-a f-given" d="${pl.area(dExp,c,1.25)}"/><path class="f-a f-edge" d="${pl.line(dExp,0,1.25)}"/>`;
+ const lab=`P = ${sup('e',`−${f(lam*c)}`)} ≈ ${f(P,3)}`;
+ s+=placer([[dExp,0,1.25]],pl.X,pl.Y,pl.grid)(lab,pl.X(.62),pl.Y(1.2),{px:12,cls:'f-st f-num'});
+ s+=pl.tri(1/lam,`E = ${f(1/lam,2)} дня = ${f(24/lam)} ч`);
+ root.innerHTML=side(svg(450,224,s),
+  `Ожидание следующего случая, <b>λ = ${lam} в день</b>; плотность ${lam}e<sup>−${lam}t</sup>.<br><br>`+
+  `Подложка: ждать дольше ${f(c,2)} дня, <b>P = e<sup>−${f(lam*c)}</sup> ≈ ${f(P,3)}</b>.<br><br>Среднее 1/λ = <b>${f(1/lam,2)} дня</b> = ${f(24/lam)} ч.`);
+}
+
+if(mode=='memo'){
+ const s0=.5,c=.25,Ps=Math.exp(-lam*s0),P=Math.exp(-lam*c),pl=expPlot();
+ const cond=t=>dExp(t)/Ps;
+ let s=pl.s+`<path class="f-a f-given" d="${pl.area(dExp,s0,1.25)}"/>`;
+ s+=`<line class="f-guide" x1="${pl.X(s0)}" x2="${pl.X(s0)}" y1="${pl.H}" y2="${pl.Y(4)}"/>`;
+ s+=`<path class="f-a f-edge" d="${pl.line(dExp,0,1.25)}"/><path class="f-b f-edge thk" d="${pl.line(cond,s0,1.25)}"/>`;
+ const pc=placer([[dExp,0,1.25],[cond,s0,1.25]],pl.X,pl.Y,pl.grid.concat(pl.vline(pl.X(s0),pl.H,pl.Y(4))));
+ s+=`<text class="f-sm" x="${pl.X(s0)-6}" y="${pl.Y(4)+12}" text-anchor="end">s = ${f(s0,2)}</text>`;
+ s+=pc('с нуля',pl.X(.2),pl.Y(2.6),{cls:'f-sm f-a'});
+ s+=pc(`после s без случаев`,pl.X(.8),pl.Y(2.9),{cls:'f-sm f-b'});
+ root.innerHTML=side(svg(450,224,s),
+  `Уже ждали <b>s = ${f(s0,2)} дня</b> без случаев: так бывает с вероятностью e<sup>−${f(lam*s0)}</sup> ≈ ${f(Ps,3)} (подложка).<br><br>`+
+  `Дальнейшее ожидание распределено так же, как с нуля: P(ждать ещё больше ${f(c,2)} дня) = e<sup>−${f(lam*c)}</sup> ≈ <b>${f(P,3)}</b>.`);
+}
+
+// ---- gamma: time to the r-th case
+const dGam=(k,sc)=>t=>t<=0?(k==1?1/sc:0):Math.exp((k-1)*Math.log(t)-t/sc-lnF(k-1)-k*Math.log(sc));
+
+if(mode=='gammar'){
+ const rs=[1,2,3,5],R=3,c=.5,xm=2.5,h=180;
+ const pl=plot({xmax:xm,ymax:4,h,xt:[0,.5,1,1.5,2,2.5],yt:[0,1,2,3,4],xd:1,yd:0,xunit:'t, дни'});
+ const fr=r=>dGam(r,1/lam);
+ const P=1-Math.exp(-lam*c)*range(0,R-1).reduce((a,j)=>a+(lam*c)**j/Math.exp(lnF(j)),0);
+ let s=pl.s+`<path class="f-a f-given" d="${pl.area(fr(R),0,c)}"/>`;
+ for(const r of rs)if(r!=R)s+=`<path class="f-ink f-edge" opacity=".4" d="${pl.line(fr(r),0,xm,400)}"/>`;
+ s+=`<path class="f-a f-edge thk" d="${pl.line(fr(R),0,xm,400)}"/>`;
+ const lp=`P ≈ ${f(P,3)}`,ax=pl.X(.36),ay=pl.Y(2.25),ly=pl.Y(fr(R)(.36)*.45);
+ const pc=placer(rs.map(r=>[fr(r),0,xm]),pl.X,pl.Y,pl.grid.concat(pl.vline(ax,ay-12,ly)));
+ const lim=[pl.X(0)+4,pl.Y(4)+4,pl.X(xm),pl.H];
+ for(const [r,t] of [[3,.62],[1,.03],[2,.25],[5,1.15]])s+=pc(`r = ${r}`,pl.X(t),pl.Y(fr(r)(t)),{cls:r==R?'f-sm f-a f-st':'f-sm',lim});
+ s+=`<line class="ldr" x1="${ax}" x2="${ax}" y1="${ay+3}" y2="${ly}"/>`;
+ s+=`<text class="f-st f-num" x="${ax}" y="${ay}" text-anchor="middle">${lp}</text>`;
+ s+=pl.tri(R/lam,`E = ${f(R/lam,2)} дня`);
+ root.innerHTML=side(svg(450,h+74,s),
+  `Время до r-го случая, λ = ${lam} в день.<br><br>Средние r/λ:<br>`+rs.map(r=>`r = ${r}: ${r==R?'<b>':''}${f(r/lam,2)} дня${r==R?'</b>':''} = ${f(24*r/lam)} ч`).join('<br>')+
+  `<br><br>Подложка: 3-й случай не позже ${f(c,2)} дня, <b>P ≈ ${f(P,3)}</b>.`);
+}
+
+if(mode=='gshape'){
+ const mean=5,ks=[1,2,5,20],HI=5,xm=15;
+ const pl=plot({xmax:xm,ymax:.4,xt:[0,5,10,15],yt:[0,.1,.2,.3,.4],xd:0,yd:1,xunit:'дни'});
+ const g=k=>dGam(k,mean/k);
+ let s=pl.s;
+ for(const k of ks)if(k!=HI)s+=`<path class="f-ink f-edge" opacity=".4" d="${pl.line(g(k),0,xm,500)}"/>`;
+ s+=`<path class="f-a f-edge thk" d="${pl.line(g(HI),0,xm,500)}"/>`;
+ const pc=placer(ks.map(k=>[g(k),0,xm]),pl.X,pl.Y,pl.grid);
+ const lim=[pl.X(0)+4,pl.Y(.4)+4,pl.X(xm),pl.H];
+ s+=`<text class="f-sm" x="${pl.X(.3)}" y="${pl.Y(g(1)(0))-5}">1</text>`;   // at the start of the shape-1 curve, above the 0,2 line
+ for(const [k,t] of [[20,4.75],[HI,6.2],[2,2.5]])s+=pc(k==20?`форма ${k}`:`${k}`,pl.X(t),pl.Y(g(k)(t)),{cls:k==HI?'f-sm f-a f-st':'f-sm',lim,a0:k==HI?0:80});
+ s+=pl.tri(mean,`E = ${mean}`);
+ root.innerHTML=side(svg(450,224,s),
+  `Числа у кривых — форма. Среднее у всех <b>${mean} дней</b>: масштаб = ${mean}/форма.<br><br>`+
+  ks.map(k=>`${k==HI?'<b>':''}форма ${k}, масштаб ${f(mean/k,2)}${k==HI?'</b>':''}: пик ${f((k-1)*mean/k,2)}, σ/E = ${f(1/Math.sqrt(k),2)}`).join('<br>'));
+}
+</script>
