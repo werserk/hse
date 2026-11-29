@@ -1,0 +1,350 @@
+<!doctype html><meta charset="utf-8">
+<!-- Figures of the chapter «Оценка максимального правдоподобия: состоятельность». One file, mode from the iframe's data-mode:
+       views   (Рис. 1.1, comparison) classical: θ₀ = 0,3 fixed, bars P(θ̂ = k/10) under Bin(10; 0,3) | Bayesian: 3 of 10 fixed, Beta(5, 9)
+       mse     (Рис. 1.2) θ̂ = n_h/10 and θ̃ = (n_h + 2)/14 over the same Bin(10; 0,3): bias, variance, mean squared error
+       loglik  (Рис. 2.1) L(θ) = θ³(1 − θ)⁷ and ℓ(θ) = ln L, one maximum at θ̂ = 0,3
+       conc    (Рис. 3.1) n_h/n under Bin(n; 0,3), n = 10, 100, 1000; mass outside |θ̂ − 0,3| ≤ 0,1 in red
+       logz    (Рис. 4.1) ln z ≤ z − 1, touching at z = 1
+       kl      (Рис. 4.2) P = NB(2; 1/3) vs Q = Pois(4) and the contributions P(k) ln(P(k)/Q(k)) to D_KL(P‖Q)
+       crit    (Рис. 5.1) criterion (1/n) Σ h(x_i, λ) of the Poisson model on one sample, n = 10, 100, 10 000, vs D_KL(p*‖Pois(λ))
+       simplex (Рис. 5.2) the triangle of distributions on {0, 1, 2}, the curve Bin(2; q), p* and its KL projection
+       bvm     (Рис. 6.1, comparison) posterior Beta(2 + n_h, 2 + n − n_h) vs N(θ̂; θ̂(1 − θ̂)/n), n = 10 and 100
+     Roles: truth / P / first estimator / classical f-a; model / Q / second estimator / Bayesian f-b; red only for the answer.
+     crit samples: mulberry32, Pois(4) by Knuth's product of uniforms, NB(2; 1/3) as the sum of two geometric counts
+       a) seed 10, Pois(4):     x̄₁₀ = 3,5, x̄₁₀₀ = 4,08, x̄₁₀₀₀₀ = 4,0161 (|x̄ − 4| / SE = 0,79; 0,40; 0,80; SE = 2/√n)
+       b) seed 15, NB(2; 1/3):  x̄₁₀ = 3,4, x̄₁₀₀ = 3,79, x̄₁₀₀₀₀ = 4,0211 (|x̄ − 4| / SE = 0,55; 0,61; 0,61; SE = √12/√n)
+     Every number is computed here. Style «Роли», kit/fig.css. -->
+<style>
+.thk{stroke-width:2.5px}
+.dsh{stroke-dasharray:5 4}
+.n1{opacity:.4}.n2{opacity:.6}
+.halo{paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round}
+.bg{fill:var(--background)}
+.mu{--c:var(--muted-foreground)}
+.band{opacity:.5}
+.hi{color:var(--fig-hi)}
+.nt{margin:4px 0 0;border:0;padding:0}
+.f-cmp{--w:264px}
+.pnl+.pnl{margin-top:20px}
+.box{display:inline-block;padding:0 4px;border:2.5px solid var(--fig-hi);border-radius:4px}
+.ht{position:relative;display:inline-block}.ht::after{content:'ˆ';position:absolute;left:50%;top:-.42em;transform:translateX(-25%);font-style:normal}
+svg.f .it{font-style:italic}
+.wn{max-width:560px}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'views';
+const root=document.getElementById('root');
+// ---- formatting
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const fx=(x,d)=>x.toFixed(d).replace('.',',').replace('-','−');
+// «0,021» when the value is exact to d places, «≈ 0,0107» otherwise
+const ap=(x,d)=>Math.abs(+x.toFixed(d)-x)<1e-12?f(x,d):'≈ '+fx(x,d);
+const TH='<i class="ht">θ</i>';   // θ̂ in HTML
+const sup=n=>String(n).replace(/[-0-9]/g,c=>'⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(c)]);
+// two significant digits, or a·10⁻ᵏ below 0,001
+const pf=x=>{const e=Math.floor(Math.log10(x));if(x>=1e-3)return fx(x,Math.max(0,1-e));let m=Math.round(x/10**e);let k=e;if(m==10){m=1;k++}return `${m}·10${sup(k)}`};
+const th=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+// math text for SVG: Latin and Greek letters italic (with their combining accents), everything else upright; _{x} is a subscript
+// math text for SVG: Latin and Greek letters italic, ln and everything else upright; _{x} is a subscript;
+// a letter with U+0302 / U+0303 gets a drawn hat / tilde (accents(), after layout), since fonts misplace combining marks
+const L1='A-Za-zα-ωΑ-Ω';
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(new RegExp(`ln|[${L1}][\u0302\u0303]?|[^${L1}]+`,'g'),m=>m=='ln'?`<tspan class="f-up">ln</tspan>`
+  :m.length==2&&/[\u0302\u0303]/.test(m[1])?`<tspan class="${m[1]=='\u0302'?'hat':'tld'}">${m[0]}</tspan>`
+  :new RegExp(`^[${L1}]$`).test(m)?m:`<tspan class="f-up">${m}</tspan>`)).join('');
+const accents=()=>document.querySelectorAll('tspan.hat,tspan.tld').forEach(t=>{
+ const e=t.getExtentOfChar(0),st=t.getStartPositionOfChar(0),fs=parseFloat(getComputedStyle(t).fontSize),txt=t.closest('text');
+ const role=['f-a','f-b','f-hi'].find(c=>txt.classList.contains(c))||'f-ink',cx=e.x+e.width/2+fs*.1,y=st.y-fs*.8,w=fs*.2,h=fs*.17;
+ const d=t.classList.contains('hat')?`M${cx-w} ${y}L${cx} ${y-h}L${cx+w} ${y}`:`M${cx-w} ${y-h/3}q${w/2} ${-h} ${w} 0t${w} 0`;
+ const pa=document.createElementNS('http://www.w3.org/2000/svg','path');pa.setAttribute('class',role+' f-edge');pa.setAttribute('d',d);txt.parentNode.appendChild(pa)});
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const sum=a=>a.reduce((s,v)=>s+v,0);
+// ---- numerics: Lanczos lgamma, densities and pmfs (log space where it matters)
+function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
+const lB=(a,b)=>lgam(a)+lgam(b)-lgam(a+b);
+const beta=(t,a,b)=>t<=0||t>=1?0:Math.exp((a-1)*Math.log(t)+(b-1)*Math.log(1-t)-lB(a,b));
+const lbin=(k,n,p)=>lgam(n+1)-lgam(k+1)-lgam(n-k+1)+k*Math.log(p)+(n-k)*Math.log(1-p);
+const bin=(k,n,p)=>Math.exp(lbin(k,n,p));
+const lpoi=(k,m)=>k*Math.log(m)-m-lgam(k+1);
+const lnb=(k,r,p)=>lgam(k+r)-lgam(r)-lgam(k+1)+r*Math.log(p)+k*Math.log(1-p);
+const nrm=(x,m,v)=>Math.exp(-((x-m)**2)/(2*v))/Math.sqrt(2*Math.PI*v);
+// ---- a plot frame: y guides with labelled ticks, x axis at the bottom with ticks
+function plot({x0=36,y0=10,w=320,h=140,xmin=0,xmax=1,ymin=0,ymax,xt=[],yt=[],xd=1,yd=1,yaxis=true,xly=16,xlab=true,yfmt}){
+ const X=t=>x0+(t-xmin)/(xmax-xmin)*w,Y=v=>y0+h-(v-ymin)/(ymax-ymin)*h,H=y0+h;let s='';
+ const yl=yfmt||(t=>t?fx(t,yd):'0');
+ for(const t of yt)s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(t)+4}" text-anchor="end">${yl(t)}</text>`;
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${H}" y2="${H}"/>`;
+ if(yaxis)s+=`<line class="f-axis" x1="${x0}" x2="${x0}" y1="${y0}" y2="${H}"/>`;
+ for(const t of xt)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${H}" y2="${H+4}"/>`+(xlab?`<text class="f-sm f-num" x="${X(t)}" y="${H+xly}" text-anchor="middle">${t?f(t,xd):'0'}</text>`:'');
+ const line=(fn,a=xmin,b=xmax,m=400,YY=Y)=>{let d='';for(let i=0;i<=m;i++){const t=a+(b-a)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+YY(fn(t)).toFixed(2)}return d};
+ const area=(fn,a=xmin,b=xmax,m=400)=>line(fn,a,b,m)+`L${X(b).toFixed(2)} ${Y(Math.max(ymin,0))}L${X(a).toFixed(2)} ${Y(Math.max(ymin,0))}Z`;
+ return {X,Y,H,s,line,area,x0,y0,w,h};
+}
+const tri=(x,y,cls='f-ink f-obs')=>`<path class="${cls}" d="M${x} ${y} l-6 10 h12 z"/>`;
+const sw=(cls,extra='')=>`<svg class="f" width="22" height="10" viewBox="0 0 22 10" style="display:inline-block"><line class="${cls} f-edge ${extra}" x1="1" x2="21" y1="5" y2="5"/></svg>`;
+const bx=(cls,lvl)=>`<svg class="f" width="12" height="10" viewBox="0 0 12 10" style="display:inline-block"><rect class="${cls} ${lvl}" x=".75" y=".75" width="10.5" height="8.5"/></svg>`;
+// a red outline around every <text class="boxme"> (measured after layout)
+const boxes=()=>document.querySelectorAll('text.boxme').forEach(t=>{const b=t.getBBox(),r=document.createElementNS('http://www.w3.org/2000/svg','rect');
+ r.setAttribute('class','f-ans');r.setAttribute('x',b.x-5);r.setAttribute('y',b.y-3);r.setAttribute('width',b.width+10);r.setAttribute('height',b.height+6);r.setAttribute('rx',4);t.parentNode.appendChild(r)});
+
+// ---- the coin of the chapter: 10 throws, θ₀ = 0,3; data D₁₀ = 3 «головы» из 10; prior Beta(2, 2)
+const N0=10,T0=.3,NH=3,A0=2,B0=2;
+const pk=range(0,N0).map(k=>bin(k,N0,T0));
+
+// ===== views (Рис. 1.1): the two views of the parameter
+if(mode=='views'){
+ const a=A0+NH,b=B0+N0-NH,m=a/(a+b),dmax=beta((a-1)/(a+b-2),a,b),ymb=Math.ceil(dmax);
+ const xt=[0,.2,.4,.6,.8,1],W=264;
+ const pa=plot({x0:32,y0:28,w:216,h:120,ymax:.3,yt:[0,.1,.2],xt,xly:28});
+ let s=pa.s+`<text class="f-m" x="0" y="12">${mt('P(θ̂ = k/10)')}</text>`;
+ pk.forEach((p,k)=>s+=`<rect class="f-a f-obs" x="${pa.X(k/N0)-4.5}" y="${pa.Y(p)}" width="9" height="${pa.H-pa.Y(p)}"/>`);
+ s+=`<line class="f-ink f-edge" x1="${pa.X(T0)}" x2="${pa.X(T0)}" y1="${pa.y0-8}" y2="${pa.H+4}"/>`;
+ s+=`<text class="f-m" x="${pa.X(T0)+6}" y="${pa.y0-2}">${mt('θ_{0} = '+f(T0))}</text>`;
+ s+=`<text class="f-m" x="${pa.X(1)+8}" y="${pa.H+4}">${mt('θ̂')}</text>`;
+ const pb=plot({x0:32,y0:28,w:216,h:120,ymax:ymb,yt:range(0,ymb),yd:0,xt,xly:28});
+ const D=t=>beta(t,a,b);
+ let u=pb.s+`<text class="f-lb" x="0" y="14">плотность <tspan class="f-m">θ</tspan></text>`;
+ u+=`<path class="f-b f-given" d="${pb.area(D)}"/><path class="f-b f-edge thk" d="${pb.line(D)}"/>`;
+ u+=`<text class="f-lb" x="${pb.X(1)}" y="${pb.y0+12}" text-anchor="end">данные: ${NH} «головы» из ${N0}</text>`;
+ u+=`<text class="f-b" x="${pb.X(.62)}" y="${pb.Y(D(.62))-8}">Beta(${a}, ${b})</text>`;
+ u+=`<line class="f-guide" x1="${pb.X(m)}" x2="${pb.X(m)}" y1="${pb.H}" y2="${pb.Y(D(m))}"/>`+tri(pb.X(m),pb.H+3,'f-b f-obs');
+ u+=`<text x="${pb.X(m)+9}" y="${pb.H+13}">среднее ${a}/${a+b} ≈ ${fx(m,3)}</text>`;
+ u+=`<text class="f-m" x="${pb.X(1)+8}" y="${pb.H+4}">θ</text>`;
+ root.innerHTML=`<div class="f-cmp">`+
+  `<div class="f-a"><div class="f-ttl">а) классическая</div>${svg(W,pa.H+36,s)}`+
+  `<p class="f-v"><b><i>θ</i><sub>0</sub> фиксирован, ${TH} случайна</b><br>столбики — вероятности всех значений ${TH} = <i>n<sub>h</sub></i>/${N0} при <i>n<sub>h</sub></i> ~ Bin(${N0}; ${f(T0)})</p></div>`+
+  `<div class="f-b"><div class="f-ttl">б) байесовская</div>${svg(W,pb.H+36,u)}`+
+  `<p class="f-v"><b>данные фиксированы, <i>θ</i> случаен</b><br>кривая — апостериорная плотность при априорной Beta(${A0}, ${B0})</p></div></div>`;
+}
+
+// ===== mse (Рис. 1.2): two estimators over the same series, bias² + variance
+if(mode=='mse'){
+ const est=[{v:k=>k/N0,c:'f-a',l:'а) θ̂ = n_{h}/10'},{v:k=>(k+2)/(N0+4),c:'f-b',l:'б) θ̃ = (n_{h} + 2)/14'}];
+ est.forEach(e=>{e.m=sum(pk.map((p,k)=>p*e.v(k)));e.var=sum(pk.map((p,k)=>p*(e.v(k)-e.m)**2));e.bias=e.m-T0;e.mse=e.var+e.bias**2});
+ const best=est[0].mse<est[1].mse?0:1,X0=40,W=320,h=72,rows=[28,152];
+ const X=t=>X0+t*W;
+ let s='';
+ est.forEach((e,i)=>{
+  const pl=plot({x0:X0,y0:rows[i],w:W,h,ymax:.3,yt:[],xt:[0,.2,.4,.6,.8,1],xly:30,xlab:i==1,yaxis:false});
+  s+=pl.s;
+  pk.forEach((p,k)=>s+=`<rect class="${e.c} f-obs" x="${X(e.v(k))-5}" y="${pl.Y(p)}" width="10" height="${pl.H-pl.Y(p)}"/>`);
+  s+=tri(X(e.m),pl.H+3,e.c+' f-obs');
+  s+=`<text class="f-m ${e.c}" x="${X(1)}" y="${rows[i]+12}" text-anchor="end">${mt(e.l)}</text>`;
+  const nx=384,vx=556,y=rows[i]+8,L=[['смещение',e.bias],['дисперсия',e.var]];
+  L.forEach(([t,v],j)=>s+=`<text class="f-lb" x="${nx}" y="${y+18*j}">${t}</text><text class="f-num" x="${vx}" y="${y+18*j}" text-anchor="end">${Math.abs(v)<1e-12?'0':ap(v,v<.02?4:3)}</text>`);
+  s+=`<text class="f-lb" x="${nx}" y="${y+40}">среднеквадратическая</text><text class="f-lb" x="${nx}" y="${y+58}">ошибка</text>`;
+  s+=`<text class="f-num f-st${i==best?' boxme':''}" x="${vx-(i==best?4:0)}" y="${y+58}" text-anchor="end">${ap(e.mse,e.mse<.02?4:3)}</text>`;
+ });
+ const H1=rows[1]+h;
+ s+=`<line class="f-guide" x1="${X(T0)}" x2="${X(T0)}" y1="${rows[0]-4}" y2="${H1+14}"/>`;
+ s+=`<text class="f-m halo" x="${X(T0)}" y="${H1+30}" text-anchor="middle">${mt('θ_{0}')}</text>`;
+ s+=`<text class="f-sm" x="${X(.82)}" y="${H1+48}" text-anchor="middle">▲ среднее оценки</text>`;
+ root.innerHTML=svg(560,H1+56,s);boxes();
+}
+
+// ===== loglik (Рис. 2.1): likelihood and log-likelihood of 3 «головы» из 10
+if(mode=='loglik'){
+ const L=t=>t**NH*(1-t)**(N0-NH),l=t=>NH*Math.log(t)+(N0-NH)*Math.log(1-t),tm=NH/N0;
+ const xt=[0,.2,.4,.6,.8,1],ymL=Math.ceil(L(tm)*1e3*1.1*2)/2/1e3;
+ const A=plot({x0:44,y0:24,w:320,h:110,ymax:ymL,yt:range(0,Math.floor(ymL*1e3)).map(i=>i/1e3),xt,xlab:false,yfmt:t=>t?f(t*1e3):'0'});
+ const B=plot({x0:44,y0:A.H+28,w:320,h:140,ymin:-25,ymax:-5,yt:[-25,-20,-15,-10,-5],yd:0,xt});
+ let s=A.s+B.s;
+ s+=`<text class="f-sm" x="${A.x0-6}" y="${A.y0-10}" text-anchor="end">×10${sup(-3)}</text>`;
+ s+=`<line class="f-guide" x1="${A.X(tm)}" x2="${A.X(tm)}" y1="${A.y0-4}" y2="${B.H+4}"/>`;
+ s+=`<defs><clipPath id="cb"><rect x="${B.x0}" y="${B.y0}" width="${B.w}" height="${B.h}"/></clipPath></defs>`;
+ s+=`<path class="f-ink f-edge thk" d="${A.line(L)}"/><g clip-path="url(#cb)"><path class="f-ink f-edge thk" d="${B.line(l,1e-4,1-1e-4,800)}"/></g>`;
+ s+=`<circle class="f-hi f-obs" cx="${A.X(tm)}" cy="${A.Y(L(tm))}" r="4"/><circle class="f-hi f-obs" cx="${B.X(tm)}" cy="${B.Y(l(tm))}" r="4"/>`;
+ s+=`<text class="f-m halo" x="${A.X(.52)}" y="${A.Y(L(.52))-10}">${mt('L(θ) = θ³(1 − θ)⁷')}</text>`;
+ s+=`<text class="f-m halo" x="${B.X(.36)}" y="${B.Y(-14)}">${mt('ℓ(θ) = 3 ln θ + 7 ln(1 − θ)')}</text>`;
+ s+=`<text class="f-m f-hi f-st" x="${B.X(tm)}" y="${B.H+34}" text-anchor="middle">${mt('θ̂ = '+f(tm))}</text>`;
+ s+=`<text class="f-m" x="${B.X(1)+8}" y="${B.H+4}">θ</text>`;
+ root.innerHTML=side(svg(400,B.H+42,s),
+  `<b><i>L</i>(<i>θ</i>)</b> — вероятность наблюдённой серии (${NH} «головы» из ${N0}) как функция <i>θ</i>; по высоте ×10<sup>−3</sup>.<br><br>`+
+  `<b><i>ℓ</i>(<i>θ</i>) = ln <i>L</i>(<i>θ</i>)</b>; ниже −25 обрезана.<br><br>`+
+  `ln возрастает, поэтому максимум у обеих кривых в одной точке <b class="hi">${TH} = ${NH}/${N0} = ${f(tm)}</b>:<br>`+
+  `<i>L</i>(${f(tm)}) ≈ ${fx(L(tm)*1e3,2)}·10<sup>−3</sup>, <i>ℓ</i>(${f(tm)}) ≈ ${fx(l(tm),2)}.`);
+}
+
+// ===== conc (Рис. 3.1): n_h/n concentrates around θ₀
+if(mode=='conc'){
+ const NS=[10,100,1000],XM=.6,X0=80,W=320,h=56,gap=24,top=28,E=.1;
+ const X=t=>X0+t/XM*W;
+ // |k/n − θ₀| > 0,1 in integers: |10k − 3n| > n
+ const out=(k,n)=>Math.abs(10*k-3*n)>n;
+ let s='';
+ const yb=top+NS.length*(h+gap)-gap;
+ s+=`<rect class="mu f-given band" x="${X(T0-E)}" y="${top-6}" width="${X(T0+E)-X(T0-E)}" height="${yb-top+6}"/>`;
+ s+=`<text class="f-sm" x="${X(T0)}" y="${top-12}" text-anchor="middle">${mt('|θ̂ − θ_{0}| ≤ 0,1').replace(/(?<![\w"])([θ])/g,'<tspan class="it">$1</tspan>')}</text>`;
+ s+=`<text class="f-m" x="424" y="${top-12}">${mt('P(|θ̂ − θ_{0}| > 0,1)')}</text>`;
+ NS.forEach((n,i)=>{
+  const y0=top+i*(h+gap),ks=range(0,n),lp=ks.map(k=>lbin(k,n,T0)),p=lp.map(Math.exp);
+  const pout=sum(ks.filter(k=>out(k,n)).map(k=>p[k])),beyond=sum(ks.filter(k=>k/n>XM+1e-12).map(k=>p[k]));
+  const ymax=Math.max(...p)*1.08,Y=v=>y0+h-v/ymax*h,H=y0+h;
+  if(n<=100){const bw=n==10?16:Math.max(1,W/XM/n*.7);
+   ks.filter(k=>k/n<=XM+1e-12).forEach(k=>s+=`<rect class="${out(k,n)?'f-hi':'f-a'} f-obs" x="${(X(k/n)-bw/2).toFixed(2)}" y="${Y(p[k]).toFixed(2)}" width="${bw.toFixed(2)}" height="${(H-Y(p[k])).toFixed(2)}"/>`);
+  }else{ // filled area over k/n, split at the band
+   const ar=(a,b)=>{let d=`M${X(a/n).toFixed(2)} ${H}`;for(let k=a;k<=b;k++)d+=`L${X(k/n).toFixed(2)} ${Y(p[k]).toFixed(2)}`;return d+`L${X(b/n).toFixed(2)} ${H}Z`};
+   const lo=Math.ceil((T0-E)*n),hi=Math.floor((T0+E)*n);
+   s+=`<path class="f-hi f-obs" d="${ar(0,lo)}"/><path class="f-hi f-obs" d="${ar(hi,Math.floor(XM*n))}"/><path class="f-a f-obs" d="${ar(lo,hi)}"/>`;
+  }
+  s+=`<line class="f-axis" x1="${X0}" x2="${X(XM)}" y1="${H}" y2="${H}"/>`;
+  s+=`<text class="f-m" x="${X0-12}" y="${y0+h/2+10}" text-anchor="end">${mt('n = '+th(n))}</text>`;
+  s+=`<text class="f-st f-hi f-num" x="424" y="${y0+h/2+10}">≈ ${pf(pout)}</text>`;
+  if(beyond>5e-4)s+=`<text class="f-sm" x="424" y="${y0+h/2+28}">из них ${pf(beyond)} правее ${f(XM)}</text>`;
+ });
+ s+=`<line class="f-guide" x1="${X(T0)}" x2="${X(T0)}" y1="${top-6}" y2="${yb+4}"/>`;
+ range(0,6).forEach(i=>{const t=i/10;s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${yb}" y2="${yb+4}"/><text class="f-sm f-num" x="${X(t)}" y="${yb+16}" text-anchor="middle">${t?f(t):'0'}</text>`});
+ s+=`<text class="f-m" x="${X(XM)+8}" y="${yb+4}">${mt('θ̂')}</text>`;
+ root.innerHTML=svg(560,yb+24,s);
+}
+
+// ===== logz (Рис. 4.1): ln z ≤ z − 1
+if(mode=='logz'){
+ const pl=plot({x0:36,y0:24,w:216,h:216,xmin:0,xmax:3,ymin:-2.5,ymax:2,yt:[],xt:[],yaxis:false});
+ const X=pl.X,Y=pl.Y;
+ let s=`<line class="f-axis" x1="${X(0)}" x2="${X(3)}" y1="${Y(0)}" y2="${Y(0)}"/><line class="f-axis" x1="${X(0)}" x2="${X(0)}" y1="${Y(2)}" y2="${Y(-2.5)}"/>`;
+ [1,2,3].forEach(t=>s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${Y(0)}" y2="${Y(0)+4}"/><text class="f-sm f-num" x="${X(t)}" y="${Y(0)+16}" text-anchor="middle">${t}</text>`);
+ [-2,-1,1,2].forEach(t=>s+=`<line class="f-axis" x1="${X(0)-4}" x2="${X(0)}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${X(0)-8}" y="${Y(t)+4}" text-anchor="end">${fx(t,0)}</text>`);
+ s+=`<text class="f-sm f-num" x="${X(0)-8}" y="${Y(0)+4}" text-anchor="end">0</text>`;
+ s+=`<path class="f-ink f-edge" d="${pl.line(z=>z-1,0,3,2)}"/>`;
+ s+=`<path class="f-ink f-edge thk" d="${pl.line(Math.log,Math.exp(-2.5),3,400)}"/>`;
+ s+=`<circle class="f-hi f-obs" cx="${X(1)}" cy="${Y(0)}" r="4"/>`;
+ s+=`<text class="f-m halo" x="${X(2.2)-6}" y="${Y(1.2)-6}" text-anchor="end">${mt('y = z − 1')}</text>`;
+ s+=`<text class="f-m halo" x="${X(2.2)+4}" y="${Y(Math.log(2.2))+20}">${mt('y = ln z')}</text>`;
+ s+=`<text class="f-m f-hi halo" x="${X(1)+8}" y="${Y(0)+18}">${mt('(1; 0)')}</text>`;
+ s+=`<text class="f-m" x="${X(3)+8}" y="${Y(0)+4}">z</text><text class="f-m" x="${X(0)}" y="${Y(2)-8}" text-anchor="middle">y</text>`;
+ root.innerHTML=side(svg(280,pl.H+8,s),
+  `<b>ln <i>z</i> ≤ <i>z</i> − 1</b>, равенство только при <i>z</i> = 1.<br><br>`+
+  `Прямая <i>y</i> = <i>z</i> − 1 касается кривой <i>y</i> = ln <i>z</i> в точке <span class="hi">(1; 0)</span>: там у обеих значение 0 и наклон 1. `+
+  `ln <i>z</i> выпукла вверх, поэтому всюду лежит под своей касательной.`);
+}
+
+// ===== kl (Рис. 4.2): NB(2; 1/3) vs Pois(4), contributions to D_KL(P‖Q)
+if(mode=='kl'){
+ const r=2,p=1/3,m=4,KM=15,KMAX=400,ks=range(0,KM),all=range(0,KMAX);
+ const lP=k=>lnb(k,r,p),lQ=k=>lpoi(k,m),c=k=>Math.exp(lP(k))*(lP(k)-lQ(k));
+ const P=ks.map(k=>Math.exp(lP(k))),Qv=ks.map(k=>Math.exp(lQ(k))),C=ks.map(c);
+ const DPQ=sum(all.map(c)),DQP=sum(all.map(k=>Math.exp(lQ(k))*(lQ(k)-lP(k))));
+ const grp=(a,b)=>sum(range(a,b).map(c)),g01=grp(0,1),g2=grp(2,2),g37=grp(3,7),g8=grp(8,KMAX),tail=grp(KM+1,KMAX);
+ const x0=48,gw=32,bw=12,W=560,gx=k=>x0+k*gw+4;
+ const A=plot({x0,y0:28,w:(KM+1)*gw,h:120,ymax:.2,yt:[0,.05,.1,.15,.2],yd:2,yaxis:false});
+ let s=A.s;
+ ks.forEach(k=>{
+  s+=`<rect class="f-a f-obs" x="${gx(k)}" y="${A.Y(P[k])}" width="${bw}" height="${A.H-A.Y(P[k])}"/>`;
+  s+=`<rect class="f-b f-obs" x="${gx(k)+bw}" y="${A.Y(Qv[k])}" width="${bw}" height="${A.H-A.Y(Qv[k])}"/>`;
+  s+=`<text class="f-sm f-num" x="${gx(k)+bw}" y="${A.H+16}" text-anchor="middle">${k}</text>`;
+ });
+ const lgx=x0+8*gw;
+ s+=`<rect class="f-a f-obs" x="${lgx}" y="6" width="10" height="10"/><text x="${lgx+16}" y="15"><tspan class="f-m">P</tspan> = NB(${r}; 1/3)</text>`;
+ s+=`<rect class="f-b f-obs" x="${lgx+124}" y="6" width="10" height="10"/><text x="${lgx+140}" y="15"><tspan class="f-m">Q</tspan> = Pois(${m})</text>`;
+ s+=`<text class="f-m" x="${x0+(KM+1)*gw+4}" y="${A.H+16}">k</text>`;
+ const B=plot({x0,y0:A.H+48,w:(KM+1)*gw,h:150,ymin:-.12,ymax:.26,yt:[-.1,0,.1,.2],yd:1,yaxis:false});
+ s+=B.s.replace(/<line class="f-axis"[^>]*\/>/,'');
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+(KM+1)*gw}" y1="${B.Y(0)}" y2="${B.Y(0)}"/>`;
+ s+=`<text class="f-m" x="${x0}" y="${B.y0-8}">${mt('P(k) ln(P(k)/Q(k))')}</text>`;
+ ks.forEach(k=>{const y=B.Y(Math.max(C[k],0)),hh=Math.abs(B.Y(C[k])-B.Y(0));
+  s+=`<rect class="${C[k]>=0?'f-a':'f-b'} f-obs" x="${gx(k)+bw/2}" y="${y}" width="${bw}" height="${hh}"/>`});
+ // brackets over the groups
+ const brk=(a,b,yv,up,lab,open)=>{const xa=gx(a)+bw/2-2,xb=open?x0+(KM+1)*gw-8:gx(b)+bw*1.5+2,y=B.Y(yv),t=up?4:-4;
+  return `<path class="f-axis" d="M${xa} ${y+t}V${y}H${xb}${open?'':`V${y+t}`}"/>`+(open?`<path class="f-ink f-obs" d="M${xb+6} ${y}l-7 -3.5v7z"/>`:'')+
+   `<text class="f-num f-st" x="${(xa+xb)/2}" y="${up?y-6:y+15}" text-anchor="middle">${lab}</text>`};
+ const sg=v=>(v>=0?'+':'−')+fx(Math.abs(v),3);
+ s+=brk(0,1,Math.max(C[0],C[1])+.012,true,sg(g01));
+ s+=brk(3,7,Math.min(...C.slice(3,8))-.012,false,sg(g37));
+ s+=brk(8,KM,Math.max(...C.slice(8))+.012,true,`${sg(g8)} при k ≥ 8`.replace('k','<tspan class="f-m">k</tspan>'),true);
+ root.innerHTML=svg(W,B.H+8,s)+
+  `<p class="f-side nt wn">Сверху: <i>P</i>(<i>k</i>) = (<i>k</i> + 1)(1/3)<sup>2</sup>(2/3)<sup><i>k</i></sup> и <i>Q</i>(<i>k</i>) = e<sup>−4</sup>4<sup><i>k</i></sup>/<i>k</i>!, среднее у обоих ${m}. `+
+  `Снизу: вклад каждого <i>k</i>; вверх и синим, где <i>P</i>(<i>k</i>) &gt; <i>Q</i>(<i>k</i>), вниз и охрой, где меньше. `+
+  `Скобки — суммы вкладов; <i>k</i> = 2 даёт ${sg(g2)}, хвост <i>k</i> ≥ ${KM+1} правее рисунка — ${sg(tail)}.</p>`+
+  `<p class="f-side nt wn">Сумма всех вкладов: <i>D</i><sub>KL</sub>(<i>P</i>‖<i>Q</i>) ≈ <b class="box">${fx(DPQ,3)}</b>. В обратную сторону <i>D</i><sub>KL</sub>(<i>Q</i>‖<i>P</i>) ≈ <b>${fx(DQP,3)}</b>: дивергенция несимметрична.</p>`;
+}
+
+// ===== crit (Рис. 5.1): the sample criterion of the Poisson model vs its limit D_KL(p*‖Pois(λ))
+if(mode=='crit'){
+ const mb=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ const poisS=(u,l)=>{const L=Math.exp(-l);let k=0,q=1;for(;;){q*=u();if(q<=L)return k;k++}};
+ const geo=(u,q)=>Math.floor(Math.log(1-u())/Math.log(1-q));
+ const NS=[10,100,10000],LM=4,LMIN=1,LMAX=9;
+ const P=[
+  {t:'а) данные из Pois(4)',nm:'Pois(4)',seed:10,draw:u=>poisS(u,LM),lp:k=>lpoi(k,LM),V:4},
+  {t:'б) данные из NB(2; 1/3)',nm:'NB(2; 1/3)',seed:15,draw:u=>geo(u,1/3)+geo(u,1/3),lp:k=>lnb(k,2,1/3),V:12}];
+ P.forEach(d=>{
+  const u=mb(d.seed),x=range(1,NS[NS.length-1]).map(()=>d.draw(u));
+  d.c=NS.map(n=>{const xs=x.slice(0,n);const xb=sum(xs)/n,S1=sum(xs.map(d.lp))/n,S3=sum(xs.map(k=>lgam(k+1)))/n;
+   return {n,xb,fn:l=>S1-(xb*Math.log(l)-l-S3)}});
+  const K=range(0,300),pk=K.map(k=>Math.exp(d.lp(k))),EX=sum(K.map(k=>k*pk[k])),El=sum(K.map(k=>pk[k]*d.lp(k))),Ef=sum(K.map(k=>pk[k]*lgam(k+1)));
+  d.D=l=>El-(EX*Math.log(l)-l-Ef);d.EX=EX;
+ });
+ const lam=range(0,200).map(i=>LMIN+(LMAX-LMIN)*i/200);
+ const vals=P.flatMap(d=>[...d.c.map(c=>lam.map(c.fn)),lam.map(d.D)].flat());
+ const ymax=Math.ceil(Math.max(...vals)*2)/2,ymin=Math.min(0,Math.floor(Math.min(...vals)*2)/2);
+ const cls=['n1','n2',''],thk=['','','thk'];
+ root.innerHTML=P.map(d=>{
+  const pl=plot({x0:40,y0:12,w:320,h:180,xmin:LMIN,xmax:LMAX,ymin,ymax,yt:range(Math.round(ymin*2),Math.round(ymax*2)).map(i=>i/2),yd:1,xt:range(LMIN,LMAX),xd:0});
+  let s=pl.s;
+  s+=`<defs><clipPath id="c${d.seed}"><rect x="${pl.x0}" y="${pl.y0}" width="${pl.w}" height="${pl.h}"/></clipPath></defs><g clip-path="url(#c${d.seed})">`;
+  d.c.forEach((c,i)=>s+=`<path class="f-a f-edge ${cls[i]} ${thk[i]}" d="${pl.line(c.fn,LMIN,LMAX,200)}"/>`);
+  s+=`<path class="f-ink f-edge thk dsh" d="${pl.line(d.D,LMIN,LMAX,200)}"/></g>`;
+  d.c.forEach((c,i)=>s+=`<circle class="f-a f-obs ${cls[i]}" cx="${pl.X(c.xb)}" cy="${pl.Y(c.fn(c.xb))}" r="${i==2?4:3.5}"/>`);
+  const dm=d.D(d.EX);
+  s+=`<circle class="f-ans" cx="${pl.X(d.EX)}" cy="${pl.Y(dm)}" r="7"/>`;
+  s+=`<text class="f-m f-hi halo" x="${pl.X(d.EX)}" y="${pl.Y(dm)-14}" text-anchor="middle">${mt('λ* = '+f(d.EX,3))}</text>`;
+  s+=`<text class="f-m" x="${pl.X(LMAX)+8}" y="${pl.H+4}">λ</text>`;
+  const xbs=d.c.map(c=>`<i>x̄</i><sub>${th(c.n)}</sub> = ${f(c.xb)}`).join('<br>');
+  return `<div class="pnl"><div class="f-ttl">${d.t}</div>`+side(svg(400,pl.H+24,s),
+   `Одна выборка из ${d.nm}, первые <i>n</i> значений:<br>`+
+   d.c.map((c,i)=>`${sw('f-a',cls[i]+' '+(thk[i]||''))} <i>n</i> = ${th(c.n)}`).join('<br>')+
+   `<br>точка — минимум, <i>λ</i> = <i>x̄<sub>n</sub></i>:<br>${xbs}<br><br>`+
+   `${sw('f-ink','thk dsh')} <i>D</i><sub>KL</sub>(<i>p</i>*‖Pois(<i>λ</i>)), минимум <span class="hi">○</span> при <i>λ</i> = ${f(d.EX,3)}, значение <b>${Math.abs(dm)<5e-4?'0':'≈ '+fx(dm,3)}</b>`)+`</div>`;
+ }).join('');
+}
+
+// ===== simplex (Рис. 5.2): distributions on {0, 1, 2}, the binomial curve and the KL projection of p*
+if(mode=='simplex'){
+ const ps=[.5,.1,.4],Ek=ps[1]+2*ps[2],qs=Ek/2,bq=q=>[(1-q)**2,2*q*(1-q),q*q];
+ const pr=bq(qs),D=sum(ps.map((v,k)=>v*Math.log(v/pr[k])));
+ const L=320,Hh=L*Math.sqrt(3)/2,x0=40,yb=24+Hh;
+ const pt=v=>[x0+L*(v[1]/2+v[2]),yb-Hh*v[1]];   // horizontal ∝ E k = p₁ + 2p₂
+ const P0=pt([1,0,0]),P1=pt([0,1,0]),P2=pt([0,0,1]);
+ let s=`<path class="f-frame" d="M${P0}L${P1}L${P2}Z"/>`;
+ let d='';for(let i=0;i<=200;i++){const q=i/200,[x,y]=pt(bq(q));d+=(i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)}
+ s+=`<path class="f-b f-edge thk" d="${d}"/>`;
+ [.25,.75].forEach(q=>{const [x,y]=pt(bq(q));s+=`<circle class="f-b f-obs" cx="${x}" cy="${y}" r="2.5"/><text class="f-sm f-b" x="${x}" y="${y-8}" text-anchor="middle">${f(q)}</text>`});
+ const [ax,ay]=pt(ps),[bx2,by]=pt(pr);
+ s+=`<line class="f-guide" x1="${ax}" x2="${bx2}" y1="${ay}" y2="${by}"/>`;
+ s+=`<line class="f-guide" x1="${ax}" x2="${ax}" y1="${yb}" y2="${yb+6}"/><text class="f-sm f-num" x="${ax}" y="${yb+18}" text-anchor="middle"><tspan class="it">E k</tspan> = ${f(Ek)}</text>`;
+ s+=`<circle class="f-a f-obs" cx="${ax}" cy="${ay}" r="4.5"/><circle class="f-ans" cx="${bx2}" cy="${by}" r="5.5"/>`;
+ s+=`<text class="f-m f-a halo" x="${ax+10}" y="${ay+4}">${mt('p*')}</text>`;
+ s+=`<text class="f-hi halo" x="${bx2-10}" y="${by-10}" text-anchor="end">Bin(2; ${f(qs)})</text>`;
+ s+=`<text class="f-b halo" x="${pt(bq(.18))[0]-8}" y="${pt(bq(.18))[1]}" text-anchor="end">Bin(2; <tspan class="f-m">q</tspan>)</text>`;
+ s+=`<text class="f-st" x="${P0[0]-8}" y="${P0[1]+4}" text-anchor="end">0</text><text class="f-st" x="${P2[0]+8}" y="${P2[1]+4}">2</text><text class="f-st" x="${P1[0]}" y="${P1[1]-8}" text-anchor="middle">1</text>`;
+ const v=a=>'('+a.map(x=>f(x)).join('; ')+')';
+ root.innerHTML=side(svg(400,yb+26,s),
+  `Точка треугольника — распределение (<i>p</i><sub>0</sub>; <i>p</i><sub>1</sub>; <i>p</i><sub>2</sub>) на {0, 1, 2}; вершина <i>k</i> — вся вероятность на <i>k</i>. По горизонтали — <i>E k</i>.<br><br>`+
+  `Охра — модель Bin(2; <i>q</i>), <i>q</i> от 0 до 1 (отмечены 0,25 и 0,75).<br>`+
+  `Синяя точка — <i>p</i>* = ${v(ps)}, вне модели.<br>`+
+  `Красная — ближайшая к <i>p</i>* по <i>D</i><sub>KL</sub>(<i>p</i>*‖·): <b class="hi"><i>q</i>* = <i>E k</i>/2 = ${f(qs)}</b>, Bin(2; ${f(qs)}) = ${v(pr)}, <i>D</i><sub>KL</sub> ≈ <b>${fx(D,3)}</b>.<br><br>`+
+  `<i>E k</i> = ${f(Ek)} у обеих, поэтому пунктир вертикален.`);
+}
+
+// ===== bvm (Рис. 6.1): posterior vs the normal approximation around θ̂
+if(mode=='bvm'){
+ const C=[[10,3],[100,30]],XM=.7,xt=range(0,7).map(i=>i/10);
+ root.innerHTML=`<div class="f-cmp">`+C.map(([n,nh])=>{
+  const a=A0+nh,b=B0+n-nh,tm=nh/n,v=tm*(1-tm)/n,pm=a/(a+b),psd=Math.sqrt(a*b/((a+b)**2*(a+b+1))),nsd=Math.sqrt(v);
+  const po=t=>beta(t,a,b),no=t=>nrm(t,tm,v),dmax=Math.max(po((a-1)/(a+b-2)),no(tm)),step=dmax>5?2:1,ymax=Math.ceil(dmax*1.08/step)*step;
+  const pl=plot({x0:32,y0:12,w:216,h:140,xmax:XM,ymax,yt:range(0,ymax/step).map(i=>i*step),yd:0,xt,xly:28});
+  let s=pl.s+`<path class="f-a f-edge thk dsh" d="${pl.line(no)}"/><path class="f-b f-edge thk" d="${pl.line(po)}"/>`;
+  s+=tri(pl.X(tm),pl.H+3,'f-a f-obs')+tri(pl.X(pm),pl.H+3,'f-b f-obs');
+  s+=`<text class="f-m" x="${pl.X(XM)+8}" y="${pl.H+4}">θ</text>`;
+  return `<div class="f-ink"><div class="f-ttl"><i>n</i> = ${n}, ${nh} «голов${nh%10>=2&&nh%10<=4&&!(nh%100>=12&&nh%100<=14)?'ы':''}»</div>${svg(264,pl.H+36,s)}`+
+   `<p class="f-side nt">${sw('f-b','thk')} Beta(${a}, ${b})<br>среднее <b>${fx(pm,3)}</b>, ст. откл. <b>${fx(psd,n>=100?4:3)}</b><br>`+
+   `${sw('f-a','thk dsh')} N(${f(tm)}; ${f(v,4)})<br>среднее <b>${f(tm,3)}</b>, ст. откл. <b>${fx(nsd,n>=100?4:3)}</b><br>▲ средние</p></div>`;
+ }).join('')+`</div>`;
+}
+accents();
+</script>
