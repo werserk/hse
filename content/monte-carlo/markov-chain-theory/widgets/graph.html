@@ -1,0 +1,219 @@
+<!doctype html><meta charset="utf-8">
+<!-- Graphs and matrices of «Цепи Маркова: классы и стационарность»; the figure is chosen by data-mode on the iframe.
+     chain (Рис. 1.1): the district chain, 1 спокойный f-a, 2 вспышка f-b, P = [[1/2, 1/2], [1, 0]]; P as a table aside.
+     six   (Рис. 2.1, stepper): six-state chain; steps 1 reachability from 3 · 2 4, 5, 6 communicate ·
+           3 inessential 1, 2, 3 (ochre) · 4 essential closed class {4, 5, 6} (blue enclosure).
+     canon (Рис. 2.2): its matrix in the order essential first (4, 5, 6, 1, 2, 3): P₁ blue, rows of B₁ and R ochre,
+           the zero block dashed; a 2×2 block scheme beside it.
+     cyc   (Рис. 3.1): walk on 1–5, C₀ = {1, 3, 5} f-a, C₁ = {2, 4} f-b; bars of P^n_{1,1}, n = 0..10.
+     Every number, class and fraction is computed here from the matrices. Style «Роли», kit/fig.css. -->
+<style>
+.cnt{min-width:64px}
+.thk{stroke-width:2.5px}
+.pm{border-collapse:collapse;margin:2px 0 10px}
+.pm th,.pm td{padding:3px 9px;text-align:center;font-weight:400}
+.pm td{border:1px solid var(--border);color:var(--foreground);font-variant-numeric:tabular-nums}
+.pm .hd{color:var(--muted-foreground)}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'chain';
+const root=document.getElementById('root');
+// ---- exact fractions [p, q]
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const Q=(p,q=1)=>{if(q<0){p=-p;q=-q}const g=gcd(p,q)||1;return [p/g,q/g]};
+const qa=(a,b)=>Q(a[0]*b[1]+b[0]*a[1],a[1]*b[1]), qm=(a,b)=>Q(a[0]*b[0],a[1]*b[1]);
+const qz=a=>a[0]==0, qn=a=>a[0]/a[1];
+const GL={'1/2':'½','1/3':'⅓','2/3':'⅔','1/4':'¼','3/4':'¾','1/8':'⅛','3/8':'⅜','5/8':'⅝','7/8':'⅞'};
+const fr=a=>a[1]==1?String(a[0]).replace('-','−'):(a[0]<0?'−':'')+(GL[`${Math.abs(a[0])}/${a[1]}`]||`${Math.abs(a[0])}/${a[1]}`);
+const mmul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>qa(s,qm(a,B[k][j])),Q(0))));
+const eye=n=>Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>Q(+(i==j))));
+const powers=(P,N)=>{const o=[eye(P.length)];for(let n=1;n<=N;n++)o.push(mmul(o[n-1],P));return o};
+const f=(x,d=3)=>String(+(+x).toFixed(d)).replace('.',',');
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+// base with a superscript and a subscript stacked under it (the subscript is moved back after layout: stack())
+const ps=(b,sp,sb)=>`${b}<tspan class="sp" style="font-size:11px" dy="-7">${sp}</tspan><tspan class="sb f-up" style="font-size:11px" dy="11">${sb}</tspan><tspan dy="-4">&#8203;</tspan>`;
+const stack=()=>document.querySelectorAll('tspan.sb').forEach(t=>{const p=t.previousElementSibling;if(p&&p.classList.contains('sp'))t.setAttribute('dx',-p.getComputedTextLength())});
+const sub=(s,i)=>`${s}<tspan class="f-up" style="font-size:11px" dy="4">${i}</tspan><tspan dy="-4">&#8203;</tspan>`;
+const R=16;
+// node: role '' = neutral outline; ring: extra outline around it (f-ans = the asked set, f-ink = start)
+function node([x,y],lab,role='',o={}){
+ let s=o.fade?'<g opacity=".3">':'<g>';
+ if(role)s+=`<circle class="${role} f-given" cx="${x}" cy="${y}" r="${R}"/><circle class="${role} f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ else s+=`<circle class="f-ink f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ s+=T(x,y+4,lab,'f-st');
+ if(o.ring)s+=`<circle class="${o.ring}${o.ring=='f-ink'?' f-edge thk':''}" cx="${x}" cy="${y}" r="${R+4.5}"/>`;
+ return s+'</g>';
+}
+const head=(x,y,ux,uy,role)=>{const L=8,W=4.2,bx=x-ux*L,by=y-uy*L;
+ return `<path class="${role} f-obs" d="M${x.toFixed(1)} ${y.toFixed(1)}L${(bx-uy*W).toFixed(1)} ${(by+ux*W).toFixed(1)}L${(bx+uy*W).toFixed(1)} ${(by-ux*W).toFixed(1)}Z"/>`};
+// arrow a → b; bend > 0 bulges to the left of the direction (up for a rightward arrow); label beside the middle
+function arc(A,B,o={}){
+ const {bend=0,lab='',role='',thk=false,fade=false,lo=11,lx=0,ly=0,sg=0,eg=0}=o;
+ const [x1,y1]=A,[x2,y2]=B,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L;
+ const cx=(x1+x2)/2+nx*bend,cy=(y1+y2)/2+ny*bend;
+ const u=(px,py,qx,qy)=>{const l=Math.hypot(qx-px,qy-py);return [(qx-px)/l,(qy-py)/l]};
+ const [ax,ay]=u(x1,y1,cx,cy),[bx,by]=u(x2,y2,cx,cy);
+ const sx=x1+ax*(R+sg),sy=y1+ay*(R+sg),ex=x2+bx*(R+1+eg),ey=y2+by*(R+1+eg);
+ const [tx,ty]=u(cx,cy,ex,ey),px=ex-tx*7,py=ey-ty*7;
+ const st=role?`${role} f-edge`:(thk?'f-ink f-edge':'f-axis');
+ let s=`<g${fade?' opacity=".3"':''}><path class="${st}${thk?' thk':''}" d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}"/>`;
+ s+=head(ex,ey,tx,ty,role||'f-ink');
+ if(lab){const sg=bend<0?-1:1,mx=.25*sx+.5*cx+.25*ex+nx*sg*lo+lx,my=.25*sy+.5*cy+.25*ey+ny*sg*lo+ly;s+=T(mx,my+4,lab,'f-num'+(role&&thk?' '+role:''))}
+ return s+'</g>';
+}
+// loop above a node
+function loop([x,y],lab){
+ const a1=-115*Math.PI/180,a2=-65*Math.PI/180,sx=x+R*Math.cos(a1),sy=y+R*Math.sin(a1),ex=x+(R+1)*Math.cos(a2),ey=y+(R+1)*Math.sin(a2);
+ const c1x=x-30,c1y=y-R-42,c2x=x+30,c2y=y-R-42,l=Math.hypot(ex-c2x,ey-c2y),tx=(ex-c2x)/l,ty=(ey-c2y)/l;
+ return `<path class="f-axis" d="M${sx.toFixed(1)} ${sy.toFixed(1)}C${c1x} ${c1y} ${c2x} ${c2y} ${(ex-tx*7).toFixed(1)} ${(ey-ty*7).toFixed(1)}"/>`+head(ex,ey,tx,ty,'f-ink')+T(x,y-R-36,lab,'f-num');
+}
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+// reachability in ≥ 1 step; P is a 0-based matrix of fractions
+function reach(P){const n=P.length,Rm=P.map(r=>r.map(v=>!qz(v)));
+ for(let k=0;k<n;k++)for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(Rm[i][k]&&Rm[k][j])Rm[i][j]=true;return Rm}
+const bfs=(P,s)=>{const seen=new Set([s]),q=[s],o=[];while(q.length){const i=q.shift();P[i].forEach((v,j)=>{if(!qz(v)&&!seen.has(j)){seen.add(j);o.push(j);q.push(j)}})}return o};
+const set=a=>`{${a.join(', ')}}`;
+
+// ---- the district chain
+const P2=[[Q(1,2),Q(1,2)],[Q(1),Q(0)]];
+const NM=['спокойный','вспышка'],RL=['f-a','f-b'];
+
+// ---- the six-state chain (states 1..6, stored 0-based)
+const E6=[[1,6,Q(1)],[2,1,Q(1)],[3,2,Q(1)],[4,5,Q(1,2)],[4,6,Q(1,2)],[5,4,Q(1,2)],[5,6,Q(1,2)],[6,4,Q(1,2)],[6,5,Q(1,2)]];
+const P6=Array.from({length:6},()=>Array.from({length:6},()=>Q(0)));
+for(const [a,b,p] of E6)P6[a-1][b-1]=p;
+const R6=reach(P6);
+const ess=[...Array(6).keys()].filter(i=>R6[i].every((r,j)=>!r||R6[j][i])).map(i=>i+1);
+const ine=[...Array(6).keys()].map(i=>i+1).filter(i=>!ess.includes(i));
+
+if(mode=='chain'){
+ const G={1:[56,104],2:[214,104]};
+ let s=loop(G[1],fr(P2[0][0]));
+ s+=arc(G[1],G[2],{bend:26,lab:fr(P2[0][1])})+arc(G[2],G[1],{bend:26,lab:fr(P2[1][0])});
+ s+=node(G[1],'1','f-a')+node(G[2],'2','f-b');
+ s+=T(G[1][0],G[1][1]+R+18,NM[0],'f-sm f-a')+T(G[2][0],G[2][1]+R+18,NM[1],'f-sm f-b');
+ const th=i=>`<th class="hd" style="color:var(--fig-${'ab'[i]})">${i+1}</th>`;
+ let tb=`<table class="pm"><tr><th></th><th></th><th class="hd" colspan="2">куда</th></tr><tr><th></th><th></th>${th(0)}${th(1)}</tr>`;
+ P2.forEach((r,i)=>tb+=`<tr>${i==0?'<th class="hd" rowspan="2">откуда</th>':''}${th(i)}${r.map(v=>`<td>${fr(v)}</td>`).join('')}</tr>`);
+ tb+='</table>';
+ const rs=P2.map(r=>fr(r.reduce(qa,Q(0))));
+ root.innerHTML=side(svg(270,150,s),`<p class="f-ttl">Матрица переходов <i>P</i></p>${tb}`+
+  `Строка — откуда, столбец — куда: <i>P</i><sub>1,2</sub> = ${fr(P2[0][1])} — из спокойного дня во вспышку.<br>Сумма каждой строки: ${rs.join(' и ')}.`);
+}
+
+if(mode=='six'){
+ const G={3:[28,124],2:[106,124],1:[184,124],6:[270,124],4:[382,42],5:[382,206]};
+ const from3=bfs(P6,2).map(i=>i+1);                         // reachable from 3, in BFS order
+ const cyc=[4,5,6].filter(i=>[4,5,6].every(j=>R6[i-1][j-1]));  // 4, 5, 6 communicate
+ const back=ine.filter(i=>ess.some(j=>R6[j-1][i-1]));           // inessential reachable back from the class: none
+ const out=[];for(const a of ess)for(const b of ine)if(!qz(P6[a-1][b-1]))out.push([a,b]); // arrows out of the class: none
+ // bends: the chain 3 → 2 → 1 → 6 straight; each pair in the triangle split into an outer and an inner arc
+ const BEND={'4-5':24,'5-4':24,'4-6':24,'6-4':24,'5-6':24,'6-5':24};
+ const path1=new Set(['3-2','2-1','1-6','6-4','6-5']),cyc2=new Set(['4-5','5-6','6-4']),inA=new Set(['3-2','2-1','1-6']);
+ function fig(k){
+  let s='';
+  const ringed=new Set(k==0?[3,...from3]:k==1?cyc:[]);
+  if(k==3)s+=`<rect class="f-a f-given" x="236" y="4" width="180" height="240" rx="22"/><rect class="f-a f-edge" x="236" y="4" width="180" height="240" rx="22"/>`+T(246,22,set(ess),'f-a f-st','start');
+  for(const [a,b,p] of E6){
+   const key=`${a}-${b}`,o={bend:BEND[key]||0,lab:fr(p),lo:10,sg:ringed.has(a)?5:0,eg:ringed.has(b)?5:0};
+   if(k==0&&path1.has(key))o.thk=true;
+   if(k==1){if(cyc2.has(key))o.thk=true;if(a<=3)o.fade=true}
+   if(k>=2&&inA.has(key)){o.thk=true;o.role='f-b'}
+   s+=arc(G[a],G[b],o);
+  }
+  for(const i of [1,2,3,4,5,6]){
+   let role='',o={};
+   if(k==0){if(i==3)o.ring='f-ink';if(from3.includes(i))o.ring='f-hi f-ans'}
+   if(k==1){if(cyc.includes(i))o.ring='f-hi f-ans';if(i<=3)o.fade=true}
+   if(k>=2&&ine.includes(i))role='f-b';
+   if(k==3&&ess.includes(i))role='f-a';
+   s+=node(G[i],String(i),role,o);
+  }
+  return svg(420,248,s);
+ }
+ const S=[
+  {t:'Достижимость из 3',d:`Идём из 3 по стрелкам: ${[3,...from3.slice(0,3)].join(' → ')}, а из 6 — в ${from3.slice(3).join(' и ')}. Достижимы <b>${from3.join(', ')}</b> (красные кружки).`},
+  {t:`Сообщаются ${cyc.join(', ')}`,d:`Цикл ${[...cyc,cyc[0]].join(' → ')} ведёт из каждого из них в каждое другое: они <b>сообщаются</b>. Из 6 в 3 стрелок нет, поэтому 3 и 6 не сообщаются.`},
+  {t:`Несущественные ${ine.join(', ')}`,d:`Цепь проходит ${[3,2,1,6].join(' → ')} и ${back.length?'возвращается':'не возвращается'}: в ${ine.join(', ')} не ведёт ни одна стрелка из ${set(ess)}. Эти состояния <b>несущественные</b>.`},
+  {t:`Существенный класс ${set(ess)}`,d:`Из синей области не выходит ${out.length?'':'ни одной '}стрелки: класс <b>замкнут</b>. Попав в ${set(ess)}, цепь остаётся в нём навсегда.`}];
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ function draw(){
+  $('fig').innerHTML=fig(k);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ const go=i=>{k=Math.max(0,Math.min(S.length-1,i));draw()};
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+
+if(mode=='canon'){
+ const O=[...ess,...ine],n=O.length,m=ess.length;               // 4, 5, 6, 1, 2, 3
+ const C=O.map(i=>O.map(j=>P6[i-1][j-1]));
+ const x0=58,y0=48,cw=30,ch=26,X=j=>x0+j*cw,Y=i=>y0+i*ch;
+ let s='';
+ // blocks under the numbers
+ const blk=(i0,j0,h,w,cls)=>`<rect class="${cls}" x="${X(j0)}" y="${Y(i0)}" width="${w*cw}" height="${h*ch}"/>`;
+ s+=blk(0,0,m,m,'f-a f-given')+blk(m,0,n-m,n,'f-b f-given');
+ s+=blk(0,0,m,m,'f-a f-edge')+blk(m,0,n-m,m,'f-b f-edge')+blk(m,m,n-m,n-m,'f-b f-edge')+blk(0,m,m,n-m,'f-guide');
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=C[i][j],zb=i<m&&j>=m;
+  s+=T(X(j)+cw/2,Y(i)+ch/2+4,fr(v),qz(v)?'f-sm f-num':'f-num');}
+ for(let j=0;j<n;j++)s+=T(X(j)+cw/2,y0-8,O[j],`f-st ${j<m?'f-a':'f-b'}`);
+ for(let i=0;i<n;i++)s+=T(x0-10,Y(i)+ch/2+4,O[i],`f-st ${i<m?'f-a':'f-b'}`,'end');
+ s+=T(X(n),y0-26,'куда →','f-sm','end')+T(x0-10,y0-8,'откуда','f-sm','end');
+ // the 2×2 block scheme
+ const bx=X(n)+44,bw=46,bh=[m*ch,(n-m)*ch],by=[y0,y0+m*ch];
+ const lab=(x,y,t,cls)=>T(x,y,t,'f-m '+cls);
+ s+=`<rect class="f-a f-given" x="${bx}" y="${by[0]}" width="${bw}" height="${bh[0]}"/><rect class="f-a f-edge" x="${bx}" y="${by[0]}" width="${bw}" height="${bh[0]}"/>`;
+ s+=`<rect class="f-guide" x="${bx+bw}" y="${by[0]}" width="${bw}" height="${bh[0]}"/>`;
+ s+=`<rect class="f-b f-given" x="${bx}" y="${by[1]}" width="${2*bw}" height="${bh[1]}"/><rect class="f-b f-edge" x="${bx}" y="${by[1]}" width="${bw}" height="${bh[1]}"/><rect class="f-b f-edge" x="${bx+bw}" y="${by[1]}" width="${bw}" height="${bh[1]}"/>`;
+ s+=lab(bx+bw/2,by[0]+bh[0]/2+5,sub('P','1'),'')+T(bx+1.5*bw,by[0]+bh[0]/2+5,'0','f-m f-up f-lb');
+ s+=lab(bx+bw/2,by[1]+bh[1]/2+5,sub('B','1'),'')+lab(bx+1.5*bw,by[1]+bh[1]/2+5,'R','');
+ s+=T(bx+bw,y0-8,'блоки','f-sm');
+ s+=T(bx-22,y0+n*ch/2+5,'=','f-m f-up');
+ // facts from the matrix
+ const nz=(rows,cols)=>{const o=[];rows.forEach(i=>cols.forEach(j=>{if(!qz(P6[i-1][j-1]))o.push(`${i} → ${j}`)}));return o};
+ const zeroOK=nz(ess,ine).length==0;
+ root.innerHTML=side(svg(bx+2*bw+4,y0+n*ch+6,s),
+  `<b>${sub0('P','1')}</b> — переходы внутри ${set(ess)}; суммы его строк: ${[...new Set(ess.map(i=>fr(ess.reduce((a,j)=>qa(a,P6[i-1][j-1]),Q(0)))))].join(', ')} — это сама матрица переходов.<br><br>`+
+  `<b>0</b>: из ${set(ess)} в ${set(ine)} ${zeroOK?'переходов нет':'есть переходы'} — класс замкнут.<br><br>`+
+  `<b>${sub0('B','1')}</b>: ${nz(ine,ess).join(', ')} — выход в класс.<br>`+
+  `<b>R</b>: ${nz(ine,ine).join(', ')} — переходы между несущественными.`);
+}
+function sub0(s,i){return `<i>${s}</i><sub>${i}</sub>`}
+
+if(mode=='cyc'){
+ const h=Q(1,2),z=Q(0),o=Q(1);
+ const P=[[z,o,z,z,z],[h,z,h,z,z],[z,h,z,h,z],[z,z,h,z,h],[z,z,z,o,z]],N=10,Pw=powers(P,N);
+ // cyclic classes: parity of the path length from state 1 (BFS levels)
+ const lev=[0,null,null,null,null],q=[0];while(q.length){const i=q.shift();P[i].forEach((v,j)=>{if(!qz(v)&&lev[j]==null){lev[j]=lev[i]+1;q.push(j)}})}
+ const C0=[1,2,3,4,5].filter(i=>lev[i-1]%2==0),C1=[1,2,3,4,5].filter(i=>lev[i-1]%2==1);
+ const role=i=>C0.includes(i)?'f-a':'f-b';
+ const G={};for(let i=1;i<=5;i++)G[i]=[30+(i-1)*84,66];
+ let s=`<text x="12" y="16"><tspan class="f-a">${set(C0)}</tspan><tspan dx="18" class="f-b">${set(C1)}</tspan></text>`;
+ for(let i=1;i<5;i++){s+=arc(G[i],G[i+1],{bend:20,lab:fr(P[i-1][i]),lo:9});s+=arc(G[i+1],G[i],{bend:20,lab:fr(P[i][i-1]),lo:9})}
+ for(let i=1;i<=5;i++)s+=node(G[i],String(i),role(i));
+ // bars of P^n_{1,1}
+ const x0=40,w=344,yT=160,ph=110,base=yT+ph,dx=w/(N+1),X=n=>x0+(n+.5)*dx,Y=v=>base-v*ph,bw=16;
+ for(const t of [Q(0),Q(1,2),Q(1)])s+=(qz(t)?'':`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(qn(t))}" y2="${Y(qn(t))}" opacity=".5"/>`)+T(x0-6,Y(qn(t))+4,fr(t),'f-sm f-num','end');
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${base}" y2="${base}"/><line class="f-axis" x1="${x0}" x2="${x0}" y1="${yT-6}" y2="${base}"/>`;
+ for(let n=0;n<=N;n++){const v=Pw[n][0][0];
+  if(!qz(v))s+=`<rect class="f-a f-obs" x="${X(n)-bw/2}" y="${Y(qn(v))}" width="${bw}" height="${qn(v)*ph}"/>`;
+  s+=T(X(n),Y(qn(v))-5,fr(v),'f-sm f-num')+T(X(n),base+15,n,'f-sm f-num');}
+ s+=T(x0+w+4,base+15,`<tspan class="f-m">n</tspan>`,'','start');
+ s+=`<text class="f-m" x="${x0-30}" y="${yT-28}">${ps('P','n','1,1')}</text>`;
+ const ev=[2,4,6,8,10].map(n=>fr(Pw[n][0][0])),od=[1,3,5,7,9].every(n=>qz(Pw[n][0][0]));
+ let big=[[1,0,0,0,0]];const Pf=P.map(r=>r.map(qn));for(let t=0;t<400;t++)big=[big[0].map((_,j)=>big[0].reduce((a,x,k)=>a+x*Pf[k][j],0))];
+ root.innerHTML=side(svg(400,base+22,s),
+  `<p class="f-ttl">Возвраты в 1</p>Каждый шаг меняет цвет: из ${C0.map(String).join(', ')} цепь идёт в ${C1.join(', ')} и обратно. `+
+  `Поэтому <i>P</i><sup><i>n</i></sup><sub>1,1</sub> = 0 при нечётных <i>n</i>${od?'':' (не всегда)'}: в 1 можно вернуться только за чётное число шагов.<br><br>`+
+  `Чётные <i>n</i> = 2, 4, …, 10: <b>${ev.join(', ')}</b>. Они не стремятся к 0 (при <i>n</i> = 400 ≈ ${f(big[0][0])}), а нечётные равны 0: предела нет.`);
+ stack();
+}
+</script>

@@ -1,0 +1,146 @@
+<!doctype html><meta charset="utf-8">
+<!-- Path trellises (state × moment) of «Цепи Маркова: классы и стационарность»; figure chosen by data-mode on the iframe.
+     Columns are moments, rows are states 1 (f-a, top) and 2 (f-b, bottom); a path is a polyline left → right.
+     two   (Рис. 1.2): moments 0..2, paths 1 1 1 and 1 2 1 with link probabilities; the sum ¼ + ½ = ¾ is the asked
+           quantity (f-hi, red ring on the end node).
+     first (Рис. 5.2): moments 0..4, the two length-4 paths from 2 to 2; a ring at the first return l, dashed after it;
+           the decomposition P⁴₂₂ = f²·P²₂₂ + f⁴·P⁰₂₂, result in f-hi.
+     step  (Рис. 5.3): generic first-step diagram i → j (P_{i,j}, 1 шаг) and i → k ≠ j (P_{i,k}) then dashed «ещё M_{k,j} шагов».
+     Paths and every number are computed here from P = [[1/2, 1/2], [1, 0]]. Style «Роли», kit/fig.css. -->
+<style>
+.thk{stroke-width:2.5px}
+.dsh{stroke-dasharray:5 4}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,262px));gap:32px}
+.pn{border-left:0;padding-left:0;margin:6px 0 0}
+.sum{margin:14px 0 0;border-left:0;padding-left:0}
+@media (max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'two';
+const root=document.getElementById('root');
+// ---- exact fractions [p, q]
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const Q=(p,q=1)=>{if(q<0){p=-p;q=-q}const g=gcd(p,q)||1;return [p/g,q/g]};
+const qa=(a,b)=>Q(a[0]*b[1]+b[0]*a[1],a[1]*b[1]), qm=(a,b)=>Q(a[0]*b[0],a[1]*b[1]), qs=(a,b)=>qa(a,[-b[0],b[1]]);
+const qz=a=>a[0]==0, qe=(a,b)=>a[0]==b[0]&&a[1]==b[1];
+const GL={'1/2':'½','1/3':'⅓','2/3':'⅔','1/4':'¼','3/4':'¾','1/8':'⅛','3/8':'⅜','5/8':'⅝','7/8':'⅞'};
+const fr=a=>a[1]==1?String(a[0]).replace('-','−'):(a[0]<0?'−':'')+(GL[`${Math.abs(a[0])}/${a[1]}`]||`${Math.abs(a[0])}/${a[1]}`);
+const mmul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>qa(s,qm(a,B[k][j])),Q(0))));
+const eye=n=>Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>Q(+(i==j))));
+const powers=(P,N)=>{const o=[eye(P.length)];for(let n=1;n<=N;n++)o.push(mmul(o[n-1],P));return o};
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+// math text: Latin letters italic (the <text> has f-m), the rest upright; _{…} is a subscript
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-z]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+// HTML math: P^n_{i,j}
+const hm=(b,sp,sb)=>`<i>${b}</i>${sp!=null?`<sup>${sp}</sup>`:''}${sb!=null?`<sub>${sb}</sub>`:''}`;
+const RL={1:'f-a',2:'f-b'},NM={1:'спокойный',2:'вспышка'},r=12;
+
+// ---- the district chain
+const P=[[Q(1,2),Q(1,2)],[Q(1),Q(0)]],p=(a,b)=>P[a-1][b-1];
+const Pw=powers(P,8);
+// all paths of length n from a to b with positive probability
+function paths(a,b,n){let o=[[a]];for(let t=0;t<n;t++)o=o.flatMap(s=>[1,2].filter(c=>!qz(p(s[s.length-1],c))).map(c=>[...s,c]));return o.filter(s=>s[n]==b)}
+const prob=s=>s.slice(1).reduce((a,c,t)=>qm(a,p(s[t],c)),Q(1));
+const firstHit=(s,j)=>s.findIndex((c,t)=>t>0&&c==j);
+// first-passage probabilities f^n_{i,j} by the recursion f^n = P^n − Σ_{l<n} f^l P^{n−l}_{j,j}
+function fpass(i,j,N){const f=[Q(0)];for(let n=1;n<=N;n++){let v=Pw[n][i-1][j-1];for(let l=1;l<n;l++)v=qs(v,qm(f[l],Pw[n-l][j-1][j-1]));f.push(v)}return f}
+
+// one trellis: o = {N, x0, dx, y:{1,2}, top, paths:[{s, l}], names, ring}
+function trellis(o){
+ const X=n=>o.x0+n*o.dx,Y=s=>o.y[s],used=new Set();
+ o.paths.forEach(q=>q.s.forEach((c,t)=>used.add(t+'-'+c)));
+ let s='';
+ for(let n=0;n<=o.N;n++)s+=T(X(n),o.top,n,'f-sm f-num');
+ s+=T(o.x0-(o.names?72:22),o.top,'<tspan class="f-m">n</tspan>','','start');
+ // links
+ for(const q of o.paths){
+  q.s.slice(1).forEach((c,t)=>{
+   const a=q.s[t],x1=X(t),y1=Y(a),x2=X(t+1),y2=Y(c),L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L;
+   const after=q.l!=null&&t>=q.l;
+   s+=`<line class="f-ink f-edge ${after?'dsh':'thk'}" x1="${(x1+ux*r).toFixed(1)}" y1="${(y1+uy*r).toFixed(1)}" x2="${(x2-ux*r).toFixed(1)}" y2="${(y2-uy*r).toFixed(1)}"/>`;
+   // label on the upper side of the link
+   // horizontal link: label above; diagonal: label just left of the middle, hugging its own line
+   const mx=(x1+x2)/2,my=(y1+y2)/2;
+   s+=a==c?T(mx,my-7,fr(p(a,c)),'f-num'+(after?' f-lb':'')):T(mx-8,my+4,fr(p(a,c)),'f-num'+(after?' f-lb':''),'end');
+  });
+ }
+ // nodes
+ for(let n=0;n<=o.N;n++)for(const c of [1,2]){
+  const on=used.has(n+'-'+c);
+  s+=`<g${on?'':' opacity=".3"'}><circle class="${RL[c]} f-given" cx="${X(n)}" cy="${Y(c)}" r="${r}"/><circle class="${RL[c]} f-edge" cx="${X(n)}" cy="${Y(c)}" r="${r}"/>`+T(X(n),Y(c)+4,c,'f-st')+'</g>';
+ }
+ if(o.names)for(const c of [1,2])s+=T(o.x0-22,Y(c)+4,NM[c],`f-sm ${RL[c]}`,'end');
+ for(const q of o.paths)if(q.l!=null){const x=X(q.l),y=Y(q.s[q.l]);
+  s+=`<circle class="f-ink f-edge thk" cx="${x}" cy="${y}" r="${r+5}"/>`+T(x,y+r+22,mt(`l = ${q.l}`),'f-m');}
+ if(o.ring){const [n,c]=o.ring;s+=`<circle class="f-ans" cx="${X(n)}" cy="${Y(c)}" r="${r+5}"/>`}
+ return s;
+}
+
+if(mode=='two'){
+ const ps=paths(1,1,2).sort((a,b)=>a[1]-b[1]);            // 1 1 1, then 1 2 1
+ const pr=ps.map(prob),tot=pr.reduce(qa,Q(0));
+ const ok=qe(tot,Pw[2][0][0]);
+ const s=trellis({N:2,x0:110,dx:96,y:{1:46,2:128},top:16,paths:ps.map(q=>({s:q})),names:1,ring:[2,1]});
+ const line=(q,v)=>`${q.join(' → ')}: ${q.slice(1).map((c,t)=>fr(p(q[t],c))).join(' · ')} = <b>${fr(v)}</b>`;
+ root.innerHTML=`<div class="f-g"><div>${svg(330,150,s)}</div><div class="f-side">`+
+  `<p class="f-ttl">Из 1 в 1 за два шага</p>`+
+  `Вдоль пути вероятности перемножаем:<br>${ps.map((q,i)=>line(q,pr[i])).join('<br>')}<br><br>`+
+  `Пути складываем:<br><b style="color:var(--fig-hi)">${hm('P')}(${hm('X',null,2)} = 1 | ${hm('X',null,0)} = 1) = ${pr.map(fr).join(' + ')} = ${fr(tot)}</b>`+
+  `${ok?'':' (≠ P²!)'}</div></div>`;
+}
+
+if(mode=='first'){
+ const N=4,j=2,ps=paths(j,j,N).sort((a,b)=>firstHit(a,j)-firstHit(b,j));
+ const fj=fpass(j,j,N),PJ=n=>Pw[n][j-1][j-1];
+ const panel=q=>{
+  const l=firstHit(q,j),v=prob(q);
+  const s=trellis({N,x0:24,dx:54,y:{1:44,2:112},top:16,paths:[{s:q,l}]});
+  const note=l<N
+   ?`Вероятность пути ${q.slice(1).map((c,t)=>fr(p(q[t],c))).join(' · ')} = <b>${fr(v)}</b>. До кружка — первый возврат за ${l} шага, ${hm('f',l,`${j},${j}`)} = ${fr(fj[l])}; после него — любой путь из ${j} в ${j} за ${N-l} шага, ${hm('P',N-l,`${j},${j}`)} = ${fr(PJ(N-l))}.`
+   :`Вероятность пути ${q.slice(1).map((c,t)=>fr(p(q[t],c))).join(' · ')} = <b>${fr(v)}</b>. В ${j} путь впервые приходит только на шаге ${l}: это ${hm('f',l,`${j},${j}`)} = ${fr(fj[l])}, дальше идти некуда (${hm('P',0,`${j},${j}`)} = 1).`;
+  return `<div><div class="f-ttl">Путь ${q.join(' ')}: <i>l</i> = ${l}</div>${svg(262,154,s)}<p class="f-side pn">${note}</p></div>`;
+ };
+ const L=[...Array(N).keys()].map(t=>t+1);
+ const terms=L.filter(l=>!qz(qm(fj[l],PJ(N-l))));
+ const zero=L.filter(l=>!terms.includes(l));
+ const tot=terms.reduce((a,l)=>qa(a,qm(fj[l],PJ(N-l))),Q(0));
+ const ok=qe(tot,PJ(N));
+ root.innerHTML=`<div class="two">${ps.map(panel).join('')}</div>`+
+  `<p class="f-side sum">${hm('P',N,`${j},${j}`)} = ${terms.map(l=>`${hm('f',l,`${j},${j}`)}·${hm('P',N-l,`${j},${j}`)}`).join(' + ')} = `+
+  `${terms.map(l=>`${fr(fj[l])} · ${fr(PJ(N-l))}`).join(' + ')} = <b style="color:var(--fig-hi)">${fr(tot)}</b>${ok?'':' (≠ P⁴!)'}. `+
+  `Слагаемые с <i>l</i> = ${zero.join(' и ')} равны 0: ${zero.map(l=>qz(fj[l])?`${hm('f',l,`${j},${j}`)} = 0`:`${hm('P',N-l,`${j},${j}`)} = 0`).join(', ')}.</p>`;
+}
+
+if(mode=='step'){
+ const I=[74,108],J=[206,40],K=[206,176],J2=[384,40],rr=15;
+ const nd=([x,y],l)=>`<circle class="f-ink f-edge" cx="${x}" cy="${y}" r="${rr}"/>`+T(x,y+5,l,'f-m');
+ const arrow=(A,B,cls='f-ink f-edge')=>{const [x1,y1]=A,[x2,y2]=B,L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L;
+  const ex=x2-ux*(rr+1),ey=y2-uy*(rr+1),bx=ex-ux*8,by=ey-uy*8;
+  return `<line class="${cls}" x1="${x1+ux*rr}" y1="${y1+uy*rr}" x2="${bx}" y2="${by}"/><path class="f-ink f-obs" d="M${ex} ${ey}L${bx-uy*4.2} ${by+ux*4.2}L${bx+uy*4.2} ${by-ux*4.2}Z"/>`};
+ let s='';
+ s+=arrow(I,J)+arrow(I,K);
+ // dashed continuation k → … → j, a curve ending with an arrowhead
+ const c1=[300,182],c2=[330,60],ex=J2[0]-rr-1,ey=J2[1]+4,l=Math.hypot(ex-c2[0],ey-c2[1]),tx=(ex-c2[0])/l,ty=(ey-c2[1])/l,bx=ex-tx*8,by=ey-ty*8;
+ s+=`<path class="f-ink f-edge dsh" d="M${K[0]+rr} ${K[1]}C${c1} ${c2} ${bx} ${by}"/><path class="f-ink f-obs" d="M${ex} ${ey}L${bx-ty*4.2} ${by+tx*4.2}L${bx+ty*4.2} ${by-tx*4.2}Z"/>`;
+ s+=nd(I,'i')+nd(J,'j')+nd(K,'k')+nd(J2,'j');
+ s+=T(130,62,mt('P_{i,j}'),'f-m','end')+T(130,166,mt('P_{i,k}'),'f-m','end');
+ s+=T(J[0]+rr+8,J[1]+4,'сразу: 1 шаг','f-sm','start');
+ s+=T(K[0],K[1]+rr+18,mt('k ≠ j'),'f-m');
+ s+=T(326,134,'ещё','f-sm','start')+T(326,152,mt('M_{k,j}'),'f-m','start')+T(326,168,'шагов','f-sm','start')+T(326,182,'в среднем','f-sm','start');
+ // moments
+ const ya=226;
+ s+=`<line class="f-axis" x1="${I[0]}" x2="${J2[0]}" y1="${ya}" y2="${ya}"/>`;
+ for(const [x,lab] of [[I[0],'0'],[J[0],'1'],[J2[0],'1 + T_{k,j}']])s+=`<line class="f-axis" x1="${x}" x2="${x}" y1="${ya}" y2="${ya+4}"/>`+T(x,ya+19,mt(lab),'f-m');
+ s+=T(I[0]-14,ya+19,'момент','f-sm','end');
+ root.innerHTML=`<div class="f-g"><div>${svg(420,ya+28,s)}</div><div class="f-side">`+
+  `<p class="f-ttl">Первый шаг из <i>i</i></p>`+
+  `С вероятностью ${hm('P',null,'<i>i</i>,<i>j</i>')} цепь сразу в <i>j</i>: время 1.<br><br>`+
+  `С вероятностью ${hm('P',null,'<i>i</i>,<i>k</i>')} она в <i>k</i> ≠ <i>j</i>, и дальше из <i>k</i> идёт без памяти: время 1 + ${hm('T',null,'<i>k</i>,<i>j</i>')}, в среднем 1 + ${hm('M',null,'<i>k</i>,<i>j</i>')}.<br><br>`+
+  `Усредняем по первому шагу:<br><b>${hm('M',null,'<i>i</i>,<i>j</i>')} = ${hm('P',null,'<i>i</i>,<i>j</i>')}·1 + Σ<sub><i>k</i>≠<i>j</i></sub> ${hm('P',null,'<i>i</i>,<i>k</i>')}(1 + ${hm('M',null,'<i>k</i>,<i>j</i>')})</b>.</div></div>`;
+}
+</script>
