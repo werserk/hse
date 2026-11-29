@@ -40,7 +40,7 @@ def _slug(s):  # python-markdown toc.slugify_unicode
 def labels(slug):
     """Anchor → link label, from a chapter konspekt. Three kinds of anchor:
     a numbered block id (<div class="blk …" id=…> **Теорема 3.5**) → «теор. 3.5»;
-    a paragraph id (attr_list line «{: #id }» closing a paragraph that opens with **Lead-in.**) → «lead-in»;
+    a paragraph id (attr_list line «{: #id }» closing a paragraph that opens with **Lead-in.**) → «разд. 4, lead-in»;
     a heading id as the toc extension makes it (unique suffixes ignored) → «разд. 2»."""
     md = read(COURSE / slug / "notes.md")
     out = {i: f"{SHORT.get(w, w.lower())} {n}" for i, w, n in
@@ -57,7 +57,8 @@ def labels(slug):
         if a:
             lead = re.match(r"\s*\*\*(.+?)\*\*", para)
             name = _plain(lead[1]).rstrip(".:") if lead else ""
-            out[a[1]] = (name[0].lower() + name[1:] if name[:1].isupper() and not name[1:2].isupper() else name) or sec
+            name = name[0].lower() + name[1:] if name[:1].isupper() and not name[1:2].isupper() else name
+            out[a[1]] = f"{sec}, {name}" if name and sec.startswith("разд.") else name or sec
     return out
 
 
