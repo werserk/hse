@@ -1,0 +1,311 @@
+<!doctype html><meta charset="utf-8">
+<!-- Figures of the chapter «Байес для параметра: Beta и Gamma». One file, mode from the iframe's data-mode:
+       dep   (Рис. 1.1, comparison) two contacts on the unit square: p known (= 0,2) vs p ~ Beta(2, 8) shared by both
+       pred  (Рис. 2.1) Beta(2, 8) → Beta(5, 15) on top; g(p) = 3p² − 2p³ below: E g(p) = 13/77 vs g(E p) = 5/32
+       gamma (Рис. 3.1, stepper) Gamma(a, 1/b) for the daily rate λ, updated by 7, 5, 9 cases: a += cases, b += 1
+       nb    (Рис. 4.1) cases tomorrow: posterior predictive NB(23, 7/9) vs Poisson with the plugged-in mean 46/7
+       chain (Рис. 5.1, stepper) two-state chain, P(0→1) = p unknown, P(1→0) = 1/2: counts, Beta(3, 5), two-day forecast
+     Roles: contact 1 / prior / p f-a, contact 2 / data / 0→0 f-b, posterior ink; red only for the asked value.
+     Areas, lengths, curves and bars are to scale. Every number is computed here. Style «Роли», kit/fig.css. -->
+<style>
+.thk{stroke-width:2.5px}
+.dsh{stroke-dasharray:5 4}
+.old{opacity:.3}
+.halo{paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round}
+.bg{fill:var(--background)}
+.mu{--c:var(--muted-foreground)}
+.gok{color:var(--fig-ok)}.gbad{color:var(--fig-bad)}.hi{color:var(--fig-hi)}
+svg.f .gok{fill:var(--fig-ok)}svg.f .gbad{fill:var(--fig-bad)}
+.nt{margin:4px 0 0;border:0;padding:0}
+.f-cmp{--w:264px}
+.pnl+.pnl{margin-top:18px}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'dep';
+const root=document.getElementById('root');
+// ---- formatting
+const f=(x,d=4)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+const fx=(x,d)=>x.toFixed(d).replace('.',',').replace('-','−');
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+// math text for SVG: Latin and Greek letters italic, everything else upright; _{x} is a subscript
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-zα-ωΑ-Ω]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const sum=a=>a.reduce((s,v)=>s+v,0);
+// ---- exact fractions
+const Q=(n,d=1)=>{if(d<0){n=-n;d=-d}const g=gcd(Math.abs(n),d)||1;return {n:n/g,d:d/g,v:n/d}};
+const qadd=(a,b)=>Q(a.n*b.d+b.n*a.d,a.d*b.d),qsub=(a,b)=>Q(a.n*b.d-b.n*a.d,a.d*b.d);
+const qmul=(a,b)=>Q(a.n*b.n,a.d*b.d),qdiv=(a,b)=>Q(a.n*b.d,a.d*b.n);
+const qs=q=>q.d==1?`${q.n}`:`${q.n}/${q.d}`;
+// «3/11 ≈ 0,273», or «0,2» when the decimal is exact
+const qa=(q,d=3)=>{const ex=Math.abs(+q.v.toFixed(d)-q.v)<1e-12;return q.d==1?`${q.n}`:ex?f(q.v,d):`${qs(q)} ≈ ${fx(q.v,d)}`};
+// ---- numerics: Lanczos lgamma (plots.html), densities, pmfs
+function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
+const lB=(a,b)=>lgam(a)+lgam(b)-lgam(a+b);
+const beta=(t,a,b)=>t<=0||t>=1?0:Math.exp((a-1)*Math.log(t)+(b-1)*Math.log(1-t)-lB(a,b));
+const gam=(x,a,b)=>x<=0?0:Math.exp((a-1)*Math.log(x)-b*x+a*Math.log(b)-lgam(a)); // rate b, scale 1/b
+const nbp=(k,r,p)=>Math.exp(lgam(k+r)-lgam(r)-lgam(k+1)+r*Math.log(p)+k*Math.log(1-p));
+const poi=(k,m)=>Math.exp(k*Math.log(m)-m-lgam(k+1));
+// exact Beta moments E p^j
+const bmom=(a,b,j)=>{let q=Q(1);for(let i=0;i<j;i++)q=qmul(q,Q(a+i,a+b+i));return q};
+// ---- a plot frame: horizontal guides with labelled y ticks, x axis with ticks
+function plot({x0=36,y0=10,w=320,h=140,xmin=0,xmax=1,ymax,xt=[],yt=[],xd=1,yd=1,yaxis=true,xly=16}){
+ const X=t=>x0+(t-xmin)/(xmax-xmin)*w,Y=v=>y0+h-v/ymax*h,H=y0+h;let s='';
+ for(const t of yt)s+=`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(t)}" y2="${Y(t)}"/><text class="f-sm f-num" x="${x0-6}" y="${Y(t)+4}" text-anchor="end">${t?fx(t,yd):'0'}</text>`;
+ s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${H}" y2="${H}"/>`;
+ if(yaxis)s+=`<line class="f-axis" x1="${x0}" x2="${x0}" y1="${y0}" y2="${H}"/>`;
+ for(const t of xt)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${H}" y2="${H+4}"/><text class="f-sm f-num" x="${X(t)}" y="${H+xly}" text-anchor="middle">${t?f(t,xd):'0'}</text>`;
+ const line=(fn,a=xmin,b=xmax,m=400,YY=Y)=>{let d='';for(let i=0;i<=m;i++){const t=a+(b-a)*i/m;d+=(i?'L':'M')+X(t).toFixed(2)+' '+YY(fn(t)).toFixed(2)}return d};
+ const area=(fn,a=xmin,b=xmax,m=400)=>line(fn,a,b,m)+`L${X(b).toFixed(2)} ${H}L${X(a).toFixed(2)} ${H}Z`;
+ return {X,Y,H,s,line,area,x0,y0,w,h};
+}
+const tri=(x,y,cls='f-ink f-obs')=>`<path class="${cls}" d="M${x} ${y} l-6 10 h12 z"/>`;
+const sw=(cls,dash)=>`<svg class="f" width="22" height="10" viewBox="0 0 22 10" style="display:inline-block"><line class="${cls} f-edge thk${dash?' dsh':''}" x1="1" x2="21" y1="5" y2="5"/></svg>`;
+const bx=(cls,lvl)=>`<svg class="f" width="12" height="10" viewBox="0 0 12 10" style="display:inline-block"><rect class="${cls} ${lvl}" x=".75" y=".75" width="10.5" height="8.5"/></svg>`;
+// an arrowhead at (x, y) pointing along (dx, dy)
+const head=(x,y,dx,dy,cls)=>{const l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l,bx=x-7*ux,by=y-7*uy;
+ return `<path class="${cls} f-obs" d="M${x.toFixed(1)} ${y.toFixed(1)}L${(bx-3.5*uy).toFixed(1)} ${(by+3.5*ux).toFixed(1)}L${(bx+3.5*uy).toFixed(1)} ${(by-3.5*ux).toFixed(1)}Z"/>`};
+// stepper (assets/stepper.html without animation): S = [{t, d}], fig(k) returns the figure of step k
+function stepper(S,fig,post=()=>{}){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ let k=0;window.stepperBusy=false;const $=id=>document.getElementById(id);
+ const draw=()=>{
+  $('fig').innerHTML=fig(k);post();
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ };
+ const go=i=>{k=Math.max(0,Math.min(S.length-1,i));draw()};
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+
+// ===== dep (Рис. 1.1): two contacts, p known vs p shared and unknown
+if(mode=='dep'){
+ const a=2,b=8,pk=Q(1,5);
+ const m=bmom(a,b,1),c1=Q(a+1,a+b+1),c0=Q(a,a+b+1),j=bmom(a,b,2);  // P(X₁=1), P(X₂=1 | X₁=1), P(X₂=1 | X₁=0), E p²
+ const S=176,x0=44,y0=30,W=264,HT=y0+S+44;
+ const panel=(w1q,h1q,h0q,jq)=>{
+  const w1=w1q.v*S,h1=h1q.v*S,h0=h0q.v*S,xr=x0+w1;
+  let s=`<rect class="f-a f-given" x="${x0}" y="${y0}" width="${w1}" height="${S}"/>`;
+  s+=`<rect class="f-b f-given" x="${x0}" y="${y0}" width="${w1}" height="${h1}"/><rect class="f-b f-given" x="${xr}" y="${y0}" width="${S-w1}" height="${h0}"/>`;
+  s+=`<rect class="f-axis" x="${x0}" y="${y0}" width="${S}" height="${S}"/><line class="f-axis" x1="${xr}" x2="${xr}" y1="${y0}" y2="${y0+S}"/>`;
+  s+=`<path class="f-b f-edge thk" d="M${x0} ${y0+h1}H${xr}V${y0+h0}H${x0+S}"/>`;
+  s+=`<rect class="f-ans" x="${x0}" y="${y0}" width="${w1}" height="${h1}"/>`;
+  s+=`<text class="f-m f-hi" x="${x0}" y="${y0-10}">${mt('P(X_{1} = 1, X_{2} = 1) = ')}<tspan class="f-up f-st">${qa(jq)}</tspan></text>`;
+  s+=`<text class="f-b f-num" x="${x0-6}" y="${y0+h1/2+4}" text-anchor="end">${fx(h1q.v,h1q.v*100%1?3:1)}</text>`;
+  s+=`<text class="f-b f-num" x="${x0+S+6}" y="${y0+h0/2+4}">${fx(h0q.v,h0q.v*100%1?3:1)}</text>`;
+  const cx=xr+(S-w1)/2;
+  s+=`<text class="f-m" x="${cx}" y="${y0+h0/2+5}" text-anchor="middle">${mt('X_{2} = 1')}</text><text class="f-m" x="${cx}" y="${y0+h0+(S-h0)/2+5}" text-anchor="middle">${mt('X_{2} = 0')}</text>`;
+  s+=`<text class="f-m f-a" x="${x0+w1/2}" y="${y0+S+18}" text-anchor="middle">${mt('X_{1} = 1')}</text><text class="f-m f-a" x="${cx}" y="${y0+S+18}" text-anchor="middle">${mt('X_{1} = 0')}</text>`;
+  s+=`<text class="f-sm f-num" x="${x0+w1/2}" y="${y0+S+36}" text-anchor="middle">${f(w1q.v)}</text><text class="f-sm f-num" x="${cx}" y="${y0+S+36}" text-anchor="middle">${f(1-w1q.v)}</text>`;
+  return svg(W,HT,s);
+ };
+ const cnd=(q1,q0)=>`<p class="f-side nt"><i>P</i>(<i>X</i><sub>2</sub> = 1 | <i>X</i><sub>1</sub> = 1) = <b>${qa(q1)}</b><br><i>P</i>(<i>X</i><sub>2</sub> = 1 | <i>X</i><sub>1</sub> = 0) = <b>${qa(q0)}</b></p>`;
+ root.innerHTML=`<div class="f-cmp">`+
+  `<div class="f-ink"><div class="f-ttl"><i>p</i> известно: <i>p</i> = ${f(pk.v)}</div>${panel(pk,pk,pk,qmul(pk,pk))}${cnd(pk,pk)}`+
+  `<p class="f-v"><b>независимы:</b> линия разреза прямая. Красный контур — произведение: ${f(pk.v)} · ${f(pk.v)} = ${qa(qmul(pk,pk))}.</p></div>`+
+  `<div class="f-ink"><div class="f-ttl"><i>p</i> общее для контактов: <i>p</i> ~ Beta(${a}, ${b})</div>${panel(m,c1,c0,j)}${cnd(c1,c0)}`+
+  `<p class="f-v"><b>зависимы:</b> заражение первого повышает вероятность заражения второго, ${qs(c1)} &gt; ${qs(c0)}. Красный контур ${f(m.v)} · ${qs(c1)} ≈ ${fx(j.v,3)} больше ${f(m.v)} · ${f(m.v)} = ${qa(qmul(m,m))}.</p></div></div>`;
+}
+
+// ===== pred (Рис. 2.1): posterior of p, then the average of g(p) over it vs g at the mean
+if(mode=='pred'){
+ const a0=2,b0=8,a1=5,b1=15,XM=.6;
+ const g=p=>3*p*p-2*p**3;
+ const Ep=bmom(a1,b1,1),Eg=qsub(qmul(Q(3),bmom(a1,b1,2)),qmul(Q(2),bmom(a1,b1,3)));
+ const gm=qsub(qmul(Q(3),qmul(Ep,Ep)),qmul(Q(2),qmul(Ep,qmul(Ep,Ep))));
+ const pr=t=>beta(t,a0,b0),po=t=>beta(t,a1,b1),mo0=(a0-1)/(a0+b0-2),mo1=(a1-1)/(a1+b1-2);
+ const dmax=Math.max(pr(mo0),po(mo1)),ymx=Math.ceil(dmax*1.1*2)/2,xt=[0,.1,.2,.3,.4,.5,.6];
+ // top: densities
+ const A=plot({x0:40,y0:20,w:440,h:130,xmax:XM,ymax:ymx,yt:range(0,Math.floor(ymx/2)).map(i=>2*i),yd:0,xt,xly:28});
+ let s=A.s+`<path class="f-a f-given" d="${A.area(pr)}"/><path class="f-a f-edge thk dsh" d="${A.line(pr)}"/><path class="f-ink f-edge thk" d="${A.line(po)}"/>`;
+ s+=`<line class="f-guide" x1="${A.X(Ep.v)}" x2="${A.X(Ep.v)}" y1="${A.H}" y2="${A.Y(po(Ep.v))}"/>`+tri(A.X(Ep.v),A.H+3);
+ s+=`<text class="f-m" x="${A.X(Ep.v)+10}" y="${A.H+14}">${mt('E(p | D) = '+qa(Ep,2))}</text>`;
+ s+=`<text class="f-a halo" x="${A.X(mo0)-6}" y="${A.Y(pr(mo0))-14}" text-anchor="end">до: Beta(${a0}, ${b0})</text>`;
+ s+=`<text class="f-st halo" x="${A.X(mo1)+10}" y="${A.Y(po(mo1))-2}">после <tspan class="f-m">D</tspan>: Beta(${a1}, ${b1})</text>`;
+ s+=`<text class="f-m" x="${A.X(XM)+10}" y="${A.H+4}">p</text>`;
+ // bottom: g(p), the answer line E g, the point g(E p); a ×K lens over the band where they meet
+ const B=plot({x0:40,y0:24,w:440,h:170,xmax:XM,ymax:.7,yt:[0,.2,.4,.6],yd:1,xt});
+ const L0=.2,L1=.32,V0=.14,V1=.18,K=10,lh=K*B.h/.7*(V1-V0),lb=B.Y(g(L1))-10,lt=lb-lh;
+ const Yi=v=>lb-(v-V0)/(V1-V0)*lh,lx0=B.X(L0),lx1=B.X(L1);
+ let u=B.s+`<line class="f-hi f-edge" x1="${B.X(0)}" x2="${B.X(XM)}" y1="${B.Y(Eg.v)}" y2="${B.Y(Eg.v)}"/>`;
+ u+=`<path class="f-ink f-edge thk" d="${B.line(g)}"/>`;
+ u+=`<line class="f-guide" x1="${B.X(Ep.v)}" x2="${B.X(Ep.v)}" y1="${B.H}" y2="${B.Y(gm.v)}"/><circle class="f-ink f-obs" cx="${B.X(Ep.v)}" cy="${B.Y(gm.v)}" r="3"/>`;
+ u+=`<rect class="f-frame" x="${lx0}" y="${B.Y(V1)}" width="${lx1-lx0}" height="${B.Y(V0)-B.Y(V1)}"/>`;
+ u+=`<defs><clipPath id="lens"><rect x="${lx0}" y="${lt}" width="${lx1-lx0}" height="${lh}"/></clipPath></defs>`;
+ u+=`<rect class="bg" x="${lx0}" y="${lt}" width="${lx1-lx0}" height="${lh}"/><g clip-path="url(#lens)">`;
+ u+=`<line class="f-guide" x1="${B.X(Ep.v)}" x2="${B.X(Ep.v)}" y1="${lb}" y2="${Yi(gm.v)}"/>`;
+ u+=`<line class="f-ans" x1="${lx0}" x2="${lx1}" y1="${Yi(Eg.v)}" y2="${Yi(Eg.v)}"/>`;
+ u+=`<path class="f-ink f-edge thk" d="${B.line(g,L0,L1,200,Yi)}"/></g>`;
+ u+=`<circle class="f-ink f-obs" cx="${B.X(Ep.v)}" cy="${Yi(gm.v)}" r="4"/>`;
+ u+=`<rect class="f-frame" x="${lx0}" y="${lt}" width="${lx1-lx0}" height="${lh}"/>`;
+ u+=`<text class="f-sm" x="${lx0}" y="${lt-6}">лупа ×${K} по высоте</text>`;
+ u+=`<text class="f-st f-hi halo" x="${lx0-8}" y="${Yi(Eg.v)+4}" text-anchor="end"><tspan class="gok">✓</tspan> ${fx(Eg.v,3)}</text>`;
+ u+=`<text class="f-st halo" x="${lx0-8}" y="${Yi(gm.v)+4}" text-anchor="end"><tspan class="gbad">✗</tspan> ${fx(gm.v,3)}</text>`;
+ const gx=.47;
+ u+=`<text class="f-m halo" x="${B.X(gx)}" y="${B.Y(g(gx))+26}">${mt('g(p) = 3p² − 2p³')}</text>`;
+ u+=`<text class="f-m" x="${B.X(XM)+10}" y="${B.H+4}">p</text>`;
+ root.innerHTML=
+  `<div class="pnl"><div class="f-ttl">Плотность <i>p</i> до и после данных</div>${svg(560,A.H+36,s)}`+
+  `<p class="f-side nt">${sw('f-a',1)} до данных Beta(${a0}, ${b0}); ${sw('f-ink',0)} после данных <i>D</i> (+${a1-a0} заражённых, +${b1-b0} незаражённых) Beta(${a1}, ${b1}). ▲ апостериорное среднее <i>E</i>(<i>p</i> | <i>D</i>) = ${a1}/${a1+b1} = <b>${qa(Ep,2)}</b>.</p></div>`+
+  `<div class="pnl"><div class="f-ttl"><i>g</i>(<i>p</i>) — из трёх следующих контактов заражены хотя бы двое</div>${svg(560,B.H+24,u)}`+
+  `<p class="f-side nt"><span class="gok">✓</span> среднее <i>g</i> по апостериорной плотности: <i>E</i>(<i>g</i>(<i>p</i>) | <i>D</i>) = 3<i>E</i>(<i>p</i><sup>2</sup> | <i>D</i>) − 2<i>E</i>(<i>p</i><sup>3</sup> | <i>D</i>) = ${qs(Eg)} ≈ <b class="hi">${fx(Eg.v,3)}</b> (красная линия).<br>`+
+  `<span class="gbad">✗</span> <i>g</i> от апостериорного среднего: <i>g</i>(${f(Ep.v)}) = ${qs(gm)} ≈ <b>${fx(gm.v,3)}</b> (точка).<br>Рамка на кривой — участок, показанный в лупе.</p></div>`;
+}
+
+// ===== gamma (Рис. 3.1): daily rate λ, Gamma(a, 1/b), updated day by day
+if(mode=='gamma'){
+ const days=[7,5,9],a0=2,b0=Q(1,2),one=Q(1);
+ const st=[{a:a0,b:b0}];days.forEach(c=>{const p=st[st.length-1];st.push({a:p.a+c,b:qadd(p.b,one)})});
+ const mean=s=>qdiv(Q(s.a),s.b),nm=s=>`Gamma(${s.a}, ${qs(qdiv(one,s.b))})`,mstr=s=>qa(mean(s),2);
+ const W=400,x0=36,w=330,XM=14,cw=26,sx=x0,sy=20,py=sy+cw+22,ph=170;
+ const dmax=Math.max(...st.map(s=>{const mo=(s.a-1)/s.b.v;return gam(mo,s.a,s.b.v)}));
+ const ymax=Math.ceil(dmax*1.08*20)/20;
+ const pl=plot({x0,y0:py,w,h:ph,xmax:XM,ymax,yt:range(0,Math.floor(ymax*10)).map(i=>i/10),xt:range(0,XM/2).map(i=>2*i),xd:0,yd:1,xly:28});
+ const D=s=>t=>gam(t,s.a,s.b.v);
+ const fig=k=>{
+  let s='';
+  s+=`<text class="f-lb" x="${sx-6}" y="${sy+cw/2+4}" text-anchor="end">день</text>`;
+  days.forEach((c,i)=>{const x=sx+i*(cw+4);
+   s+=`<text class="f-sm f-num" x="${x+cw/2}" y="${sy-6}" text-anchor="middle">${i+1}</text>`;
+   if(i<k)s+=`<rect class="f-b f-given" x="${x}" y="${sy}" width="${cw}" height="${cw}" rx="3"/><text class="f-num f-st" x="${x+cw/2}" y="${sy+cw/2+4}" text-anchor="middle">${c}</text>`;
+   else s+=`<rect class="f-guide" x="${x+.5}" y="${sy+.5}" width="${cw-1}" height="${cw-1}" rx="3"/>`;
+   if(i==k-1)s+=`<rect class="f-ink f-edge thk" x="${x-2}" y="${sy-2}" width="${cw+4}" height="${cw+4}" rx="4"/>`;
+  });
+  const rx=sx+days.length*(cw+4)+14;
+  s+=`<text class="f-lb" x="${rx}" y="${sy+cw/2-3}">случаев за день</text><text class="f-lb" x="${rx}" y="${sy+cw/2+13}">правило: <tspan class="f-m">a</tspan> + случаи дня, <tspan class="f-m">b</tspan> + 1 день</text>`;
+  s+=pl.s;
+  s+=`<path class="f-a f-given" d="${pl.area(D(st[0]))}"/><path class="f-a f-edge" d="${pl.line(D(st[0]))}"/>`;
+  for(let i=1;i<k;i++)s+=`<path class="f-ink f-edge old" d="${pl.line(D(st[i]))}"/>`;
+  if(k>0)s+=`<path class="f-ink f-edge thk" d="${pl.line(D(st[k]))}"/>`;
+  const c=st[k],m=mean(c).v,mo=(c.a-1)/c.b.v;
+  s+=tri(pl.X(m),pl.H+3);
+  s+=`<text class="f-st halo" x="${pl.X(mo)+(k?0:4)}" y="${pl.Y(gam(mo,c.a,c.b.v))-10}" text-anchor="middle">${nm(c)}</text>`;
+  s+=`<text class="f-m" x="${pl.X(XM)+10}" y="${pl.H+4}">λ</text><text class="f-lb" x="${pl.X(XM)}" y="${pl.H+44}" text-anchor="end">случаев в день</text>`;
+  return svg(W,pl.H+50,s);
+ };
+ const par=s=>`<i>a</i> = ${s.a}, <i>b</i> = ${qs(s.b)}`;
+ const S=[{t:'Априорное',d:`До данных <b>${nm(st[0])}</b>: ${par(st[0])}, среднее ▲ <i>a</i>/<i>b</i> = <b>${mstr(st[0])}</b> случая в день.`}];
+ days.forEach((c,i)=>{const p=st[i],q=st[i+1];
+  S.push({t:`День ${i+1}: ${c} случаев`,d:`<i>a</i>: ${p.a} + ${c} = ${q.a}, <i>b</i>: ${qs(p.b)} + 1 = ${qs(q.b)}. Теперь <b>${nm(q)}</b>, среднее ▲ ${q.a} : ${qs(q.b)} = <b>${mstr(q)}</b>.`+
+   (i==days.length-1?(()=>{const Hd=days.length,wq=qdiv(b0,qadd(b0,Q(Hd))),dm=Q(sum(days),Hd);
+    return `<br>Апостериорное среднее ${fx(mean(q).v,2)} = ${qs(wq)} · ${qs(mean(st[0]))} + ${qs(qsub(one,wq))} · ${qs(dm)}: вес априорного <i>b</i>/(<i>b</i> + <i>H</i>) = ${qs(b0)} : (${qs(b0)} + ${Hd}) = <b>${qs(wq)}</b>, ${qs(dm)} — среднее за ${Hd} дня.`})():'')})});
+ stepper(S,fig);
+}
+
+// ===== nb (Рис. 4.1): cases tomorrow, posterior predictive NB vs Poisson with the plugged-in mean
+if(mode=='nb'){
+ const r=23,b=Q(7,2),pq=qdiv(b,qadd(b,Q(1))),pv=pq.v,mq=qdiv(Q(r),b),m=mq.v,KM=16,ks=range(0,KM);
+ const pn=ks.map(k=>nbp(k,r,pv)),pp=ks.map(k=>poi(k,m));
+ const varNB=r*(1-pv)/pv**2;
+ const tail=(P,pm)=>1-sum(range(0,9).map(P));
+ const tN=tail(k=>nbp(k,r,pv)),tP=tail(k=>poi(k,m));
+ const gw=20,bw=8,x0=40,y0=36,h=170,ymax=Math.ceil(Math.max(...pn,...pp)*1.05*50)/50;
+ const pl=plot({x0,y0,w:ks.length*gw,h,ymax,yt:range(0,Math.round(ymax/.05)).map(i=>i*.05).filter(v=>v<=ymax+1e-9),yd:2,yaxis:false});
+ const gx=i=>x0+i*gw+2,Hb=p=>p/ymax*h;
+ let s=pl.s;
+ ks.forEach(k=>{
+  s+=`<rect class="f-ink f-obs" x="${gx(k)}" y="${pl.H-Hb(pn[k])}" width="${bw}" height="${Hb(pn[k])}"/>`;
+  s+=`<rect class="f-ink f-edge" x="${gx(k)+bw+.75}" y="${pl.H-Hb(pp[k])+.75}" width="${bw-1.5}" height="${Math.max(0,Hb(pp[k])-.75)}"/>`;
+  s+=`<text class="f-sm f-num" x="${gx(k)+bw}" y="${pl.H+16}" text-anchor="middle">${k}</text>`;
+ });
+ // red outlines: k = 0 and k ≥ 10
+ const top=k0=>pl.H-Math.max(...ks.filter(k=>k>=k0).map(k=>Hb(Math.max(pn[k],pp[k]))))-4;
+ s+=`<rect class="f-ans" x="${gx(0)-3}" y="${pl.H-8}" width="${2*bw+6}" height="8" rx="2"/>`;
+ s+=`<rect class="f-ans" x="${gx(10)-3}" y="${top(10)}" width="${(KM-10)*gw+2*bw+6}" height="${pl.H-top(10)}" rx="2"/>`;
+ s+=`<text class="f-st f-hi" x="${gx(10)-3}" y="${top(10)-6}"><tspan class="f-m">X</tspan> ≥ 10</text>`;
+ // lens for k = 0: the same bars, ×Z in height
+ const Z=20,lb=pl.H-Math.max(...[0,1,2].map(k=>Hb(Math.max(pn[k],pp[k]))))-12,lh=Hb(pn[0])*Z+22,lt=lb-lh,lx=gx(0)-5,lw=gw*3-2;
+ s+=`<rect class="bg" x="${lx}" y="${lt}" width="${lw}" height="${lh}"/><rect class="f-frame" x="${lx}" y="${lt}" width="${lw}" height="${lh}"/>`;
+ const zN=Hb(pn[0])*Z,zP=Hb(pp[0])*Z;
+ s+=`<rect class="f-ink f-obs" x="${gx(0)}" y="${lb-zN}" width="${bw}" height="${zN}"/><rect class="f-ink f-edge" x="${gx(0)+bw+.75}" y="${lb-zP+.75}" width="${bw-1.5}" height="${zP-.75}"/>`;
+ s+=`<rect class="f-ans" x="${gx(0)-3}" y="${lb-zN-4}" width="${2*bw+6}" height="${zN+4}" rx="2"/>`;
+ s+=`<text class="f-sm f-num" x="${gx(0)+2*bw+5}" y="${lb-zN+8}">${fx(pn[0],4)}</text><text class="f-sm f-num" x="${gx(0)+2*bw+5}" y="${lb-zP+8}">${fx(pp[0],4)}</text>`;
+ s+=`<line class="f-axis" x1="${lx}" x2="${lx+lw}" y1="${lb}" y2="${lb}"/>`;
+ s+=`<text class="f-sm halo" x="${lx}" y="${lt-6}"><tspan class="f-m">X</tspan> = 0, ×${Z} по высоте</text>`;
+ // legend
+ const lgx=x0+11*gw;
+ s+=`<rect class="f-ink f-obs" x="${lgx}" y="2" width="10" height="10"/><text class="f-sm" x="${lgx+16}" y="11">NB(${r}, ${qs(pq)})</text>`;
+ s+=`<rect class="f-ink f-edge" x="${lgx+.75}" y="18.75" width="8.5" height="8.5"/><text class="f-sm" x="${lgx+16}" y="27">Pois(${fx(m,2)})</text>`;
+ s+=`<text class="f-lb" x="${x0+ks.length*gw/2}" y="${pl.H+34}" text-anchor="middle">число случаев завтра</text>`;
+ root.innerHTML=side(svg(x0+ks.length*gw+8,pl.H+42,s),
+  `Сколько случаев будет завтра.<br>${bx('f-ink','f-obs')} прогноз: <i>λ</i> | <i>D</i> ~ Gamma(${r}, ${qs(qdiv(Q(1),b))}), <i>X</i> | <i>λ</i> ~ Pois(<i>λ</i>), вместе NB(<i>r</i> = ${r}, <i>p</i> = ${qs(pq)});<br>${bx('f-ink','f-edge')} Pois с подставленным средним ${qs(mq)} ≈ ${fx(m,2)}.<br><br>`+
+  `Среднее у обоих <b>${fx(m,2)}</b>.<br>Дисперсия: <b>${fx(varNB,2)}</b> против ${fx(m,2)}.<br><br>`+
+  `<span class="hi">Красный контур</span>, NB против Pois:<br><i>P</i>(<i>X</i> = 0): <b>${fx(pn[0],4)}</b> против ${fx(pp[0],4)};<br><i>P</i>(<i>X</i> ≥ 10): <b>${fx(tN,3)}</b> против ${fx(tP,3)}.<br>`+
+  `Правее ${KM}: ${fx(1-sum(pn),4)} и ${fx(1-sum(pp),4)}.`);
+}
+
+// ===== chain (Рис. 5.1): two-state chain with unknown P(0→1) = p
+if(mode=='chain'){
+ const T=[0,0,1,0,0,0],q10=Q(1,2),a0=2,b0=2;
+ const tr=T.slice(1).map((v,i)=>`${T[i]}${v}`);
+ const n01=tr.filter(t=>t=='01').length,n00=tr.filter(t=>t=='00').length,n10=tr.filter(t=>t=='10').length;
+ const a1=a0+n01,b1=b0+n00,Ep=bmom(a1,b1,1),E1p2=bmom(b1,a1,2);          // E p, E(1 − p)²
+ const ans=qadd(E1p2,qmul(q10,Ep)),plug=qadd(qmul(qsub(Q(1),Ep),qsub(Q(1),Ep)),qmul(q10,Ep));
+ const kind={'01':{c:'f-a',l:'p'},'00':{c:'f-b',l:'1 − p'},'10':{c:'mu',l:'½'}};
+ const cs=30,pitch=50,cx=i=>20+i*pitch,ry=50,W=400,ly=ry+cs+68;   // ly: the row of the lower X₇ = 1 option
+ const cell=(i,v,y,cls)=>{const x=cx(i);
+  if(cls=='dash')return `<rect class="f-guide" x="${x+.5}" y="${y+.5}" width="${cs-1}" height="${cs-1}" rx="3"/>`+(v!==''?`<text class="f-m f-up" x="${x+cs/2}" y="${y+cs/2+5}" text-anchor="middle">${v}</text>`:'');
+  return v?`<rect class="f-ink f-obs" x="${x}" y="${y}" width="${cs}" height="${cs}" rx="3"/><text class="f-m f-up f-inv" x="${x+cs/2}" y="${y+cs/2+5}" text-anchor="middle">1</text>`
+   :`<rect class="f-ink f-given" x="${x}" y="${y}" width="${cs}" height="${cs}" rx="3"/><text class="f-m f-up" x="${x+cs/2}" y="${y+cs/2+5}" text-anchor="middle">0</text>`};
+ const arc=(i,t)=>{const K=kind[t],x1=cx(i)+cs/2+5,x2=cx(i+1)+cs/2-5,y=ry-2,xm=(x1+x2)/2,yc=ry-28;
+  return `<path class="${K.c} f-edge" d="M${x1} ${y}Q${xm} ${yc} ${x2} ${y}"/>`+head(x2,y,x2-xm,y-yc,K.c)+
+   `<text class="f-m ${K.c=='mu'?'f-lb':K.c}" x="${xm}" y="${ry-20}" text-anchor="middle">${mt(K.l)}</text>`};
+ const seg=(xa,ya,xb,yb,t,lx,ly2,anc)=>{const K=kind[t];
+  return `<line class="${K.c} f-edge" x1="${xa}" y1="${ya}" x2="${xb}" y2="${yb}"/>`+head(xb,yb,xb-xa,yb-ya,K.c)+
+   `<text class="f-m ${K.c=='mu'?'f-lb':K.c}" x="${lx}" y="${ly2}" text-anchor="${anc}">${mt(K.l)}</text>`};
+ // small density plot of p
+ const pl=plot({x0:34,y0:ly+cs+40,w:170,h:80,ymax:2.5,yt:[0,1,2],yd:0,xt:[0,.5,1],xly:28});
+ const HT=pl.H+86;
+ const fig=k=>{
+  let s='';
+  T.forEach((v,i)=>s+=cell(i,v,ry));
+  for(let i=0;i<8;i++)s+=`<text class="f-m" x="${cx(i)+cs/2}" y="${ry+cs+18}" text-anchor="middle">${mt(`X_{${i+1}}`)}</text>`;
+  if(k<3)s+=cell(6,'?',ry,'dash')+cell(7,'?',ry,'dash');
+  if(k>=1)tr.forEach((t,i)=>s+=arc(i,t));
+  if(k>=3){ // two paths X₆ = 0 → X₈ = 0
+   s+=cell(6,0,ry,'dash')+cell(7,0,ry,'dash')+cell(6,1,ly,'dash')+arc(5,'00')+arc(6,'00');
+   s+=`<rect class="f-ans" x="${cx(7)-3}" y="${ry-3}" width="${cs+6}" height="${cs+6}" rx="4"/>`;
+   s+=seg(cx(5)+cs-4,ry+cs+4,cx(6)+4,ly-3,'01',(cx(5)+cx(6)+cs)/2-6,(ry+cs+ly)/2+12,'end');
+   s+=seg(cx(6)+cs-4,ly-3,cx(7)+4,ry+cs+4,'10',(cx(6)+cx(7)+cs)/2+8,(ry+cs+ly)/2+12,'start');
+   s+=`<text class="f-lb" x="${cx(6)-8}" y="${ly+cs/2+5}" text-anchor="end">или вспышка в день 7</text>`;
+  }
+  // p: prior, then posterior
+  s+=pl.s+`<text class="f-ttl" x="${pl.x0}" y="${pl.y0-16}" style="font-weight:600">плотность <tspan class="f-m">p</tspan> = <tspan class="f-m">P</tspan>(0 → 1)</text>`;
+  s+=`<path class="f-a f-given" d="${pl.area(t=>beta(t,a0,b0))}"/><path class="f-a f-edge thk dsh" d="${pl.line(t=>beta(t,a0,b0))}"/>`;
+  s+=`<text class="f-sm f-a" x="${pl.X(.62)}" y="${pl.Y(beta(.62,a0,b0))-8}">до: Beta(${a0}, ${b0})</text>`;
+  s+=`<text class="f-m" x="${pl.X(1)+10}" y="${pl.H+4}">p</text>`;
+  const rx=236;
+  if(k>=2){
+   const row=(y,t,lab,n)=>`<line class="${kind[t].c} f-edge thk" x1="${rx}" x2="${rx+18}" y1="${y-4}" y2="${y-4}"/><text x="${rx+26}" y="${y}">${t[0]} → ${t[1]}: <tspan class="f-m">${mt(lab)}</tspan> = <tspan class="f-st">${n}</tspan></text>`;
+   s+=row(pl.y0+4,'01','n_{01}',n01)+row(pl.y0+24,'00','n_{00}',n00)+row(pl.y0+44,'10','n_{10}',n10);
+   s+=`<text class="f-sm" x="${rx+26}" y="${pl.y0+60}">от <tspan class="f-m">p</tspan> не зависит</text>`;
+  }
+  if(k>=2){
+   s+=`<path class="f-ink f-edge thk" d="${pl.line(t=>beta(t,a1,b1))}"/>`+tri(pl.X(Ep.v),pl.H+3);
+   const mo=(a1-1)/(a1+b1-2);
+   s+=`<text class="f-sm f-st halo" x="${pl.X(mo)+8}" y="${pl.Y(beta(mo,a1,b1))-2}">после: Beta(${a1}, ${b1})</text>`;
+   s+=`<text x="${rx}" y="${pl.y0+86}">Beta(${a0} + ${n01}, ${b0} + ${n00}) = <tspan class="f-st">Beta(${a1}, ${b1})</tspan></text>`;
+   s+=`<text x="${rx}" y="${pl.y0+104}">▲ <tspan class="f-m">E p</tspan> = ${qs(Ep)}</text>`;
+  }
+  if(k>=3){
+   const ya=pl.H+50,yb=pl.H+72,txt=`<tspan class="gok">✓</tspan> ${mt('P(X_{8} = 0 | D) = E(1 − p)² + E(p · ½) = ')}<tspan class="f-st">${mt(qs(ans)+' ≈ '+fx(ans.v,3))}</tspan>`;
+   s+=`<text id="ans" class="f-m" x="12" y="${ya}">${txt}</text><rect id="ansb" class="f-ans" x="4" y="${ya-16}" width="0" height="23" rx="4"/>`;
+   s+=`<text class="f-up" x="12" y="${yb+4}"><tspan class="gbad">✗</tspan> подставить <tspan class="f-m">E p</tspan> = ${qs(Ep)}: (1 − ${qs(Ep)})² + ½ · ${qs(Ep)} = ${qs(plug)} ≈ ${fx(plug.v,3)}</text>`;
+  }
+  return svg(W,HT,s);
+ };
+ const S=[
+  {t:'Траектория',d:`Шесть дней: <i>X</i><sub>1</sub>…<i>X</i><sub>6</sub> = ${T.join(' ')}. 0 — спокойный день, 1 — вспышка. <i>P</i>(0 → 1) = <i>p</i> неизвестна, до данных Beta(${a0}, ${b0}); <i>P</i>(1 → 0) = ${qs(q10)} известна.`},
+  {t:'Переходы',d:`${tr.length} переходов, каждый — множитель правдоподобия: 0 → 1 даёт <i>p</i>, 0 → 0 даёт 1 − <i>p</i>, 1 → 0 даёт ${qs(q10)} и от <i>p</i> не зависит. Правдоподобие: <i>p</i><sup>${n01}</sup>(1 − <i>p</i>)<sup>${n00}</sup> · (${qs(q10)})<sup>${n10}</sup>.`},
+  {t:'Счёт и обновление',d:`<i>n</i><sub>01</sub> = ${n01} добавляется к первому параметру, <i>n</i><sub>00</sub> = ${n00} — ко второму, <i>n</i><sub>10</sub> = ${n10} не меняет ничего: Beta(${a0}, ${b0}) → <b>Beta(${a1}, ${b1})</b>, <i>E p</i> = ${qs(Ep)}.`},
+  {t:'Прогноз на два дня',d:`Из <i>X</i><sub>6</sub> = 0 в <i>X</i><sub>8</sub> = 0 два пути: 0 → 0 → 0 с вероятностью (1 − <i>p</i>)<sup>2</sup> и 0 → 1 → 0 с <i>p</i> · ½. Усредняем по Beta(${a1}, ${b1}): <i>E</i>(1 − <i>p</i>)<sup>2</sup> = ${qs(E1p2)}, ½<i>E p</i> = ${qs(qmul(q10,Ep))}, сумма <b class="hi">${qs(ans)} ≈ ${fx(ans.v,3)}</b>. Подстановка <i>E p</i> даёт ${qs(plug)} ≈ ${fx(plug.v,3)}: (1 − <i>p</i>)<sup>2</sup> не линейна по <i>p</i>.`}];
+ stepper(S,fig,()=>{const t=document.getElementById('ans'),r=document.getElementById('ansb');if(t&&r){const bb=t.getBBox();r.setAttribute('x',bb.x-6);r.setAttribute('width',bb.width+12)}});
+}
+</script>
