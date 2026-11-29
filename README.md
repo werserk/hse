@@ -10,9 +10,11 @@ DNS: Cloudflare CNAME `hse` → `werserk.github.io` (DNS-only). Design note and 
 ```
 site.json                          site title, domain, style (paper | hse | coal), footer
 content/<course>/course.json       {"title", "full" (shown in the ? badge), "order"}
+content/<course>/tickets.json      optional: colloquium ticket questions → chapters (§ Tickets)
 content/<course>/<case>/entry.json  a case; schema below
 build.py                           site + deck builder (stdlib; Chrome for PDF)
 kit/                               theme.css (tokens), head.css (case header), deck.css/js (slides), frame.js (header over a site/document),
+                                   checkpoint.css/js (the chapter checkpoint strip),
                                    notes.css/js (konspekt), starter/ (template for `build.py new`)
 tools/covers/cover.py              braille cover for a case: `uv run --with numpy --with pillow python tools/covers/cover.py content/<course>/<case>`
                                    (or `--all-missing`; `--topic`, `--scene strands|tree|flow|walks|lattice`); writes cover.webp
@@ -75,6 +77,21 @@ Old links `/<course>/<case>/#anchor` (konspekt sections) forward to `notes/#anch
 | `links` | `{"Label": "https://…"}`: extra links under the card |
 | `type`, `url` | `"type": "link", "url": …`: the card is an external link; nothing is built |
 | `tags` | free labels (not shown yet) |
+
+## Tickets
+
+`content/<course>/tickets.json` is the one source for which colloquium question needs which chapters (chapters are the course's cases with a `number`):
+
+```json
+{"hub": "kr2-practice", "hub_anchor": "тир-1-билеты", "notes": {"17": "вне билетов, лекция 6"},
+ "questions": [{"id": "6.2", "topic": "own short paraphrase", "chapters": [14, 15], "also": [7], "note": "optional"}]}
+```
+
+`chapters` are needed for the question to be «готов»; `also` complement it and are shown but not needed. Topics are our own wording, never the lecturer's ticket text.
+From it the build makes: the checkpoint strip on every chapter's video page, overview and the end of its konspekt (`kit/checkpoint.js`: the «Глава пройдена»
+mark of the reader, `localStorage` key `hse:chapters:<course>`); the `**Закрывает билеты:**` footer of every chapter and the «Закрывает билеты» column of the
+hub's chapter table (the source `notes.md` is kept equal to it; a difference is overwritten in the output). A hub question cell that links other chapters than
+`tickets.json` names is reported as a warning. A bad `tickets.json` (unknown chapter, duplicate id) stops the build.
 
 ## Konspekt
 

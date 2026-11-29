@@ -661,6 +661,6 @@ $$
 - S. Abbott et al. Estimating the time-varying reproduction number of SARS-CoV-2 using national and subnational case counts (EpiForecasts). *Wellcome Open Research*, 2020, doi 10.12688/wellcomeopenres.16006.1 — пуассоновская модель заражений (раздел 7).
 
 ---
-**Закрывает билеты:** 5.1, 6.1, 7.1, 16.1 (5.1 = 16.1, один вопрос) · **Задачи КР:** —
+**Закрывает билеты:** 5.1, 6.1, 7.1, 16.1 (тот же вопрос, что 5.1) · **Задачи КР:** —
 
 **← Назад:** [3. Вероятность и распределения: базовые приёмы](../probability/) · **Дальше →:** [5. Модели COVID-19: задержки, обрезка ряда и Rₜ](../covid-models/)

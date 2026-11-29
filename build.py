@@ -187,10 +187,11 @@ def link(label, href, dl=False, attrs=""):
     return f'<a{attrs} href="{esc(href)}"{d}>{esc(label)}</a>'
 
 
-def konspekt(src, style, md_name, up=""):
+def konspekt(src, style, md_name, up="", fix=None):
     """A Markdown file (+ HTML, widgets, formulas) → (body, contents [(level, id, text)]). `up` = prefix that turns links
-    written for the case folder into links from the page's own folder (the konspekt page is notes/index.html)."""
-    md, restore = math_out(read(src / md_name))
+    written for the case folder into links from the page's own folder (the konspekt page is notes/index.html).
+    `fix` rewrites the Markdown text first (ticket_fix)."""
+    md, restore = math_out((fix or (lambda t: t))(read(src / md_name)))
     body = restore(inline_local(md_to_html(md), src, style, src / md_name, keys=False))
     if up: body = re.sub(r'(\s(?:src|href|poster)=")(?!https?:|//|/|#|data:|mailto:|\.\./)([^"]+)"', lambda m: f'{m[1]}{up}{m[2]}"', body)
     toc = [(int(l), i, t) for l, i, t in re.findall(r'<h([23]) id="([^"]+)">(.*?)</h\1>', body)]
@@ -286,7 +287,122 @@ def plural(n, forms):
     return f"{n} " + (forms[2] if 11 <= k <= 14 else forms[0] if n % 10 == 1 else forms[1] if 2 <= n % 10 <= 4 else forms[2])
 
 
-def overview_main(e, p, dest, toc, widgets, text=""):
+# ── Colloquium tickets ────────────────────────────────────────────────────────────────────────────────────────
+# One source: content/<course>/tickets.json. From it the build makes the checkpoint strip (kit/checkpoint.*), the
+# «Закрывает билеты» footer of every chapter and the «Закрывает билеты» column of the hub's chapter table, so none of them
+# can disagree with it. Chapters are the course's numbered entries (entry.json "number"). Format: README § Tickets.
+FOOTER = re.compile(r"^(\*\*Закрывает билеты:\*\*) (.*?)((?: · \*\*Задачи КР:\*\*.*)?)$", re.M)
+HUB_ROW = re.compile(r"^(\| (\d+) \| \[[^\]]*\]\(\.\./([^/)]+)/\) \| )([^|]*?)( \|.*)$", re.M)
+ticket_of = lambda q: q["id"].split(".")[0]
+
+
+def load_tickets(c, cdir):
+    """content/<course>/tickets.json → {questions, chapters {number: entry}, hub, ...}; None when the course has none."""
+    f = cdir / "tickets.json"
+    if not f.exists(): return None
+    t = json.loads(read(f)); where = f"{f}"
+    t["chapters"] = {str(e["number"]): e for e in c["entries"] if e.get("number")}
+    seen = set()
+    for q in t["questions"]:
+        if not re.fullmatch(r"\d+\.\d+", q.get("id", "")) or q["id"] in seen or not q.get("topic") or not q.get("chapters"):
+            sys.exit(f"{where}: question {q.get('id')!r} needs a unique id like 3.2, a topic and chapters")
+        seen.add(q["id"])
+        q["chapters"] = [str(n) for n in q["chapters"]]; q["also"] = [str(n) for n in q.get("also", [])]
+        for n in q["chapters"] + q["also"]:
+            if n not in t["chapters"]: sys.exit(f"{where}: question {q['id']} names chapter {n}, which has no entry with that number")
+    if t.get("hub") and not any(e["slug"] == t["hub"] for e in c["entries"]): sys.exit(f"{where}: hub {t['hub']!r} is not a case of the course")
+    return t
+
+
+def chapter_rows(t, n):
+    """The questions chapter n closes (role main), complements (also) and their tickets' other questions (sib), in file order."""
+    mine = {q["id"]: "main" if n in q["chapters"] else "also" for q in t["questions"] if n in q["chapters"] + q["also"]}
+    tickets = {i.split(".")[0] for i in mine}
+    return [(q, mine.get(q["id"], "sib")) for q in t["questions"] if ticket_of(q) in tickets]
+
+
+def ticket_text(t, n):
+    """«6.2 (вместе с гл. 14), 12.2»: the footer text for chapter n; «—» when it closes no question."""
+    out = []
+    for q, role in chapter_rows(t, n):
+        if role == "sib": continue
+        with_ = [m for m in q["chapters"] if m != n]
+        out.append(q["id"] + (" (дополняет)" if role == "also" else f" (вместе с гл. {', '.join(with_)})" if with_ else "") + (f" ({q['note']})" if q.get("note") else ""))
+    return ", ".join(out) or "—" + (f" ({t['notes'][n]})" if t.get("notes", {}).get(n) else "")
+
+
+def ticket_fix(c, e):
+    """A Markdown rewrite for one case, or None: a chapter's footer and the hub's chapter table take their tickets from tickets.json
+    (the source file is kept equal to it; a difference is reported and the build output uses tickets.json)."""
+    t = c.get("tickets")
+    if not t: return None
+    n = str(e["number"]) if e.get("number") else None
+    def fix(md):
+        if n in t["chapters"]: md = FOOTER.sub(lambda m: f"{m[1]} {ticket_text(t, n)}{m[3]}", md)
+        if e["slug"] == t.get("hub"):
+            md = HUB_ROW.sub(lambda m: m[1] + ticket_text(t, m[2]) + m[5] if m[2] in t["chapters"] and t["chapters"][m[2]]["slug"] == m[3] else m[0], md)
+            check_hub_questions(md, t, e)
+        return md
+    return fix
+
+
+def check_hub_questions(md, t, e):
+    """The hub's «Билет → глава» table links each question to its chapters: warn about a link that tickets.json does not have, or the reverse."""
+    rows = re.search(r"^\| Билет \| Вопрос 1.*?\n((?:\|.*\n?)+)", md, re.M)
+    for row in rows[1].splitlines() if rows else []:
+        cells = [x.strip() for x in row.strip().strip("|").split(" | ")]
+        if not cells[0].isdigit(): continue
+        for k, cell in enumerate(cells[1:3], 1):
+            q = next((q for q in t["questions"] if q["id"] == f"{cells[0]}.{k}"), None)
+            have = set(re.findall(r"\(\.\./([^/)#]+)/", cell))
+            want = {t["chapters"][m]["slug"] for m in q["chapters"] + q["also"]} if q else set()
+            if have != want: print(f"warning: {e['dir']}/notes.md: ticket {cells[0]}.{k} links {sorted(have)}, tickets.json has {sorted(want)}", file=sys.stderr)
+
+
+def checkpoint(c, e, video=False):
+    """The checkpoint strip of a chapter: the questions it closes (and the other question of each ticket), what each needs and the
+    «Глава пройдена» button. State lives in the browser (kit/checkpoint.js); here only the markup, with every chapter marked not done.
+    -> (strip, end row for the lesson list, css, js); empty when the case is not a chapter of a course with tickets."""
+    t = c.get("tickets"); n = str(e.get("number", ""))
+    if not t or n not in t["chapters"]: return "", "", "", ""
+    rows = chapter_rows(t, n)
+    def chip(m, extra=False):
+        ent = t["chapters"][m]; cls = "cp-chip" + (" cur" if m == n else "") + (" extra" if extra else "")
+        inner = f'гл. {m}<b class="cp-mark" aria-hidden="true"></b><span class="cp-vh"> (не пройдена)</span>'
+        attrs = f'class="{cls}" data-ch="{m}" title="{esc(ent["title"])}"'
+        return f'<a {attrs} href="{esc(ent["href"])}">{inner}</a>' if ent.get("href") and m != n else f"<span {attrs}>{inner}</span>"
+    roles = {"main": "Эта глава закрывает вопрос.", "also": "Эта глава дополняет вопрос.", "sib": "Парный вопрос билета."}
+    def row(q, role):
+        need = q["chapters"]
+        note = f' <i>({esc(q["note"])})</i>' if q.get("note") else ""
+        extra = f' <span class="cp-lbl-x">Дополняет:</span> {"".join(chip(m, True) for m in q["also"])}' if q["also"] else ""
+        return (f'<li class="cp-q st-none role-{role}" data-q="{q["id"]}" data-need="{" ".join(need)}"><span class="cp-id">{q["id"]}</span>'
+                f'<div class="cp-main"><b>{esc(q["topic"])}</b>{note}'
+                f'<span class="cp-need"><span class="cp-role">{roles[role]}</span> <span class="cp-lbl">Готов после {"глав" if len(need) > 1 else "главы"}:</span> '
+                f'{"".join(chip(m) for m in need)}{extra}</span></div><div class="cp-side"><span class="cp-st">Главы не пройдены</span></div></li>')
+    hub = next((x for x in c["entries"] if x["slug"] == t.get("hub")), None)
+    hub_a = f'<a href="{esc(hub["href"])}#{esc(t.get("hub_anchor", ""))}">Все билеты и главы →</a>' if hub and hub.get("href") else ""
+    tk = sorted({ticket_of(q) for q, _ in rows}, key=int)
+    vids = (e.get("video") or []) if isinstance(e.get("video"), list) else []
+    vattr = f' data-vkey="{esc(c["slug"])}/{esc(e["slug"])}" data-vn="{len(vids)}"' if vids else ""
+    if rows:
+        body = f'<ul class="cp-qs">{"".join(row(q, r) for q, r in rows)}</ul>'
+        foot = (f'<span class="cp-pips" aria-hidden="true">{"<i></i>" * len(rows)}</span><span class="cp-sum" data-pre="{"Билеты" if len(tk) > 1 else "Билет"} {", ".join(tk)}"></span>')
+        head = "Что ты теперь можешь отвечать на коллоквиуме"
+    else:
+        note = t.get("notes", {}).get(n)
+        body = f'<p class="cp-none">Вопросов билета эта глава не закрывает{f" ({esc(note)})" if note else ""}. Отметь её, когда пройдёшь.</p>'
+        foot = '<span class="cp-sum" data-pre="" data-all="1"></span>'
+        head = "Эта глава вне билетов"
+    allch = " ".join(sorted(t["chapters"], key=int))
+    strip = (f'<section class="cp" id="checkpoint" data-course="{esc(c["slug"])}" data-ch="{n}" data-all="{allch}"{vattr}><header><div><span class="cp-kick">ЧЕКПОЙНТ · ГЛАВА {n}</span>'
+             f'<h2>{head}</h2></div><button type="button" class="cp-done" aria-pressed="false"><i class="cp-box" aria-hidden="true"></i>Глава пройдена</button></header>'
+             f'<p class="cp-nudge" hidden></p>{body}<footer>{foot}{hub_a}</footer></section>')
+    end = ('<li class="cp-endrow"><a href="#checkpoint"><span class="num">★</span><span class="t">Чекпойнт: что можно отвечать</span><span class="d" data-cp-end></span></a></li>')
+    return strip, end, "\n" + read(KIT / "checkpoint.css"), f"<script>{read(KIT / 'checkpoint.js')}</script>"
+
+
+def overview_main(e, p, dest, toc, widgets, text="", strip=""):
     """The overview's body: the case's own text (overview.md), the choice of materials (each with what it holds),
     the konspekt's contents, files and links."""
     d = e["dir"]; info = {}
@@ -311,6 +427,7 @@ def overview_main(e, p, dest, toc, widgets, text=""):
                     f'<span>{esc(info.get(f["key"], ""))}</span></a>' for i, f in enumerate(mats))
     out = f'<div class="ov-text nt-body">{text}</div>' if text else ""
     out += f'<h2 class="cs-h2">Материалы</h2><div class="mts">{tiles}</div>' if tiles else '<p class="empty">Материалов пока нет.</p>'
+    out += strip
     files = [(label, f, True) for label, f in e["files"].items()] + ([("HTML (конспект, офлайн)", "notes/index.html", f"{e['slug']}.html")] if p["md"] else [])
     files = [link(*x) for x in files] + [link(label + " ↗", url, attrs=' target="_blank" rel="noopener"') for label, url in (e.get("links") or {}).items()]
     if files: out += f'<h2 class="cs-h2">Файлы и ссылки</h2><p class="cs-files">{"".join(files)}</p>'
@@ -506,6 +623,7 @@ def load_content():
             c["entries"].append(e)
         c["entries"].sort(key=lambda e: e.get("date", ""), reverse=True)  # unnumbered: newest first
         c["entries"].sort(key=entry_number_key)  # stable: numbered first, ascending; the rest keep date order
+        c["tickets"] = load_tickets(c, cdir)
         courses.append(c)
     courses.sort(key=lambda c: (c.get("order", 99), c["slug"]))
     return courses
@@ -614,7 +732,7 @@ def mp4_duration(path):
     return 0
 
 
-def lesson_player(e, c, items):
+def lesson_player(e, c, items, strip="", end=""):
     """The player of a list of video files: the list of lessons on the right, the video and its controls on the left
     (kit/lessons.js, kit/lessons.css). Progress is kept per case path in localStorage. -> (body, css, js)"""
     lessons, rows = [], []
@@ -638,8 +756,9 @@ def lesson_player(e, c, items):
    </div>
    <p class="vl-keys"><kbd>Пробел</kbd> пауза · <kbd>←</kbd> <kbd>→</kbd> ±5 с · <kbd>J</kbd> <kbd>L</kbd> ±10 с · <kbd>N</kbd> <kbd>P</kbd> урок · <kbd>&lt;</kbd> <kbd>&gt;</kbd> скорость · <kbd>F</kbd> экран · <kbd>1</kbd>–<kbd>{min(len(items), 9)}</kbd> урок по номеру</p>
   </div>
+  {strip}
  </div>
- <aside class="vl-list"><h3>Уроки <span id="sum"></span></h3><ol id="list">{"".join(rows)}</ol></aside>
+ <aside class="vl-list"><h3>Уроки <span id="sum"></span></h3><ol id="list">{"".join(rows)}{end}</ol></aside>
 </div>"""
     return body, "\n" + read(KIT / "lessons.css"), f'<script type="application/json" id="vl-data">{data}</script><script>{read(KIT / "lessons.js")}</script>'
 
@@ -652,11 +771,13 @@ def video_page(e, c, p, dest, style, cover):
         return (f'<video controls preload="metadata" src="{esc(src)}"></video>' if v["kind"] == "file" else
                 f'<iframe src="{esc(v["src"])}" title="{esc(title)}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>')
     v, css, js = p["video"], "", ""
+    strip, end, cp_css, cp_js = checkpoint(c, e)
     if v["kind"] == "list" and all(i["kind"] == "file" for i in v["items"]):
-        body, css, js = lesson_player(e, c, v["items"])
+        body, css, js = lesson_player(e, c, v["items"], strip, end)
     else:
         body = (f'<div class="cs-video">{player(v, e["title"])}</div>' if v["kind"] != "list" else
-                "".join(f'<div class="cs-video"><h2>{esc(i["title"])}</h2>{player(i, i["title"])}</div>' for i in v["items"]))
+                "".join(f'<div class="cs-video"><h2>{esc(i["title"])}</h2>{player(i, i["title"])}</div>' for i in v["items"])) + strip
+    css, js = css + cp_css, js + cp_js
     (dest / "video").mkdir(exist_ok=True)
     (dest / "video" / "index.html").write_text(case_page(e, c, "video", body, style, cover, "../", css=css, js=js), encoding="utf-8")
 
@@ -693,15 +814,17 @@ def build_entry(cfg, c, e, dest, style, pdf):
         else: src = "https://view.officeapps.live.com/op/embed.aspx?src=" + urllib.parse.quote(f"https://{cfg['domain']}{e.get('base', '')}/{e['course']}/{slug}/{p['doc']}", safe="")
         pack_frame(dest / "doc", style, e["title"], src, chrome("doc"), f"{p['doc']} · {file_size(d / p['doc'])}", [("Скачать", f"../{p['doc']}", True)])
     toc, widgets = [], 0
+    fix = ticket_fix(c, e)  # footer and hub table from tickets.json
+    strip, _, cp_css, cp_js = checkpoint(c, e)
     if p["md"]:  # the konspekt lives in notes/, one level down: links written for the case folder get "../"
-        body, toc = konspekt(d, style, p["md"], up="../")
+        body, toc = konspekt(d, style, p["md"], up="../", fix=fix)
         widgets = body.count("<iframe")
         side = ('<nav class="nt-toc"><ol>' + "".join(f'<li class="l{l}"><a href="#{i}">{t}</a></li>' for l, i, t in toc) + "</ol></nav>") if len(toc) > 1 else ""
         css = ("\n" + read(KIT / "notes.css") + (katex_css(cfg) if 'class="katex"' in body else ""))
         (dest / "notes").mkdir(exist_ok=True)
         (dest / "notes" / "index.html").write_text(
-            case_page(e, c, "notes", f'<article class="nt-body">{body}</article>', style, None, "../", side=side, css=css,
-                      js=f"<script>{read(KIT / 'notes.js')}</script>"), encoding="utf-8")
+            case_page(e, c, "notes", f'<article class="nt-body">{body}</article>{strip}', style, None, "../", side=side, css=css + cp_css,
+                      js=f"<script>{read(KIT / 'notes.js')}</script>{cp_js}"), encoding="utf-8")
     cover = make_cover(e, dest, konspekt=bool(p["md"]))  # last: the konspekt page may be the card's only picture
     e["cover_name"] = cover
     text, css = "", ""
@@ -710,12 +833,12 @@ def build_entry(cfg, c, e, dest, style, pdf):
         css = "\n" + read(KIT / "notes.css") + (katex_css(cfg) if 'class="katex"' in text else "")
     below, js = "", ""
     if p["md"]:  # the konspekt is read on the overview itself, under the materials; notes/ stays as the standalone page
-        inline, itoc = konspekt(d, style, p["md"])
+        inline, itoc = konspekt(d, style, p["md"], fix=fix)
         iside = ('<nav class="nt-toc"><ol>' + "".join(f'<li class="l{l}"><a href="#{i}">{t}</a></li>' for l, i, t in itoc) + "</ol></nav>") if len(itoc) > 1 else ""
         css = "\n" + read(KIT / "notes.css") + (katex_css(cfg) if 'class="katex"' in inline + text else "")
         below = (f'<div class="cs-body{" has-side" if iside else ""}" id="konspekt">{iside}<main class="cs-main"><article class="nt-body">{inline}</article></main></div>')
         js = f"<script>{read(KIT / 'notes.js')}</script>"
-    (dest / "index.html").write_text(case_page(e, c, "overview", overview_main(e, p, dest, toc, widgets, text), style, cover, css=css, js=js, below=below), encoding="utf-8")
+    (dest / "index.html").write_text(case_page(e, c, "overview", overview_main(e, p, dest, toc, widgets, text, strip), style, cover, css=css + cp_css, js=js + cp_js, below=below), encoding="utf-8")
     if p["code"] and "dir" in p["code"]: code_page(e, c, p, dest, style, cover)
     if p["video"] and p["video"]["kind"] != "link": video_page(e, c, p, dest, style, cover)
 
