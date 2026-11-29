@@ -901,7 +901,7 @@ $$
 
 </details>
 
-<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
 
 <div class="hn-list more" markdown="1">
 
@@ -1321,7 +1321,7 @@ $$
 
 </details>
 
-<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
 
 <div class="hn-list more" markdown="1">
 
@@ -1469,7 +1469,7 @@ $$
 
 </details>
 
-<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
 
 <div class="hn-list more" markdown="1">
 
@@ -1919,7 +1919,7 @@ $\mu=140$, $\tau=10$, $\sigma=5$, $y=120$.
 
 </details>
 
-<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>3 пунктов</span></summary>
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>3 пункта</span></summary>
 
 <div class="hn-list more" markdown="1">
 
@@ -2045,7 +2045,7 @@ $\mu=140$, $\tau=10$, $\sigma=5$, $y=120$.
 
 </details>
 
-<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
 
 <div class="hn-list more" markdown="1">
 
@@ -2192,7 +2192,7 @@ $n=4$, $\bar y=122$, $\sigma=5$, $\mu=140$, $\tau=10$.
 
 </details>
 
-<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>3 пунктов</span></summary>
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>3 пункта</span></summary>
 
 <div class="hn-list more" markdown="1">
 
@@ -2319,7 +2319,7 @@ $$
 
 </details>
 
-<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
 
 <div class="hn-list more" markdown="1">
 
@@ -2485,7 +2485,7 @@ $n=4$, $\bar y=122$, $s\approx4{,}97$.
 
 </details>
 
-<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пунктов</span></summary>
+<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>4 пункта</span></summary>
 
 <div class="hn-list more" markdown="1">
 

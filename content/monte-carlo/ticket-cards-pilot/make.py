@@ -100,14 +100,19 @@ def point(q, it, lab, n=None):
             f'{body(it)}\n\n{ref}\n\n</details>')
 
 
+def items(n):
+    w = "пункт" if n % 10 == 1 and n % 100 != 11 else "пункта" if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else "пунктов"
+    return f"{n} {w}"
+
+
 def card(q, qid, lab):
     hints = "\n\n".join(point(q, it, lab, i) for i, it in enumerate(q["hint"], 1))
     more = "\n\n".join(point(q, it, lab) for it in q["more"])
     return (f'<div class="tk-word"><p class="tk-lbl">Формулировка лектора</p><p class="tk-q">{q["wording"]}</p>'
             f'</div>\n\n'
-            f'<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>{len(q["hint"])} пунктов</span></summary>\n\n'
+            f'<details class="tk-sec" markdown="1"><summary>Подсказка: что рассказать <span>{items(len(q["hint"]))}</span></summary>\n\n'
             f'<div class="hn-list" markdown="1">\n\n{hints}\n\n</div>\n\n</details>\n\n'
-            f'<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>{len(q["more"])} пунктов</span></summary>\n\n'
+            f'<details class="tk-sec" markdown="1"><summary>Ещё по теме, если спросят <span>{items(len(q["more"]))}</span></summary>\n\n'
             f'<div class="hn-list more" markdown="1">\n\n{more}\n\n</div>\n\n</details>')
 
 
