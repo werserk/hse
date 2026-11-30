@@ -1,0 +1,417 @@
+<!doctype html><meta charset="utf-8">
+<!-- Figures of «Методы Монте-Карло: IS и выбор с отказами»; the figure is chosen by data-mode on the iframe.
+     Running examples: I = ∫_0^{π/2} sin x dx = 1, and the thumbtack posterior Π(θ) = θ⁴(1−θ)⁸ ∝ Beta(5, 9).
+     area   (Рис. 1.1): the same integral two ways: share of points under the curve, mean of sin x_i.
+     spread (Рис. 1.2): 2000 repeated estimates I_n for n = 25, 100, 400 and the CLT curve.
+     peaky  (Рис. 2.1): f-cmp, smooth sin vs a narrow peak of the same area, n = 20.
+     ball   (Рис. 2.2): ball in a cube: points in the square (d = 2) and the volume share s(d).
+     is     (Рис. 3.1): importance sampling of sin with three densities q, values f(X)w(X).
+     sign   (Рис. 3.2): f = sin x − 1/2 changes sign; q* = |f|/∫|f|; f w takes two values.
+     tail   (Рис. 3.3): f-cmp, f = e^{-x}: light-tailed q = 2e^{-2x} vs heavy-tailed q = e^{-x/2}/2, running means.
+     snis   (Рис. 4.1): stepper, self-normalised IS for the thumbtack posterior mean, q = U(0, 1).
+     cv2    (Рис. 5.1): three proposals for the thumbtack and their cv².
+     tails  (Рис. 5.2): f-cmp, p = N(0, 1): p²/q for a narrow normal q vs a Student q.
+     adapt  (Рис. 5.3): stepper, adaptive parametric IS with t₅(μ, σ), one pass, m = 200.
+     reject (Рис. 6.1): stepper, rejection sampling of Π under M·U(0, 1).
+     badM   (Рис. 6.2): f-cmp, envelope too low (M = 0,6 max Π) vs M = max Π.
+     dim    (Рис. 7.1): cost of rejection and of IS for d independent thumbtacks.
+     Every number is computed here from seeded samples and quadrature; window.NUMS holds them for the text.
+     Style «Роли», kit/fig.css: target (f, p, Π) blue f-a, proposal q and its draws ochre f-b, estimate red f-hi. -->
+<style>
+.pn{margin:6px 0 0}
+.f-side .f-m,.f-v .f-m,.pn .f-m,.f-step .f-m,.f-ttl .f-m{font-family:var(--font-serif);font-style:italic}
+.f-okc{--c:var(--fig-ok)} .f-badc{--c:var(--fig-bad)}
+.thin{stroke-width:1px} .bold{stroke-width:2.2px} .dash{stroke-dasharray:5 4}
+.cols{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.cols>div{min-width:0}
+.hold{fill:none;stroke:var(--border);stroke-dasharray:4 4}
+svg.f text.halo{stroke:var(--background);stroke-width:3px;paint-order:stroke}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'area';
+const root=document.getElementById('root');
+const NUMS=window.NUMS={};
+const PI=Math.PI,H2=PI/2;
+const f=(x,d=2)=>{let t=(+x).toFixed(d);if(/^-0[.,]?0*$/.test(t))t=t.slice(1);return t.replace('.',',').replace(/^-/,'−')};
+const fk=x=>Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+function mulberry32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const q of c)s+=q/++y;return -t+Math.log(2.5066282746310005*s/x)}
+const simpson=(fn,a,b,m=4000)=>{const h=(b-a)/m;let t=fn(a)+fn(b);for(let i=1;i<m;i++)t+=(i%2?4:2)*fn(a+i*h);return t*h/3};
+const erf=x=>{const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))};
+const Phi=z=>.5*(1+erf(z/Math.SQRT2));
+const npdf=(x,m,s)=>Math.exp(-((x-m)**2)/(2*s*s))/(s*Math.sqrt(2*PI));
+const nu=5,tden=(x,mu,s,v=nu)=>{const z=(x-mu)/s;return Math.exp(lgam((v+1)/2)-lgam(v/2)-0.5*Math.log(v*PI)-(v+1)/2*Math.log(1+z*z/v))/s};
+// thumbtack: likelihood θ³(1−θ)⁷ (3 heads of 10) × prior ∝ θ(1−θ)  →  Π(θ) = θ⁴(1−θ)⁸, ∫Π = B(5, 9) = 1/6435
+const Pi=t=>t<=0||t>=1?0:t**4*(1-t)**8;
+const cInv=Math.exp(lgam(5)+lgam(9)-lgam(14));
+const p=t=>Pi(t)/cInv,MU=5/14;
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+const L=(x1,y1,x2,y2,cls='f-axis')=>`<line class="${cls}" x1="${(+x1).toFixed(1)}" y1="${(+y1).toFixed(1)}" x2="${(+x2).toFixed(1)}" y2="${(+y2).toFixed(1)}"/>`;
+const poly=(pts,cls,close)=>`<${close?'polygon':'polyline'} class="${cls}" points="${pts.map(([a,b])=>a.toFixed(1)+','+b.toFixed(1)).join(' ')}"/>`;
+const M=(s,c='')=>`<tspan class="f-m ${c}">${s}</tspan>`;
+const m=(s)=>`<span class="f-m">${s}</span>`;
+const grid=(a,b,n)=>{const o=[];for(let i=0;i<=n;i++)o.push(a+(b-a)*i/n);return o};
+// a plot box: X maps data x to px, Y maps data y to px (y clipped to the box)
+function box(o){
+ const {x0,y0,w,h,xmin,xmax,ymin=0,ymax}=o,X=x=>x0+(x-xmin)/(xmax-xmin)*w,Y=y=>y0+h-(Math.max(ymin,Math.min(y,ymax))-ymin)/(ymax-ymin)*h;
+ let ax=(o.nox?'':L(x0,y0+h,x0+w,y0+h))+(o.noy?'':L(x0,y0,x0,y0+h));
+ for(const t of (o.xt||[])){const [v,l]=Array.isArray(t)?t:[t,f(t,o.xd??(Number.isInteger(t)?0:2))];ax+=L(X(v),y0+h,X(v),y0+h+3)+T(X(v),y0+h+15,l,'f-sm f-num')}
+ for(const t of (o.yt||[])){const [v,l]=Array.isArray(t)?t:[t,f(t,Number.isInteger(t)?0:(o.yd??1))];ax+=L(x0-3,Y(v),x0,Y(v))+T(x0-6,Y(v)+4,l,'f-sm f-num','end')}
+ if(o.xl)ax+=T(x0+w,y0+h+30,o.xl,'','end');
+ if(o.yl)ax+=T(x0+4,y0-4,o.yl,'f-sm','start');
+ const curve=(g,a=xmin,b=xmax,cls='f-a f-edge',n=300)=>poly(grid(a,b,n).map(x=>[X(x),Y(g(x))]),cls);
+ const area=(g,a,b,cls,n=200)=>poly([[X(a),Y(0)],...grid(a,b,n).map(x=>[X(x),Y(g(x))]),[X(b),Y(0)]],cls,true);
+ return {X,Y,ax,curve,area,x0,y0,w,h};
+}
+const side=s=>`<div class="f-side">${s}</div>`;
+const fg=(fig,s)=>`<div class="f-g"><div>${fig}</div>${side(s)}</div>`;
+const cmp=(w,bad,ok)=>`<div class="f-cmp" style="--w:${w}px"><div class="bad">${bad}</div><div class="ok">${ok}</div></div>`;
+const hist=(B,vals,lo,bw,nb,cls)=>{const c=Array(nb).fill(0);vals.forEach(v=>{const b=Math.floor((v-lo)/bw);if(b>=0&&b<nb)c[b]++});
+ return c.map((q,b)=>{const d=q/(vals.length*bw);return d>0?`<rect class="${cls}" x="${(B.X(lo+b*bw)+.5).toFixed(1)}" y="${B.Y(d).toFixed(1)}" width="${Math.max(.5,B.X(bw)-B.X(0)-1).toFixed(1)}" height="${(B.Y(0)-B.Y(d)).toFixed(1)}"/>`:''}).join('')};
+const sdv=v=>{const a=v.reduce((s,x)=>s+x,0)/v.length;return Math.sqrt(v.reduce((s,x)=>s+(x-a)**2,0)/(v.length-1))};
+const XT=[[0,'0'],[PI/8,'π/8'],[PI/4,'π/4'],[3*PI/8,'3π/8'],[H2,'π/2']];
+
+// ---------- Рис. 1.1: hit-or-miss and the mean of sin, the same 100 abscissas ----------
+if(mode=='area'){
+ const n=100,R=mulberry32(11),P=[...Array(n)].map(()=>[H2*R(),R()]);
+ const k=P.filter(([x,y])=>y<=Math.sin(x)).length;
+ const Ia=H2*k/n,Ib=H2*P.reduce((a,[x])=>a+Math.sin(x),0)/n;
+ Object.assign(NUMS,{k,Ia,Ib});
+ const o={x0:30,y0:14,w:250,h:160,xmin:0,xmax:H2,ymax:1.08,xt:XT,yt:[0,.5,1]};
+ const A=box(o),B=box(o);
+ let a=A.ax+`<rect class="f-frame" x="${A.X(0)}" y="${A.Y(1)}" width="${A.X(H2)-A.X(0)}" height="${A.Y(0)-A.Y(1)}"/>`;
+ a+=A.area(Math.sin,0,H2,'f-a f-given')+A.curve(Math.sin,0,H2);
+ P.forEach(([x,y])=>{const u=y<=Math.sin(x);a+=`<circle class="${u?'f-a f-obs':'f-ink f-obs'}" cx="${A.X(x).toFixed(1)}" cy="${A.Y(y).toFixed(1)}" r="2.4" ${u?'':'opacity=".3"'}/>`});
+ a+=T(A.X(.05),A.Y(1)-4,`${M('Ω','f-up')}`,'','start')+T(A.X(H2),A.y0+A.h+30,M('x'),'','end');
+ let b=B.ax+B.curve(Math.sin,0,H2);
+ P.forEach(([x])=>{b+=L(B.X(x),B.Y(0),B.X(x),B.Y(Math.sin(x)),'f-b f-edge thin')+`<circle class="f-b f-obs" cx="${B.X(x).toFixed(1)}" cy="${B.Y(Math.sin(x)).toFixed(1)}" r="2.2"/>`});
+ b+=T(B.X(.95),B.Y(1)-4,`${M('f')}(${M('x')}) = sin ${M('x')}`,'f-a halo','end')+T(B.X(H2),B.y0+B.h+30,M('x'),'','end');
+ root.innerHTML=`<div class="cols"><div><p class="f-ttl">а) Доля точек под кривой</p>${svg(290,210,a)}<p class="f-side pn">Под кривой <b>${k}</b> точек из ${n}.<br>${m('I')}<sub>${n}</sub> = (π/2)·${k}/${n} = <b>${f(Ia,3)}</b></p></div>`+
+  `<div><p class="f-ttl">б) Среднее значение sin ${m('x')}</p>${svg(290,210,b)}<p class="f-side pn">Те же ${n} абсцисс ${m('x')}<sub>${m('i')}</sub>.<br>${m('I')}<sub>${n}</sub> = (π/2)·среднее sin ${m('x')}<sub>${m('i')}</sub> = <b>${f(Ib,3)}</b></p></div></div>`;
+}
+
+// ---------- Рис. 1.2: the spread of I_n shrinks as 1/√n ----------
+if(mode=='spread'){
+ const REP=2000,ns=[25,100,400],vb=PI*PI/8-1,R=mulberry32(31);
+ const rows=ns.map(n=>{const e=[];for(let r=0;r<REP;r++){let a=0;for(let i=0;i<n;i++)a+=Math.sin(H2*R());e.push(H2*a/n)}return {n,e,sd:Math.sqrt(vb/n),emp:sdv(e)}});
+ NUMS.spread=rows.map(r=>({n:r.n,sd:r.sd,emp:r.emp}));
+ let s='';
+ rows.forEach((r,j)=>{const B=box({x0:66,y0:8+j*82,w:304,h:60,xmin:.6,xmax:1.4,ymax:17,xt:j==2?[.6,.8,1,1.2,1.4]:[],yt:[]});
+  s+=B.ax+hist(B,r.e,.6,.01,80,'f-b f-given')+B.curve(x=>npdf(x,1,r.sd),.6,1.4,'f-ink f-edge thin',300);
+  s+=L(B.X(1),B.y0,B.X(1),B.y0+B.h,'f-guide')+T(B.x0-6,B.y0+B.h/2+4,`${M('n')} = ${r.n}`,'','end');
+  s+=L(B.X(1-r.sd),B.y0+B.h+6,B.X(1+r.sd),B.y0+B.h+6,'f-hi f-edge bold');});
+ s+=T(370,8+2*82+60+30,`${M('I')}<tspan dy="4" class="f-sm">${'n'}</tspan>`,'','end');
+ root.innerHTML=fg(svg(380,270,s),`Каждая гистограмма — ${REP} независимых оценок ${m('I')}<sub>${m('n')}</sub> (среднее sin, рис. 1.1 б). Кривая — нормальная плотность ЦПТ, пунктир — ответ ${m('I')} = 1.<br>Красный отрезок — ±1 стандартное отклонение:<br>${rows.map(r=>`${m('n')} = ${r.n}: <b>${f(r.sd,3)}</b>`).join('<br>')}<br>Вчетверо больше точек — вдвое уже.`);
+}
+
+// ---------- Рис. 2.1: smooth vs peaked integrand of the same area ----------
+if(mode=='peaky'){
+ const s=0.08,Z=Phi((H2-1)/s)-Phi(-1/s),g=x=>npdf(x,1,s)/Z;
+ const n=20,REP=2000,vs=PI*PI/8-1,vg=H2*simpson(x=>g(x)**2,0,H2)-1;
+ const R=mulberry32(5),xs=[...Array(n)].map(()=>H2*R());
+ const R2=mulberry32(77),es=[[],[]];
+ for(let r=0;r<REP;r++){let a=0,b=0;for(let i=0;i<n;i++){const x=H2*R2();a+=Math.sin(x);b+=g(x)}es[0].push(H2*a/n);es[1].push(H2*b/n)}
+ Object.assign(NUMS,{vs,vg,ratio:vg/vs,sdS:Math.sqrt(vs/n),sdG:Math.sqrt(vg/n),empS:sdv(es[0]),empG:sdv(es[1]),zeroG:es[1].filter(v=>v<0.05).length});
+ const W=290,panel=(fn,v,e)=>{
+  const A=box({x0:30,y0:8,w:250,h:100,xmin:0,xmax:H2,ymax:5.4,xt:XT,yt:[0,1,5]});
+  let t=A.ax+A.area(fn,0,H2,'f-a f-given',600)+A.curve(fn,0,H2,'f-a f-edge',600);
+  xs.forEach(x=>{t+=L(A.X(x),A.Y(0),A.X(x),A.Y(fn(x)),'f-b f-edge thin')+`<circle class="f-b f-obs" cx="${A.X(x).toFixed(1)}" cy="${A.Y(fn(x)).toFixed(1)}" r="2.3"/>`});
+  const sd=Math.sqrt(v/n),B=box({x0:30,y0:150,w:250,h:80,xmin:0,xmax:3,ymax:4.2,xt:[0,1,2,3],yt:[0,2,4]});
+  let h=B.ax+hist(B,e,0,.05,60,'f-b f-given')+B.curve(x=>npdf(x,1,sd),0,3,'f-ink f-edge thin',400)+L(B.X(1),B.y0,B.X(1),B.y0+B.h,'f-guide');
+  h+=T(B.x0+B.w,B.y0+B.h+30,`${M('I')}<tspan dy="4" class="f-sm">20</tspan>`,'','end');
+  return svg(W,268,t+h)};
+ root.innerHTML=cmp(W,
+  `<p class="f-ttl">Узкий пик, площадь 1</p>${panel(g,vg,es[1])}<p class="f-v"><b>✗ дисперсия ${f(vg,2)}</b><br>Почти все точки мимо пика; в ${NUMS.zeroG} повторах из ${REP} оценка меньше 0,05. Ст. откл. ${m('I')}<sub>20</sub>: ${f(Math.sqrt(vg/n),3)}.</p>`,
+  `<p class="f-ttl">${m('f')} = sin ${m('x')}, площадь 1</p>${panel(Math.sin,vs,es[0])}<p class="f-v"><b>✓ дисперсия ${f(vs,3)}</b><br>Гистограмма уже совпадает с кривой ЦПТ. Ст. откл. ${m('I')}<sub>20</sub>: ${f(Math.sqrt(vs/n),3)}.</p>`);
+}
+
+// ---------- Рис. 2.2: ball in a cube ----------
+if(mode=='ball'){
+ const gam=x=>Math.exp(lgam(x)),share=d=>PI**(d/2)/gam(d/2+1)/2**d,rel=d=>Math.sqrt((1-share(d))/(1e4*share(d)));
+ NUMS.ball=[2,5,10,20].map(d=>({d,s:share(d),rel:rel(d)}));
+ const R=mulberry32(8),P=[...Array(200)].map(()=>[2*R()-1,2*R()-1]),S=150,o=20,X=v=>o+(v+1)/2*S,Y=v=>o+(1-v)/2*S;
+ let a=`<rect class="f-frame" x="${o}" y="${o}" width="${S}" height="${S}"/><circle class="f-a f-given" cx="${X(0)}" cy="${Y(0)}" r="${S/2}"/><circle class="f-a f-edge" cx="${X(0)}" cy="${Y(0)}" r="${S/2}"/>`;
+ P.forEach(([x,y])=>{const u=x*x+y*y<=1;a+=`<circle class="${u?'f-a f-obs':'f-ink f-obs'}" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="2.2" ${u?'':'opacity=".3"'}/>`});
+ a+=T(X(0),o+S+18,`${M('d')} = 2: доля π/4 = ${f(share(2),3)}`,'f-sm');
+ const B=box({x0:54,y0:12,w:230,h:150,xmin:1,xmax:20,ymin:-9,ymax:0,xt:[1,5,10,15,20],yt:[[0,'1'],[-3,'10⁻³'],[-6,'10⁻⁶'],[-9,'10⁻⁹']]});
+ let b=B.ax+poly(grid(1,20,19).map(d=>[B.X(d),B.Y(Math.log10(share(d)))]),'f-a f-edge');
+ [2,5,10,20].forEach(d=>{b+=`<circle class="f-a f-obs" cx="${B.X(d)}" cy="${B.Y(Math.log10(share(d)))}" r="3.2"/>`+T(B.X(d)+(d==20||d==5?-7:7),B.Y(Math.log10(share(d)))+(d==20?-8:d==2?4:d==5?14:-6),`${M('d')} = ${d}`,'f-sm',d==20||d==5?'end':'start')});
+ b+=T(B.x0+B.w,B.y0+B.h+30,M('d'),'','end')+T(B.x0+B.w,B.y0+8,`доля ${M('s')}, лог. шкала`,'f-sm','end');
+ root.innerHTML=`<div class="cols">${svg(190,200,a)}${svg(300,206,b)}</div><p class="f-side pn">Слева — шар (круг) радиуса 1 в квадрате [−1; 1]<sup>2</sup>, 200 равномерных точек. Справа — доля ${m('s')} объёма шара в кубе [−1; 1]<sup>${m('d')}</sup>: при ${m('d')} = 10 в шар попадает ${f(share(10)*100,2)} % точек, при ${m('d')} = 20 — одна точка из ${fk(1/share(20))}.</p>`;
+}
+
+// ---------- Рис. 3.1: IS for sin with three densities ----------
+if(mode=='is'){
+ const n=50,Q=[
+  {name:`${m('q')} = 2/π (равномерная)`,q:x=>2/PI,inv:u=>H2*u},
+  {name:`${m('q')} = 8${m('x')}/π²`,q:x=>8*x/(PI*PI),inv:u=>H2*Math.sqrt(u)},
+  {name:`${m('q')} = sin ${m('x')} = ${m('f')}/${m('I')}`,q:x=>Math.sin(x),inv:u=>Math.acos(1-u)}];
+ let html='<div class="cols" style="gap:14px">';
+ Q.forEach((c,j)=>{
+  const R=mulberry32(21),xs=[...Array(n)].map(()=>c.inv(1-R()));
+  const fw=xs.map(x=>Math.sin(x)/c.q(x)),In=fw.reduce((a,b)=>a+b,0)/n;
+  let v=simpson(x=>x===0?0:Math.sin(x)**2/c.q(x),0,H2)-1;if(v<1e-9)v=0;
+  NUMS['q'+j]={v,se:Math.sqrt(v/n),In,min:Math.min(...fw),max:Math.max(...fw)};
+  const A=box({x0:26,y0:8,w:180,h:100,xmin:0,xmax:H2,ymax:1.35,xt:[[0,'0'],[PI/4,'π/4'],[H2,'π/2']],yt:[0,1]});
+  let t=A.ax+A.curve(Math.sin,0,H2,'f-a f-edge bold')+A.curve(c.q,0,H2,'f-b f-edge'+(j==2?' dash':''));
+  xs.forEach(x=>t+=L(A.X(x),A.Y(0)-7,A.X(x),A.Y(0),'f-b f-edge thin'));
+  const S=box({x0:26,y0:140,w:180,h:44,xmin:0,xmax:1.7,ymax:1,xt:[0,.5,1,1.5],noy:true,xd:1});
+  const RJ=mulberry32(3);let s=S.ax+L(S.X(1),S.y0,S.X(1),S.y0+S.h,'f-guide');
+  fw.forEach(z=>s+=`<circle class="f-hi f-obs" cx="${S.X(z).toFixed(1)}" cy="${S.Y(.15+.7*RJ()).toFixed(1)}" r="2.3" opacity=".75"/>`);
+  s+=T(S.x0+S.w,S.y0+S.h+30,`${M('f')}(${M('X')}<tspan dy="4" class="f-sm">i</tspan><tspan dy="-4">)</tspan>/${M('q')}(${M('X')}<tspan dy="4" class="f-sm">i</tspan><tspan dy="-4">)</tspan>`,'','end');
+  html+=`<div><p class="f-ttl">${'абв'[j]}) ${c.name}</p>${svg(212,222,t+s)}<p class="f-side pn">Var<sub>${m('q')}</sub>(${m('f')}/${m('q')}) = <b>${v?f(v,v<.1?4:3):'0'}</b><br>${m('I')}<sub>${n}</sub> = ${f(In,3)}</p></div>`;
+ });
+ root.innerHTML=html+'</div>';
+}
+
+// ---------- Рис. 3.2: a sign-changing f and the best q ----------
+if(mode=='sign'){
+ const fn=x=>Math.sin(x)-.5,z=PI/6,I=1-PI/4,A1=simpson(x=>-fn(x),0,z),A2=simpson(fn,z,H2),Aabs=A1+A2,qs=x=>Math.abs(fn(x))/Aabs;
+ Object.assign(NUMS,{signI:I,signAbs:Aabs,signVar:Aabs*Aabs-I*I,signShare:A2/Aabs,signUni:PI*PI/8-1});
+ const B=box({x0:34,y0:10,w:280,h:150,xmin:0,xmax:H2,ymin:-.6,ymax:1.15,xt:[],yt:[-.5,0,.5,1],nox:true});
+ let s=B.ax+L(B.X(0),B.Y(0),B.X(H2),B.Y(0),'f-axis');
+ for(const [v,l] of XT)s+=L(B.X(v),B.Y(0),B.X(v),B.Y(0)+3)+T(B.X(v),B.Y(0)+15,l,'f-sm f-num');
+ s+=poly([[B.X(z),B.Y(0)],...grid(z,H2,150).map(x=>[B.X(x),B.Y(fn(x))]),[B.X(H2),B.Y(0)]],'f-a f-given',true);
+ s+=poly([[B.X(0),B.Y(0)],...grid(0,z,80).map(x=>[B.X(x),B.Y(fn(x))]),[B.X(z),B.Y(0)]],'f-b f-given',true);
+ s+=B.curve(fn,0,H2,'f-a f-edge bold')+B.curve(qs,0,H2,'f-ink f-edge dash');
+ s+=T(B.X(1.25),B.Y(.2),'+','f-a f-st')+T(B.X(.2),B.Y(-.18),'−','f-b f-st')+T(B.X(1.5),B.Y(fn(1.5))-8,M('f'),'f-a','end')+T(B.X(1.12),B.Y(qs(1.12))-8,`${M('q')}*`,'','end');
+ s+=T(B.X(H2),B.Y(0)+30,M('x'),'','end');
+ const S=box({x0:34,y0:206,w:280,h:40,xmin:-.6,xmax:.6,ymax:1,xt:[[-Aabs,'−'+f(Aabs,3)],[0,'0'],[I,f(I,3)],[Aabs,f(Aabs,3)]],noy:true});
+ let t=S.ax+L(S.X(I),S.y0,S.X(I),S.y0+S.h,'f-guide');
+ t+=`<rect class="f-a f-obs" x="${S.X(Aabs)-5}" y="${S.Y(NUMS.signShare)}" width="10" height="${S.Y(0)-S.Y(NUMS.signShare)}"/>`;
+ t+=`<rect class="f-b f-obs" x="${S.X(-Aabs)-5}" y="${S.Y(1-NUMS.signShare)}" width="10" height="${S.Y(0)-S.Y(1-NUMS.signShare)}"/>`;
+ t+=T(S.x0+S.w,S.y0+S.h+30,`значения ${M('f')}${M('w')} при ${M('q')}*`,'','end');
+ root.innerHTML=fg(svg(330,284,s+t),`${m('f')}(${m('x')}) = sin ${m('x')} − ½ на [0; π/2] меняет знак в π/6. Площади: синяя (+) ${f(A2,3)}, охристая (−) ${f(A1,3)}.<br>${m('I')} = ${f(A2,3)} − ${f(A1,3)} = <b>${f(I,3)}</b>, ∫|${m('f')}| = ${f(Aabs,3)}.<br>Пунктир — ${m('q')}* = |${m('f')}|/∫|${m('f')}|. При ней ${m('fw')} = ±${f(Aabs,3)}: «+» с вероятностью ${f(NUMS.signShare,3)}, «−» с вероятностью ${f(1-NUMS.signShare,3)}.<br>Дисперсия ${f(Aabs,3)}² − ${f(I,3)}² = <b>${f(NUMS.signVar,3)}</b> &gt; 0.</p>`.replace('</p>',''));
+}
+
+// ---------- Рис. 3.3: light vs heavy tail of q, running means ----------
+if(mode=='tail'){
+ const N=5000,seeds=[41,42,43],W=290;
+ const cases=[{q:x=>2*Math.exp(-2*x),draw:u=>-Math.log(u)/2,fw:x=>Math.exp(x)/2,name:`${m('q')} = 2${m('e')}<sup>−2${m('x')}</sup>`},
+              {q:x=>.5*Math.exp(-x/2),draw:u=>-2*Math.log(u),fw:x=>2*Math.exp(-x/2),name:`${m('q')} = ½${m('e')}<sup>−${m('x')}/2</sup>`}];
+ NUMS.tail=[];
+ const panel=c=>{
+  const A=box({x0:30,y0:8,w:250,h:80,xmin:0,xmax:6,ymax:2.05,xt:[0,2,4,6],yt:[0,1,2]});
+  let s=A.ax+A.curve(x=>Math.exp(-x),0,6,'f-a f-edge bold')+A.curve(c.q,0,6,'f-b f-edge')+T(A.X(2.2),A.Y(Math.exp(-2.2))-8,M('f'),'f-a','start')+T(A.X(c.q(0)>1?.12:3.6),A.Y(c.q(c.q(0)>1?.12:3.6))-8,M('q'),'f-b','start');
+  const B=box({x0:30,y0:124,w:250,h:110,xmin:0,xmax:N,ymax:2,xt:[[0,'0'],[2500,'2500'],[5000,'5000']],yt:[0,1,2]});
+  s+=B.ax+L(B.X(0),B.Y(1),B.X(N),B.Y(1),'f-guide');
+  const fin=[];
+  seeds.forEach((sd,j)=>{const R=mulberry32(sd);let a=0,mx=0;const pts=[];for(let i=1;i<=N;i++){const x=c.draw(1-R());const v=c.fw(x);a+=v;mx=Math.max(mx,v);if(i%10==0||i<50)pts.push([B.X(i),B.Y(a/i)])}fin.push([a/N,mx]);s+=poly(pts,'f-hi f-edge thin');});
+  NUMS.tail.push(fin);
+  s+=T(B.x0+B.w,B.y0+B.h+30,M('n'),'','end')+T(B.x0+26,B.y0+12,`${M('I')}<tspan dy="4" class="f-sm">n</tspan>`,'','start');
+  return svg(W,272,s)};
+ const p0=panel(cases[0]),p1=panel(cases[1]),v1=1/3;
+ NUMS.tailVar=v1;
+ root.innerHTML=cmp(W,
+  `<p class="f-ttl">${cases[0].name}: хвост легче, чем у ${m('f')}</p>${p0}<p class="f-v"><b>✗ дисперсия бесконечна</b><br>Вес ${m('f')}/${m('q')} = ${m('e')}<sup>${m('x')}</sup>/2 растёт. Редкая точка далеко справа поднимает среднее скачком (максимальные ${m('fw')}: ${NUMS.tail[0].map(r=>f(r[1],1)).join('; ')}).</p>`,
+  `<p class="f-ttl">${cases[1].name}: хвост тяжелее</p>${p1}<p class="f-v"><b>✓ дисперсия 1/3</b><br>Вес ${m('f')}/${m('q')} = 2${m('e')}<sup>−${m('x')}/2</sup> ≤ 2. Три пути сходятся к 1 без скачков.</p>`);
+}
+
+// ---------- stepper engine (konspekt-chapter template) ----------
+let S=[],fig=()=>'';
+function stepper(){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ const $=id=>document.getElementById(id);
+ let k=0,fill=0,cur=-1,timer=null;window.stepperBusy=false;
+ function draw(){
+  $('fig').innerHTML=fig(k,fill,cur);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){
+  clearInterval(timer);window.stepperBusy=false;cur=-1;i=Math.max(0,Math.min(S.length-1,i));
+  const fwd=i==k+1,s=S[i];k=i;
+  if(fwd&&s.ms&&s.fill>fill){
+   window.stepperBusy=true;
+   const t=timer=setInterval(()=>{cur=fill;fill++;draw();if(fill>=s.fill){clearInterval(t);setTimeout(()=>{if(timer===t){cur=-1;draw();window.stepperBusy=false}},Math.max(s.ms,300))}},s.ms);
+   draw();return;
+  }
+  fill=s.fill;draw();
+ }
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ let hmax=0;for(k=0;k<S.length;k++){fill=S[k].fill;draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;fill=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+const hold=(x,y,w,h,label)=>`<rect class="hold" x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`+T(x+w/2,y+h/2+4,label,'f-sm');
+const T01=[[0,'0'],[.25,'0,25'],[.5,'0,5'],[.75,'0,75'],[1,'1']];
+
+// ---------- Рис. 4.1: self-normalised IS, stepper ----------
+if(mode=='snis'){
+ const n=20,R=mulberry32(4),th=[...Array(n)].map(()=>R()),w=th.map(Pi),W=w.reduce((a,b)=>a+b,0),wt=w.map(x=>x/W);
+ const mt=wt.reduce((a,x,i)=>a+x*th[i],0),mean=th.reduce((a,b)=>a+b,0)/n;
+ const se=Math.sqrt(w.reduce((a,x,i)=>a+x*x*(th[i]-mt)**2,0))/W;
+ const iw=wt.indexOf(Math.max(...wt)),srt=[...wt].sort((a,b)=>b-a);
+ Object.assign(NUMS,{mt,mean,se,wmax:wt[iw],thmax:th[iw],small:wt.filter(x=>x<.01).length,top5:srt.slice(0,5).reduce((a,b)=>a+b,0)});
+ const A=box({x0:40,y0:16,w:330,h:140,xmin:0,xmax:1,ymax:5.4,xt:T01,yt:[0,2,4],yl:`${M('Π')}(${M('θ')}), ×10⁻⁴`});
+ const ymaxB=Math.max(...wt)*1.18,B=box({x0:40,y0:226,w:330,h:110,xmin:0,xmax:1,ymax:ymaxB,xt:T01,yt:[0,.1,.2,.3].filter(v=>v<=ymaxB),yl:`${M('w̃')}<tspan dy="4" class="f-sm">i</tspan>`});
+ S=[
+  {t:'Целевая плотность и q',fill:0,d:`${m('Π')}(${m('θ')}) = ${m('θ')}<sup>4</sup>(1 − ${m('θ')})<sup>8</sup> — апостериорная плотность кнопки без множителя. Площадь под ${m('Π')} считаем неизвестной. Разыгрывать умеем только из ${m('q')} = U(0, 1) (охристая полоса).`},
+  {t:'Розыгрыш из q',fill:n,ms:250,d:`${n} точек ${m('θ')}<sub>${m('i')}</sub> ~ U(0, 1), штрихи под осью. Они легли равномерно, а не там, где ${m('Π')} велико.`},
+  {t:'Веса',fill:n,d:`${m('w')}<sub>${m('i')}</sub> = ${m('Π')}(${m('θ')}<sub>${m('i')}</sub>)/${m('q')}(${m('θ')}<sub>${m('i')}</sub>) = ${m('Π')}(${m('θ')}<sub>${m('i')}</sub>), потому что ${m('q')} = 1 на [0, 1]. Вес точки — высота ${m('Π')} над ней. Самый тяжёлый — у ${m('θ')} = ${f(th[iw],2)}; у точек правее 0,8 веса почти нулевые.`},
+  {t:'Нормировка и оценка',fill:n,d:`${m('w̃')}<sub>${m('i')}</sub> = ${m('w')}<sub>${m('i')}</sub>/Σ${m('w')}<sub>${m('j')}</sub>, в сумме 1; неизвестный множитель сократился. Оценка Σ${m('w̃')}<sub>${m('i')}</sub>${m('θ')}<sub>${m('i')}</sub> = <b>${f(mt,3)}</b> (красная линия), точный ответ 5/14 ≈ 0,357 (пунктир). Оценка её стандартной ошибки: ${f(se,3)}.`}];
+ fig=(k,fill,cur)=>{
+  let s=A.ax+A.area(t=>Pi(t)*1e4,0,1,'f-a f-given')+A.curve(t=>Pi(t)*1e4,0,1)+T(A.X(.62),A.Y(3.2),`${M('Π')}(${M('θ')})`,'f-a','start');
+  s+=`<rect class="f-b f-given" x="${A.X(0)}" y="${A.Y(0)+20}" width="${A.w}" height="9"/>`+T(A.X(0)-6,A.Y(0)+28,M('q','f-b'),'','end');
+  for(let i=0;i<fill;i++){const x=A.X(th[i]);
+   s+=L(x,A.Y(0)+19,x,A.Y(0)+30,'f-b f-edge'+(i==cur?' bold':''));
+   if(k>=2)s+=L(x,A.Y(0),x,A.Y(Pi(th[i])*1e4),'f-b f-edge bold')+`<circle class="f-b f-obs" cx="${x.toFixed(1)}" cy="${A.Y(Pi(th[i])*1e4).toFixed(1)}" r="2.4"/>`;}
+  s+=T(A.X(1),A.y0+A.h+48,M('θ'),'','end');
+  if(k<3)return svg(390,372,s+hold(B.x0,B.y0,B.w,B.h,'нормированные веса — шаг 4'));
+  s+=B.ax;th.forEach((t,i)=>s+=`<rect class="f-b f-obs" x="${(B.X(t)-2).toFixed(1)}" y="${B.Y(wt[i]).toFixed(1)}" width="4" height="${(B.Y(0)-B.Y(wt[i])).toFixed(1)}"/>`);
+  s+=L(B.X(MU),B.y0,B.X(MU),B.y0+B.h,'f-guide')+L(B.X(mt),B.y0,B.X(mt),B.y0+B.h,'f-hi f-edge bold');
+  s+=T(B.X(Math.max(mt,MU))+6,B.y0+12,`оценка ${f(mt,3)}`,'f-hi halo','start')+T(B.X(Math.max(mt,MU))+6,B.y0+27,`точно ${f(MU,3)}`,'halo','start')+T(B.X(1),B.y0+B.h+30,M('θ'),'','end');
+  return svg(390,372,s);};
+ stepper();
+}
+
+// ---------- Рис. 5.1: three proposals for the thumbtack and their cv² ----------
+if(mode=='cv2'){
+ const fit=[.3507,.1125],Q=[
+  {name:'равномерная U(0, 1)',q:t=>1},
+  {name:`нормальная, ст. откл. 0,08`,q:t=>npdf(t,MU,.08)},
+  {name:`Стьюдента ${m('t')}<sub>5</sub>(0,351; 0,113)`,q:t=>tden(t,...fit)}];
+ const cv=Q.map(c=>simpson(t=>p(t)**2/c.q(t),0,1,4000)-1);NUMS.cv2=cv;
+ let html='<div class="cols" style="gap:14px">';
+ Q.forEach((c,j)=>{
+  const A=box({x0:26,y0:8,w:180,h:100,xmin:0,xmax:1,ymax:5.4,xt:[0,.5,1],yt:[0,2,4],xd:1});
+  let t=A.ax+A.area(p,0,1,'f-a f-given')+A.curve(p,0,1)+A.curve(c.q,0,1,'f-b f-edge bold');
+  const B=box({x0:26,y0:140,w:180,h:60,xmin:0,xmax:1,ymax:4,xt:[0,.5,1],yt:[0,1,4],xd:1});
+  t+=B.ax+L(B.X(0),B.Y(1),B.X(1),B.Y(1),'f-guide')+B.curve(x=>p(x)/c.q(x),0,1,'f-hi f-edge',400)+T(B.x0+4,B.y0-4,`вес ${M('w')} = ${M('p')}/${M('q')}`,'f-sm','start')+(j==1?T(B.x0+B.w,B.y0-4,'выше 4 срезано','f-hi f-sm','end'):'')+T(B.X(1),B.y0+B.h+30,M('θ'),'','end');
+  const ok=cv[j]<.5;
+  html+=`<div><p class="f-ttl">${'абв'[j]}) ${c.name}</p>${svg(212,236,t)}<p class="f-side pn">${m('cv')}<sup>2</sup> = <b>${f(cv[j],cv[j]<.1?3:2)}</b></p></div>`;
+ });
+ root.innerHTML=html+'</div>';
+}
+
+// ---------- Рис. 5.2: tails: p²/q for a normal and a Student proposal ----------
+if(mode=='tails'){
+ const s=.6,W=290,qn=x=>npdf(x,0,s),qt=x=>tden(x,0,s),pp=x=>npdf(x,0,1);
+ const cvt=simpson(x=>pp(x)**2/qt(x),-40,40,20000)-1;NUMS.tailsCv=cvt;NUMS.tailsAt4=pp(4)**2/qn(4);
+ const panel=q=>{
+  const A=box({x0:30,y0:8,w:250,h:90,xmin:-4,xmax:4,ymax:.72,xt:[-4,-2,0,2,4],yt:[0,.5]});
+  let t=A.ax+A.area(pp,-4,4,'f-a f-given')+A.curve(pp,-4,4)+A.curve(q,-4,4,'f-b f-edge bold')+T(A.X(1.4),A.Y(pp(1.4))-4,M('p','f-a'),'','start')+T(A.X(.55),A.Y(q(.55))-4,M('q','f-b'),'','start');
+  const B=box({x0:30,y0:134,w:250,h:90,xmin:-4,xmax:4,ymax:1,xt:[-4,-2,0,2,4],yt:[0,.5,1]});
+  t+=B.ax+B.curve(x=>pp(x)**2/q(x),-4,4,'f-hi f-edge bold',400)+T(B.x0+4,B.y0-4,`${M('p')}²/${M('q')}`,'f-sm','start')+(q===qn?T(B.x0+B.w,B.y0-4,'выше 1 срезано','f-hi f-sm','end'):'')+T(B.X(4),B.y0+B.h+30,M('x'),'','end');
+  return svg(W,262,t)};
+ root.innerHTML=cmp(W,
+  `<p class="f-ttl">${m('q')} = 𝒩(0; 0,6²), хвосты нормальные</p>${panel(qn)}<p class="f-v"><b>✗ ∫${m('p')}²/${m('q')} = ∞</b><br>0,6² = 0,36 &lt; ½: кривая ${m('p')}²/${m('q')} растёт к краям, при ${m('x')} = 4 она уже ${f(NUMS.tailsAt4,0)}.</p>`,
+  `<p class="f-ttl">${m('q')} = ${m('t')}<sub>5</sub>(0; 0,6), хвосты степенные</p>${panel(qt)}<p class="f-v"><b>✓ ${m('cv')}<sup>2</sup> = ${f(cvt,2)}</b><br>Тот же центр и масштаб, но хвосты ${m('q')} тяжелее хвостов ${m('p')}: ${m('p')}²/${m('q')} → 0 по краям.</p>`);
+}
+
+// ---------- Рис. 5.3: adaptive parametric IS, stepper ----------
+if(mode=='adapt'){
+ const mm=200,lp=[0.5,0.3];
+ const R=mulberry32(9),gauss=()=>Math.sqrt(-2*Math.log(1-R()))*Math.cos(2*PI*R());
+ const xs=[...Array(mm)].map(()=>{const z=gauss();let v=0;for(let i=0;i<nu;i++)v+=gauss()**2;return lp[0]+lp[1]*z/Math.sqrt(v/nu)});
+ const qp=xs.map(x=>tden(x,...lp)),wp=xs.map((x,j)=>Pi(x)/qp[j]);
+ const den=(wp.reduce((a,b)=>a+b,0)/mm)**2;
+ const cvh=(mu,s)=>{let a=0;for(let j=0;j<mm;j++)if(wp[j]>0)a+=wp[j]*wp[j]*qp[j]/tden(xs[j],mu,s);return a/mm/den-1};
+ const cvx=(mu,s)=>simpson(t=>p(t)**2/tden(t,mu,s),0,1,2000)-1;
+ const MU0=0.1,MU1=0.7,S0=0.03,S1=0.4;
+ function argmin(fn){let b=[0,0,Infinity];for(let i=0;i<=60;i++)for(let j=0;j<=37;j++){const mu=MU0+(MU1-MU0)*i/60,s=S0+(S1-S0)*j/37,v=fn(mu,s);if(v<b[2])b=[mu,s,v]}
+  let st=[0.01,0.01];for(let it=0;it<60;it++){let moved=false;for(const [dm,ds] of [[1,0],[-1,0],[0,1],[0,-1]]){const c=[b[0]+dm*st[0],b[1]+ds*st[1]];if(c[1]<=0.005)continue;const v=fn(...c);if(v<b[2]){b=[...c,v];moved=true}}if(!moved)st=st.map(x=>x/2)}return b}
+ const est=argmin(cvh),ex=argmin(cvx),out=xs.filter(x=>x<=0||x>=1).length;
+ Object.assign(NUMS,{cvStart:cvx(...lp),cvhStart:cvh(...lp),est,ex,cvAtEst:cvx(est[0],est[1]),out,sdq:est[1]*Math.sqrt(nu/(nu-2))});
+ const NX=48,NY=30,cells=[];for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){const mu=MU0+(MU1-MU0)*(i+0.5)/NX,s=S0+(S1-S0)*(j+0.5)/NY;cells.push([i,j,cvh(mu,s)])}
+ const A=box({x0:40,y0:16,w:330,h:130,xmin:-.1,xmax:1.1,ymax:3.8,xt:[0,.5,1],yt:[0,1,2,3],xd:1});
+ const B=box({x0:40,y0:216,w:330,h:130,xmin:MU0,xmax:MU1,ymin:S0,ymax:S1,xt:[.1,.3,.5,.7],yt:[.1,.2,.3,.4],xd:1});
+ const lv=v=>Math.max(0,Math.min(1,(Math.log10(Math.max(v,1e-3))-Math.log10(0.03))/(Math.log10(30)-Math.log10(0.03))));
+ S=[
+  {t:'Начальное λ′',fill:0,d:`Целевая плотность ${m('p')} = Beta(5, 9) нарисована для сравнения; алгоритм знает только ${m('Π')}. Начальное предложение ${m('q')}′ = ${m('t')}<sub>5</sub>(${m('θ')} | 0,5; 0,3) шире целевой и сдвинуто вправо. Его ${m('cv')}<sup>2</sup> = ${f(NUMS.cvStart,2)}.`},
+  {t:'Выборка из q′',fill:mm,d:`${m('m')} = ${mm} точек ${m('x')}<sup>(${m('j')})</sup> ~ ${m('q')}′ (штрихи под осью). ${out} из них вне [0, 1]: там ${m('Π')} = 0 и вес нулевой (серые). Веса ${m('Π')}(${m('x')}<sup>(${m('j')})</sup>)/${m('q')}′(${m('x')}<sup>(${m('j')})</sup>) считаем один раз.`},
+  {t:'ĉv² по одной выборке',fill:mm,d:`Для каждого λ = (μ, σ) — среднее по тем же точкам, только с множителем ${m('q')}′/${m('q')}<sub>λ</sub>; новых розыгрышей нет. Темнее — меньше. Минимум λ* = (${f(est[0],3)}; ${f(est[1],3)}), точный минимум ${m('cv')}<sup>2</sup> — (${f(ex[0],3)}; ${f(ex[1],3)}).`},
+  {t:'Новое предложение',fill:mm,d:`${m('q')}<sub>λ*</sub> легло на целевую. Точное ${m('cv')}<sup>2</sup> упало с ${f(NUMS.cvStart,2)} до ${f(NUMS.cvAtEst,3)} (наименьшее в семействе ${m('t')}<sub>5</sub> — ${f(ex[2],3)}). Затем — свежая выборка из ${m('q')}<sub>λ*</sub> и оценка раздела 4.`}];
+ let heatURL=null;
+ const heat=()=>{
+  if(!heatURL){
+   const probe=document.createElementNS('http://www.w3.org/2000/svg','svg');probe.setAttribute('class','f');probe.innerHTML='<rect class="f-b f-obs"/>';document.body.appendChild(probe);
+   const col=getComputedStyle(probe.firstChild).fill.match(/\d+(\.\d+)?/g).slice(0,3).map(Number);probe.remove();
+   const c=document.createElement('canvas');c.width=NX;c.height=NY;const g=c.getContext('2d'),im=g.createImageData(NX,NY);
+   cells.forEach(([i,j,v])=>{const o=4*((NY-1-j)*NX+i);im.data.set([...col,Math.round(255*(.9-.86*lv(v)))],o)});
+   g.putImageData(im,0,0);heatURL=c.toDataURL();}
+  return `<image href="${heatURL}" x="${B.x0}" y="${B.y0}" width="${B.w}" height="${B.h}" preserveAspectRatio="none"/>`;};
+ fig=(k,fill)=>{
+  let s=A.ax+A.area(p,0,1,'f-a f-given')+A.curve(p,-.1,1.1,'f-a f-edge',400)+T(A.X(.2)-30,A.Y(3.3),M('p','f-a'),'');
+  s+=A.curve(t=>tden(t,...lp),-.1,1.1,'f-b f-edge dash')+T(A.X(.9),A.Y(1.0),`${M('q','f-b')}′`,'','start');
+  if(fill)xs.forEach((x,j)=>{if(x<-.1||x>1.1)return;s+=L(A.X(x),A.Y(0)+4,A.X(x),A.Y(0)+12,wp[j]>0?'f-b f-edge thin':'f-guide')});
+  s+=T(A.X(1.1),A.y0+A.h+30,M('θ'),'','end');
+  if(k>=3)s+=A.curve(t=>tden(t,est[0],est[1]),-.1,1.1,'f-b f-edge bold',400)+T(A.X(est[0])+34,A.Y(2.6),`${M('q','f-b')}<tspan dy="4" class="f-sm">λ*</tspan>`,'','start');
+  if(k<2)return svg(390,382,s+hold(B.x0,B.y0,B.w,B.h,'ĉv²(λ; λ′) по μ и σ — шаг 3'));
+  s+=heat()+B.ax;
+  const mk=(x,y,lab,dx,dy,cls,r)=>`<circle class="${cls}" cx="${B.X(x)}" cy="${B.Y(y)}" r="${r}"/>`+T(B.X(x)+dx,B.Y(y)+dy,lab,'halo',dx<0?'end':'start');
+  s+=mk(lp[0],lp[1],'λ′',9,4,'f-ink f-edge',5);
+  s+=mk(ex[0],ex[1],`точный минимум`,14,26,'f-ink f-edge dash',10);
+  s+=`<circle class="f-hi f-obs" cx="${B.X(est[0])}" cy="${B.Y(est[1])}" r="4.5"/>`+T(B.X(est[0])-12,B.Y(est[1])-6,'λ*','f-hi halo','end');
+  s+=T(B.X(MU1),B.y0+B.h+30,'μ','f-m','end')+T(B.x0-8,B.y0-6,'σ','f-m','end')+T(B.x0+B.w,B.y0-6,'светлее — больше ĉv²','f-sm','end');
+  return svg(390,382,s);};
+ stepper();
+}
+
+// ---------- Рис. 6.1: rejection sampling, stepper ----------
+if(mode=='reject'){
+ const N=200,Mx=Pi(1/3),R=mulberry32(1),pr=[...Array(N)].map(()=>{const y=R(),u=R();return {y,u,h:u*Mx,acc:u*Mx<=Pi(y)}});
+ const acc=pr.filter(o=>o.acc),nAcc=acc.length;
+ Object.assign(NUMS,{M:Mx,k:nAcc,rate:nAcc/N,theory:cInv/Mx,first:pr.slice(0,3).map(o=>[o.y,o.u,o.acc,Pi(o.y)/Mx])});
+ const A=box({x0:40,y0:16,w:330,h:160,xmin:0,xmax:1,ymax:5.4,xt:T01,yt:[0,2,4],yl:'×10⁻⁴'});
+ const B=box({x0:40,y0:232,w:330,h:110,xmin:0,xmax:1,ymax:4.2,xt:T01,yt:[0,2,4]});
+ const one=i=>{const o=pr[i],a=Pi(o.y)/Mx;return `${m('y')} = ${f(o.y,3)} ~ ${m('q')}, ${m('u')} = ${f(o.u,3)}. `+(a<1e-3?`${m('A')}(${m('y')}) = ${m('Π')}(${m('y')})/(${m('M')}${m('q')}(${m('y')})) ≈ 0. `:`${m('A')}(${m('y')}) = ${m('Π')}(${m('y')})/(${m('M')}${m('q')}(${m('y')})) = ${f(a,3)}. `)+(o.acc?`${m('u')} ≤ ${m('A')}(${m('y')}): точка под ${m('Π')}, <b>✓ принимаем</b> ${m('x')} = ${m('y')}.`:`${m('u')} &gt; ${m('A')}(${m('y')}): точка над ${m('Π')}, <b>✗ отвергаем</b> и разыгрываем заново.`)};
+ S=[
+  {t:'Огибающая Mq',fill:0,d:`${m('Π')}(${m('θ')}) = ${m('θ')}<sup>4</sup>(1 − ${m('θ')})<sup>8</sup>, ${m('q')} = U(0, 1). Наименьшее ${m('M')}, при котором ${m('M')}${m('q')} ≥ ${m('Π')}, — максимум ${m('Π')}: ${m('M')} = ${m('Π')}(1/3) ≈ ${f(Mx*1e4,2)}·10⁻⁴. Прямая ${m('M')}${m('q')} касается ${m('Π')} в ${m('θ')} = 1/3.`},
+  {t:'Предложение 1',fill:2,ms:900,d:one(0)},
+  {t:'Предложение 2',fill:4,ms:900,d:one(1)},
+  {t:'Предложение 3',fill:6,ms:900,d:one(2)},
+  {t:`Ещё ${N-3} предложений`,fill:2*N,ms:15,d:`Точки (${m('y')}, ${m('u')}${m('M')}${m('q')}(${m('y')})) равномерно заполняют прямоугольник под ${m('M')}${m('q')}. Приняты те, что под ${m('Π')}: <b>${nAcc}</b> из ${N}, доля ${f(nAcc/N,3)}. Отношение площадей под ${m('Π')} и под ${m('M')}${m('q')}: ${f(cInv/Mx,3)}.`},
+  {t:'Принятые θ',fill:2*N,d:`Гистограмма ${nAcc} принятых ${m('θ')} и плотность π = Beta(5, 9). Отвергнутые предложения в выборку не попадают, на их месте ничего не повторяется.`}];
+ fig=(k,fill,cur)=>{
+  let s=A.ax+A.curve(t=>Pi(t)*1e4,0,1,'f-a f-edge bold')+T(A.X(.05),A.Y(3.4),M('Π','f-a'),'halo','start');
+  s+=L(A.X(0),A.Y(Mx*1e4),A.X(1),A.Y(Mx*1e4),'f-b f-edge dash')+T(A.X(.72),A.Y(Mx*1e4)-6,`${M('M')}${M('q')}(${M('θ')}) = ${M('M')}`,'f-b','start');
+  const last=k>=1&&k<=3?(fill-1)>>1:-1;
+  for(let e=0;e<fill;e++){const o=pr[e>>1];
+   if(e%2==0){if((e>>1)==last||e==cur)s+=L(A.X(o.y),A.Y(0),A.X(o.y),A.Y(Mx*1e4),'f-b f-edge thin')+T(A.X(o.y)+5,A.Y(0)-6,M('y','f-b'),'halo','start');continue}
+   const x=A.X(o.y),y=A.Y(o.h*1e4),big=(e>>1)==last,r=big?4.5:2.4;
+   s+=o.acc?`<circle class="f-okc f-obs" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>`:`<path class="f-badc f-edge${big?' bold':''}" d="M${x-r} ${y-r}L${x+r} ${y+r}M${x-r} ${y+r}L${x+r} ${y-r}"/>`;}
+  s+=T(A.X(1),A.y0+A.h+30,M('θ'),'','end');
+  if(k<5)return svg(390,378,s+hold(B.x0,B.y0,B.w,B.h,'гистограмма принятых — шаг 6'));
+  s+=B.ax+hist(B,acc.map(o=>o.y),0,.05,20,'f-okc f-given')+B.curve(p,0,1,'f-a f-edge bold')+T(B.X(.5),B.Y(2.6),'π = Beta(5, 9)','f-a','start')+T(B.X(1),B.y0+B.h+30,M('θ'),'','end');
+  return svg(390,378,s);};
+ stepper();
+}
+
+// ---------- Рис. 6.2: envelope too low vs a true envelope ----------
+if(mode=='badM'){
+ const N=6000,Mx=Pi(1/3),W=290,run=(Mv,seed)=>{const R=mulberry32(seed),a=[];for(let i=0;i<N;i++){const y=R(),u=R();if(u*Mv<=Pi(y))a.push(y)}return a};
+ const lo=.6*Mx,a0=run(lo,12),a1=run(Mx,13),cap=t=>Math.min(Pi(t),lo),capZ=simpson(cap,0,1,4000);
+ Object.assign(NUMS,{badRate:a0.length/N,okRate:a1.length/N,badMean:a0.reduce((s,x)=>s+x,0)/a0.length,okMean:a1.reduce((s,x)=>s+x,0)/a1.length});
+ const panel=(Mv,acc,bad)=>{
+  const A=box({x0:30,y0:8,w:250,h:90,xmin:0,xmax:1,ymax:5.4,xt:[0,.5,1],yt:[0,2,4],xd:1,yl:'×10⁻⁴'});
+  let t=A.ax+A.area(t=>Pi(t)*1e4,0,1,'f-a f-given')+A.curve(t=>Pi(t)*1e4,0,1,'f-a f-edge bold')+L(A.X(0),A.Y(Mv*1e4),A.X(1),A.Y(Mv*1e4),'f-b f-edge dash')+T(A.X(.98),A.Y(Mv*1e4)-5,`${M('M')}${M('q')}`,'f-b','end');
+  if(bad){const xs=grid(1/3-.2,1/3+.25,200).filter(x=>Pi(x)>Mv);t+=poly([...xs.map(x=>[A.X(x),A.Y(Pi(x)*1e4)]),...xs.slice().reverse().map(x=>[A.X(x),A.Y(Mv*1e4)])],'f-hi f-res',true)}
+  const B=box({x0:30,y0:134,w:250,h:90,xmin:0,xmax:1,ymax:4.2,xt:[0,.5,1],yt:[0,2,4],xd:1});
+  t+=B.ax+hist(B,acc,0,.04,25,'f-okc f-given')+B.curve(p,0,1,'f-a f-edge bold');
+  if(bad)t+=B.curve(x=>cap(x)/capZ,0,1,'f-hi f-edge dash',300);
+  t+=T(B.X(1),B.y0+B.h+30,M('θ'),'','end');
+  return svg(W,262,t)};
+ root.innerHTML=cmp(W,
+  `<p class="f-ttl">${m('M')} = 0,6·max ${m('Π')}: ${m('M')}${m('q')} ниже ${m('Π')}</p>${panel(lo,a0,true)}<p class="f-v"><b>✗ не π</b><br>Над прямой (красное) теряется часть ${m('Π')}: принятые имеют плотность ∝ min(${m('Π')}, ${m('M')}${m('q')}) (красный пунктир), вершина срезана.</p>`,
+  `<p class="f-ttl">${m('M')} = max ${m('Π')}: ${m('M')}${m('q')} ≥ ${m('Π')}</p>${panel(Mx,a1,false)}<p class="f-v"><b>✓ π = Beta(5, 9)</b><br>Гистограмма ${fk(a1.length)} принятых из ${fk(N)} совпадает с синей кривой π.</p>`);
+}
+
+// ---------- Рис. 7.1: cost vs dimension ----------
+if(mode=='dim'){
+ const Mx=Pi(1/3),acc=cInv/Mx,cv=simpson(t=>p(t)**2,0,1,4000)-1,D=10;
+ const rej=d=>(1/acc)**d,isv=d=>(1+cv)**d;
+ Object.assign(NUMS,{dimAcc:acc,dimCv:cv,dimRej10:rej(D),dimIs10:isv(D),dimAcc10:acc**D});
+ const B=box({x0:50,y0:14,w:300,h:180,xmin:1,xmax:D,ymin:0,ymax:5,xt:[1,2,3,4,5,6,7,8,9,10],yt:[[0,'1'],[1,'10'],[2,'10²'],[3,'10³'],[4,'10⁴'],[5,'10⁵']]});
+ let s=B.ax;
+ s+=poly(grid(1,D,D-1).map(d=>[B.X(d),B.Y(Math.log10(rej(d)))]),'f-b f-edge bold')+poly(grid(1,D,D-1).map(d=>[B.X(d),B.Y(Math.log10(isv(d)))]),'f-a f-edge bold');
+ for(let d=1;d<=D;d++)s+=`<circle class="f-b f-obs" cx="${B.X(d)}" cy="${B.Y(Math.log10(rej(d)))}" r="3"/><circle class="f-a f-obs" cx="${B.X(d)}" cy="${B.Y(Math.log10(isv(d)))}" r="3"/>`;
+ s+=T(B.X(D)-6,B.Y(Math.log10(rej(D)))-8,fk(rej(D)),'f-b f-st','end')+T(B.X(D)-10,B.Y(Math.log10(isv(D)))-8,fk(isv(D)),'f-a f-st','end');
+ s+=T(B.x0+B.w,B.y0+B.h+30,M('d'),'','end');
+ root.innerHTML=fg(svg(370,234,s),`${m('d')} независимых параметров, у каждого апостериорная плотность кнопки; ${m('q')} — равномерная на кубе [0; 1]<sup>${m('d')}</sup>.<br><b style="color:var(--fig-b)">Охра:</b> среднее число попыток выбора с отказами на одно значение, ${f(1/acc,2)}<sup>${m('d')}</sup>.<br><b style="color:var(--fig-a)">Синий:</b> 1 + ${m('cv')}<sup>2</sup> для выбора по важности, ${f(1+cv,3)}<sup>${m('d')}</sup>.<br>Оба растут как степень ${m('d')}: на логарифмической шкале — прямые.`);
+}
+</script>
+<script>/*fit-width*/(function(){var d=document.documentElement;function f(){d.style.zoom="";var w=d.clientWidth,s=d.scrollWidth;if(s>w+1)d.style.zoom=Math.max(.5,w/s)}addEventListener("load",f);addEventListener("resize",f);addEventListener("click",function(){setTimeout(f,60)});setTimeout(f,200)})()</script>
