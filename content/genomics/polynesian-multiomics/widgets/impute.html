@@ -15,10 +15,12 @@
 .c0{background:color-mix(in srgb,var(--foreground) 12%,transparent)}
 .c1{background:var(--foreground);color:var(--background);font-weight:600}
 .e{border:1px dashed var(--border)}
-.x::after{content:'✗';position:absolute;top:-9px;right:-5px;font-size:11px;color:var(--foreground);background:var(--background);border-radius:6px;line-height:1}
+.x::after{content:'✗';position:absolute;top:-7px;right:-7px;width:14px;height:14px;display:flex;align-items:center;justify-content:center;font:700 10px/1 var(--font-sans,sans-serif);color:var(--background);background:var(--foreground);border-radius:50%}
 .new{outline:2px solid var(--fig-a);outline-offset:0;z-index:1}
 .ans{outline:2.5px solid var(--fig-hi);outline-offset:-1px}
 .sep{height:6px}
+.fade{animation:fade .5s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
 </style>
 <div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div>
 <div class="f-g"><div id="fig"></div><div id="steps"></div></div>
@@ -33,11 +35,11 @@ const src=j=>j<CUT?mL[0]:mR[0];       // haplotype the gap j is copied from
 const GAPS=[...Array(P).keys()].filter(j=>!OBS.includes(j));
 const rare=GAPS.find(j=>H.filter(h=>h[j]==='1').length===1&&H[src(j)][j]==='1');
 const ST=[
- {t:'Панель и цель',fill:0,d:`Строки H1–H6 — гаплотипы других людей, известны полностью (светлая клетка — 0, тёмная — 1). Строка <b>t</b> — гаплотип человека с низким покрытием: известны ${OBS.length} позиций из ${P}, остальные пусты.`},
+ {t:'Панель и цель',fill:0,d:`Строки H1–H6 — референсная панель: гаплотипы других людей, известные полностью (светлая клетка — 0, тёмная — 1). Строка <b>t</b> — гаплотип человека с низким покрытием: известны ${OBS.length} позиций из ${P}, остальные пусты.`},
  {t:'Левая часть: позиции 1–6',fill:0,side:'L',d:`Сравниваем t с панелью в известных позициях ${L.map(j=>j+1).join(', ')}. ✗ — несовпадение. Совпадает только <b>H${mL[0]+1}</b>.`},
- {t:'Правая часть: позиции 7–12',fill:0,side:'R',d:`В позициях ${R.map(j=>j+1).join(', ')} совпадает только <b>H${mR[0]+1}</b>; H${mL[0]+1} расходится с t в позициях ${mism(H[mL[0]],R).map(j=>j+1).join(', ')}. Ни один гаплотип панели не совпадает с t целиком: t — склейка H${mL[0]+1} и H${mR[0]+1}, переход между позициями ${CUT} и ${CUT+1}.`},
- {t:'Копирование',fill:GAPS.length,ms:900,side:'B',d:`Пустые позиции ${GAPS.map(j=>j+1).join(', ')} копируются: слева из H${mL[0]+1}, справа из H${mR[0]+1} (синие рамки — откуда взято значение). В позиции ${rare+1} стоит аллель, которая в панели есть только у H${src(rare)+1}: у t её не видело ни одно прочтение, но она восстановлена (красная рамка).`}];
-let k=0,fill=0,cur=-1,timer=null;window.stepperBusy=false;
+ {t:'Правая часть: позиции 7–12',fill:0,side:'R',d:`В позициях ${R.map(j=>j+1).join(', ')} совпадает только <b>H${mR[0]+1}</b>; H${mL[0]+1} расходится с t в позициях ${mism(H[mL[0]],R).map(j=>j+1).join(', ')}. Ни один гаплотип панели не совпадает с t целиком: t — мозаика H${mL[0]+1} и H${mR[0]+1}, переход между позициями ${CUT} и ${CUT+1}.`},
+ {t:'Копирование',fill:GAPS.length,side:'B',d:`Пустые позиции ${GAPS.map(j=>j+1).join(', ')} копируются: слева из H${mL[0]+1}, справа из H${mR[0]+1} (синие рамки — откуда взято значение). В позиции ${rare+1} стоит аллель, которая в панели есть только у H${src(rare)+1}: у t её не видело ни одно прочтение, но она восстановлена (красная рамка).`}];
+let k=0,fill=0,anim=false;window.stepperBusy=false;
 const $=id=>document.getElementById(id);
 function fig(){const s=ST[k],side=s.side;
  const show=side==='L'?L:side==='R'?R:[];
@@ -53,7 +55,7 @@ function fig(){const s=ST[k],side=s.side;
   if(OBS.includes(j))return cell('c'+T[j],T[j],j);
   const fi=filled.indexOf(j);
   if(fi<0)return cell('e','',j);
-  return cell('c'+H[src(j)][j],H[src(j)][j],j,(j===rare&&GAPS.indexOf(j)!==cur?' ans':'')+(GAPS.indexOf(j)===cur?' new':''))}).join('')}</div></div>`;
+  return cell('c'+H[src(j)][j],H[src(j)][j],j,(j===rare?' ans':'')+(anim?' fade':''))}).join('')}</div></div>`;
  return o}
 function draw(){
  $('fig').innerHTML=fig();
@@ -61,12 +63,10 @@ function draw(){
  $('prev').disabled=k==0;$('next').disabled=k==ST.length-1;$('cnt').textContent=`шаг ${k+1} из ${ST.length}`;
 }
 function go(i){
- clearInterval(timer);window.stepperBusy=false;cur=-1;i=Math.max(0,Math.min(ST.length-1,i));
- const fwd=i==k+1,s=ST[i];k=i;
- if(fwd&&s.ms&&s.fill>fill){window.stepperBusy=true;
-  const t=timer=setInterval(()=>{cur=fill;fill++;draw();if(fill>=s.fill){clearInterval(t);setTimeout(()=>{if(timer===t){cur=-1;draw();window.stepperBusy=false}},s.ms)}},s.ms);
-  draw();return}
- fill=s.fill;draw();
+ i=Math.max(0,Math.min(ST.length-1,i));const s=ST[i];
+ anim=i==k+1&&s.fill>fill;k=i;fill=s.fill;draw();
+ if(anim){window.stepperBusy=true;setTimeout(()=>{window.stepperBusy=false},600)}
+ anim=false;
 }
 $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
