@@ -281,6 +281,11 @@ def file_size(f):
     return f"{kb / 1024:.1f} МБ".replace(".", ",") if kb >= 1024 else f"{kb:.0f} КБ"
 
 
+def toc_nav(toc):
+    """The contents column of a konspekt-like page; none for a single heading."""
+    return ('<nav class="nt-toc"><ol>' + "".join(f'<li class="l{l}"><a href="#{i}">{t}</a></li>' for l, i, t in toc) + "</ol></nav>") if len(toc) > 1 else ""
+
+
 def plural(n, forms):
     """1 слайд, 2 слайда, 5 слайдов."""
     k = n % 100
@@ -432,7 +437,7 @@ def overview_main(e, p, dest, toc, widgets, text="", strip=""):
         secs = sum(1 for l, _, _ in toc if l == 2)
         info["notes"] = "Текст" + (f" · {plural(secs, ('раздел', 'раздела', 'разделов'))}" if secs else "")
     if p["cs"]:
-        info["cheatsheet"] = "Определения и формулы · " + plural(read(d / p["cs"]).count('class="cl-c '), ("карточка", "карточки", "карточек"))
+        info["cheatsheet"] = "Определения и формулы · " + plural(len(re.findall(r'class="cl-c[ "]', read(d / p["cs"]))), ("карточка", "карточки", "карточек"))
     if p["deck"]:
         slides = re.split(r'<section\b[^>]*class="[^"]*\bslide\b', read(d / "deck.html"))[1:]
         info["slides"] = f"Презентация · {plural(len(slides), ('слайд', 'слайда', 'слайдов'))}"
@@ -844,7 +849,7 @@ def build_entry(cfg, c, e, dest, style, pdf):
     if p["md"]:  # the konspekt lives in notes/, one level down: links written for the case folder get "../"
         body, toc = konspekt(d, style, p["md"], up="../", fix=fix)
         widgets = body.count("<iframe")
-        side = ('<nav class="nt-toc"><ol>' + "".join(f'<li class="l{l}"><a href="#{i}">{t}</a></li>' for l, i, t in toc) + "</ol></nav>") if len(toc) > 1 else ""
+        side = toc_nav(toc)
         css = ("\n" + read(KIT / "notes.css") + (katex_css(cfg) if 'class="katex"' in body else ""))
         (dest / "notes").mkdir(exist_ok=True)
         (dest / "notes" / "index.html").write_text(
@@ -853,7 +858,7 @@ def build_entry(cfg, c, e, dest, style, pdf):
     if p["cs"]:  # the cheat sheet: cards of the konspekt's definitions and formulas; its own page, printed as a dense A4 sheet
         up_other = lambda t: re.sub(r'(\]\(|\s(?:src|href|poster)=")\.\./', r'\1../../', t)  # links to other cases: up= leaves "../" as is
         body, ctoc = konspekt(d, style, p["cs"], up="../", fix=up_other)
-        side = ('<nav class="nt-toc"><ol>' + "".join(f'<li class="l{l}"><a href="#{i}">{t}</a></li>' for l, i, t in ctoc) + "</ol></nav>") if len(ctoc) > 1 else ""
+        side = toc_nav(ctoc)
         css = "\n" + read(KIT / "notes.css") + "\n" + read(KIT / "cheatsheet.css") + (katex_css(cfg) if 'class="katex"' in body else "")
         (dest / "cheatsheet").mkdir(exist_ok=True)
         (dest / "cheatsheet" / "index.html").write_text(
@@ -868,7 +873,7 @@ def build_entry(cfg, c, e, dest, style, pdf):
     below, js = "", ""
     if p["md"]:  # the konspekt is read on the overview itself, under the materials; notes/ stays as the standalone page
         inline, itoc = konspekt(d, style, p["md"], fix=fix)
-        iside = ('<nav class="nt-toc"><ol>' + "".join(f'<li class="l{l}"><a href="#{i}">{t}</a></li>' for l, i, t in itoc) + "</ol></nav>") if len(itoc) > 1 else ""
+        iside = toc_nav(itoc)
         css = "\n" + read(KIT / "notes.css") + (katex_css(cfg) if 'class="katex"' in inline + text else "")
         below = (f'<div class="cs-body{" has-side" if iside else ""}" id="konspekt">{iside}<main class="cs-main"><article class="nt-body">{inline}</article></main></div>')
         js = f"<script>{read(KIT / 'notes.js')}</script>"

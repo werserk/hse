@@ -134,7 +134,7 @@ $F_X(x)=P(X\le x)$
 
 Kinds as the numbered blocks: `def`, `thm`, `ex`, `rem`, plus `trap`. Paragraphs of a card: head (label link, then the name),
 formula, notes. The overview tile counts the cards. Printing the page (`kit/cheatsheet.css`) gives two columns on A4,
-one line per card, without the header and contents.
+each card a run-in paragraph, without the header and contents.
 
 ## Decks
 
