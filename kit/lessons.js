@@ -132,12 +132,12 @@
     rows.forEach(function (r, i) {
       var f = C.frac(i); r.classList.toggle("done", f >= 0.95 && !!S.done[L[i].n]);
       r.querySelector(".bar i").style.width = (f * 100) + "%";
-      r.querySelector(".num").textContent = r.classList.contains("done") && i !== cur ? "✓" : L[i].n;
+      r.querySelector(".num").textContent = r.classList.contains("done") && i !== cur ? "✓" : String(L[i].n).padStart(2, "0");
     });
   }
   function paintCur() {
     rows.forEach(function (r, i) { r.classList.toggle("cur", i === cur); if (i === cur) r.setAttribute("aria-current", "true"); else r.removeAttribute("aria-current"); });
-    var l = L[cur]; $("kick").textContent = "УРОК " + l.n + " ИЗ " + L.length; $("ttl").textContent = l.title;
+    var l = L[cur]; $("kick").textContent = "УРОК " + String(l.n).padStart(2, "0") + " ИЗ " + String(L.length).padStart(2, "0"); $("ttl").textContent = l.title;
     $("prev").disabled = cur === 0; $("next").disabled = cur === L.length - 1;
     if (list.scrollHeight > list.clientHeight) rows[cur].scrollIntoView({ block: "nearest" });
     paintRows();

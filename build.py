@@ -264,6 +264,7 @@ def case_page(e, c, active, main, style, cover, prefix="", side="", css="", js="
                               f'<div class="cs-meta">{meta}{pill}</div>{lead}</div></header>')
     else:
         head = case_chrome(e, c, active, prefix)
+    next_link = study_next(c, e, active)
     return f"""<!doctype html><html lang="ru" data-style="{style}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(e["title"])}{" — " + esc(c["title"]) if cs else ""}</title>
 <script>if(/[?&]bare(&|$)/.test(location.search))document.documentElement.classList.add("bare")</script>
@@ -273,7 +274,7 @@ addEventListener("message",e=>{{if(e.data?.type!=="widget-height")return;for(con
 {read(KIT / 'head.css')}
 {read(KIT / 'case.css')}{css}</style></head>
 <body class="cs"><div class="cs-wrap">{head}
-<div class="cs-body{" has-side" if side else ""}">{side}<main class="cs-main">{main}</main></div>{below}</div>{js}</body></html>"""
+<div class="cs-body{" has-side" if side else ""}">{side}<main class="cs-main">{main}{next_link if not below else ''}</main></div>{below}{next_link if below else ''}</div>{js}</body></html>"""
 
 
 def file_size(f):
@@ -312,6 +313,20 @@ def chap(n):
     return str(int(n)) if n.isdigit() else n
 
 
+def study_next(c, e, active):
+    t = c.get("tickets") or {}
+    n = chap(e.get("number", ""))
+    if not t.get("cards") or not n.isdigit(): return ""
+    target = t["chapters"].get(str(int(n) + 1))
+    if not target or target.get("base") != e.get("base"): return ""
+    formats = {f["key"]: f for f in target.get("formats", [])}
+    fmt = formats.get(active) or formats.get("notes") or formats.get("overview")
+    if not fmt: return ""
+    href = fmt["href"] if fmt["ext"] else target["href"] + fmt["href"].removesuffix("index.html")
+    return (f'<nav class="study-next" aria-label="Следующая глава"><a rel="next" href="{esc(href)}">'
+            f'<small>Далее · {esc(fmt["label"])}</small><strong>{esc(target["number"])} · {esc(target["title"])} →</strong></a></nav>')
+
+
 def load_tickets(c, cdir):
     """content/<course>/tickets.json → {questions, chapters {number: entry}, hub, ...}; None when the course has none or the file is
     unusable. A bad question or one naming a missing chapter is skipped with a warning: another thread renumbering a chapter must not stop the site."""
@@ -334,6 +349,7 @@ def load_tickets(c, cdir):
         seen.add(q["id"]); t["questions"].append(q)
     t["notes"] = {chap(k): v for k, v in (t.get("notes") or {}).items()}
     if t.get("hub") and not any(e["slug"] == t["hub"] for e in c["entries"]): t["hub"] = None
+    t["cards"] = next((e for e in c["entries"] if e["slug"] == t.get("cards") and e.get("href")), None)
     return t
 
 
@@ -342,6 +358,43 @@ def chapter_rows(t, n):
     mine = {q["id"]: "main" if n in q["chapters"] else "also" for q in t["questions"] if n in q["chapters"] + q["also"]}
     tickets = {i.split(".")[0] for i in mine}
     return [(q, mine.get(q["id"], "sib")) for q in t["questions"] if ticket_of(q) in tickets]
+
+
+def self_check(cfg, c, e, style):
+    """Render only this chapter's questions from the generated ticket cards."""
+    t = c.get("tickets") or {}
+    entry = t.get("cards")
+    if not entry: return "", ""
+    qs = [q for q, role in chapter_rows(t, chap(e.get("number", ""))) if role != "sib"]
+    if not qs: return "", ""
+    path = entry["dir"] / entry.get("notes", "notes.md")
+    pre, *blocks = re.split(r'(?m)^(?=## |<details class="tq has-card"|<div class="tq stub")', read(path))
+    bodies, aliases = {}, {}
+    for block in blocks:
+        card = re.match(r'<details class="tq has-card" id="(q-[\d-]+)"[^>]*>.*?</summary>', block)
+        if card: bodies[card[1]] = block[card.end():].rsplit('</details>', 1)[0]
+        alias = re.match(r'<div class="tq stub"><span class="tq-id">(\d+)\.(\d+)</span>[^\n]*href="#(q-[\d-]+)"', block)
+        if alias: aliases[f'q-{alias[1]}-{alias[2]}'] = alias[3]
+    base, parts = entry["href"], []
+    for q in qs:
+        qid = q["id"]
+        anchor = 'q-' + qid.replace('.', '-')
+        anchor = aliases.get(anchor, anchor)
+        card = bodies.get(anchor)
+        if card is None: warn(f'{base}: no card for question {qid}')
+        full = link('Открыть карточку →', base + ('#' + anchor if card else ''))
+        parts.append(f'<div class="tq study-q" data-ticket="{esc(qid)}" markdown="1">\n\n'
+                     f'<h3>{esc(qid)} · {esc(q["topic"])}</h3>\n\n{card or ""}\n\n<p>{full}</p>\n\n</div>')
+    md, restore = math_out('\n\n'.join(parts))
+    rendered = restore(md_to_html(md))
+    # The fragments' links were authored relative to the ticket overview.
+    rendered = re.sub(r'(\s(?:href|src)=")(?![a-zA-Z][\w+.-]*:|/)([^"]+)"',
+                      lambda m: m[1] + esc(urllib.parse.urljoin(base, html.unescape(m[2]))) + '"', rendered)
+    styles = inline_local(pre, entry["dir"], style, path, keys=False)
+    css = '\n' + read(KIT / 'notes.css') + ''.join(re.findall(r'<style[^>]*>(.*?)</style>', styles, re.S))
+    if 'class="katex"' in rendered: css += katex_css(cfg)
+    return ('<section class="nt-body study-check" id="self-check"><h2>Самопроверка по билетам</h2>'
+            '<p>Попробуй ответить сам, затем раскрой подсказку.</p>' + rendered + '</section>'), css
 
 
 def ticket_text(t, n):
@@ -396,7 +449,7 @@ def checkpoint(c, e, video=False):
     rows = chapter_rows(t, n)
     def chip(m, extra=False):
         ent = t["chapters"][m]; cls = "cp-chip" + (" cur" if m == n else "") + (" extra" if extra else "")
-        inner = f'гл. {m}<b class="cp-mark" aria-hidden="true"></b><span class="cp-vh"> (не пройдена)</span>'
+        inner = f'гл. {esc(ent["number"])}<b class="cp-mark" aria-hidden="true"></b><span class="cp-vh"> (не пройдена)</span>'
         attrs = f'class="{cls}" data-ch="{m}" title="{esc(ent["title"])}"'
         return f'<a {attrs} href="{esc(ent["href"])}">{inner}</a>' if ent.get("href") and m != n else f"<span {attrs}>{inner}</span>"
     roles = {"main": "Закрывает", "also": "Дополняет", "sib": "Парный вопрос"}
@@ -409,7 +462,9 @@ def checkpoint(c, e, video=False):
                 f'<span class="cp-need"><span class="cp-role">{roles[role]}</span> '
                 f'{"".join(chip(m) for m in need)}{extra}</span></div><div class="cp-side"><span class="cp-st">Не пройдено</span></div></li>')
     hub = next((x for x in c["entries"] if x["slug"] == t.get("hub")), None)
-    hub_a = f'<a href="{esc(hub["href"])}#{esc(t.get("hub_anchor", ""))}">Все билеты и главы →</a>' if hub and hub.get("href") else ""
+    cards = t.get("cards")
+    directory = cards["href"] if cards else (hub["href"] + "#" + t.get("hub_anchor", "") if hub and hub.get("href") else "")
+    hub_a = link('Все билеты и главы →', directory) if directory else ""
     tk = list(dict.fromkeys(ticket_of(q) for q, _ in rows))
     vids = (e.get("video") or []) if isinstance(e.get("video"), list) else []
     vattr = f' data-vkey="{esc(c["slug"])}/{esc(e["slug"])}" data-vn="{len(vids)}"' if vids else ""
@@ -422,7 +477,7 @@ def checkpoint(c, e, video=False):
         foot = '<span class="cp-sum" data-pre="" data-all="1"></span>'
         head = "Вне билетов"
     allch = " ".join(t["chapters"])
-    strip = (f'<section class="cp" id="checkpoint" data-course="{esc(c["slug"])}" data-ch="{n}" data-all="{allch}"{vattr}><header><div><span class="cp-kick">ЧЕКПОЙНТ · ГЛАВА {n}</span>'
+    strip = (f'<section class="cp" id="checkpoint" data-course="{esc(c["slug"])}" data-ch="{n}" data-all="{allch}"{vattr}><header><div><span class="cp-kick">ЧЕКПОЙНТ · ГЛАВА {esc(e["number"])}</span>'
              f'<h2>{head}</h2></div><button type="button" class="cp-done" aria-pressed="false"><i class="cp-box" aria-hidden="true"></i>Глава пройдена</button></header>'
              f'<p class="cp-nudge" hidden></p>{body}<footer>{foot}{hub_a}</footer></section>')
     end = ('<li class="cp-endrow"><a href="#checkpoint"><span class="num">★</span><span class="t">Чекпойнт</span><span class="d" data-cp-end></span></a></li>')
@@ -654,6 +709,8 @@ def load_content():
         c["entries"].sort(key=lambda e: e.get("date", ""), reverse=True)  # unnumbered: newest first
         c["entries"].sort(key=entry_number_key)  # stable: numbered first, ascending; the rest keep date order
         c["tickets"] = load_tickets(c, cdir)
+        if (c["tickets"] or {}).get("cards"):
+            for e in c["tickets"]["chapters"].values(): e["number"] = str(e["number"]).zfill(2)
         courses.append(c)
     courses.sort(key=lambda c: (c.get("order", 99), c["slug"]))
     return courses
@@ -771,7 +828,7 @@ def lesson_player(e, c, items, strip="", end=""):
         dur = round(mp4_duration(e["dir"] / it["src"])) if local else 0
         title = re.sub(r"^Урок\s*\d+\.\s*", "", it["title"])
         lessons.append({"n": i, "title": title, "src": "../" + urllib.parse.quote(it["src"]) if local else it["src"], "dur": dur})
-        rows.append(f'<li><a class="row" href="#lesson-{i}" data-i="{i - 1}"><span class="num">{i}</span><span class="t">{esc(title)}</span>'
+        rows.append(f'<li><a class="row" href="#lesson-{i}" data-i="{i - 1}"><span class="num">{i:02d}</span><span class="t">{esc(title)}</span>'
                     f'<span class="d">{f"{dur // 60}:{dur % 60:02d}" if dur else ""}</span><span class="bar"><i></i></span></a></li>')
     data = json.dumps({"key": f'{c["slug"]}/{e["slug"]}', "lessons": lessons}, ensure_ascii=False).replace("<", "\\u003c")
     body = f"""<div class="vl">
@@ -793,7 +850,7 @@ def lesson_player(e, c, items, strip="", end=""):
     return body, "\n" + read(KIT / "lessons.css"), f'<script type="application/json" id="vl-data">{data}</script><script>{read(KIT / "lessons.js")}</script>'
 
 
-def video_page(e, c, p, dest, style, cover):
+def video_page(cfg, e, c, p, dest, style, cover):
     """video/index.html: a list of video files is a lesson player; a single file is a <video>, a YouTube/Rutube link an embed
     (a list with an embed shows its clips one under another)."""
     def player(v, title):
@@ -802,23 +859,24 @@ def video_page(e, c, p, dest, style, cover):
                 f'<iframe src="{esc(v["src"])}" title="{esc(title)}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>')
     v, css, js = p["video"], "", ""
     strip, end, cp_css, cp_js = checkpoint(c, e)
+    check, check_css = self_check(cfg, c, e, style)
     if v["kind"] == "list" and all(i["kind"] == "file" for i in v["items"]):
-        body, css, js = lesson_player(e, c, v["items"], strip, end)
+        body, css, js = lesson_player(e, c, v["items"], check + strip, end)
     else:
         body = (f'<div class="cs-video">{player(v, e["title"])}</div>' if v["kind"] != "list" else
-                "".join(f'<div class="cs-video"><h2>{esc(i["title"])}</h2>{player(i, i["title"])}</div>' for i in v["items"])) + strip
-    css, js = css + cp_css, js + cp_js
+                "".join(f'<div class="cs-video"><h2>{esc(i["title"])}</h2>{player(i, i["title"])}</div>' for i in v["items"])) + check + strip
+    css, js = css + cp_css + check_css, js + cp_js
     (dest / "video").mkdir(exist_ok=True)
     (dest / "video" / "index.html").write_text(case_page(e, c, "video", body, style, cover, "../", css=css, js=js), encoding="utf-8")
 
 
-def build_entry(cfg, c, e, dest, style, pdf):
+def build_entry(cfg, c, e, dest, style, pdf, p=None):
     """Every case: the overview /<course>/<slug>/ (card, choice of materials) plus a page per material that needs one:
     notes/ (notes.md), cheatsheet/ (cheatsheet.md), slides/ (deck.html, or a prebuilt site/), pdf/ (the printed deck), doc/ ("file"), code/, video/;
     downloads ("downloads", committed *.pdf). Every page has the same header and switcher (case_chrome)."""
     if not e.get("href") or e.get("type") == "link": return
     d, slug = e["dir"], e["slug"]
-    p = inspect_case(e, pdf)
+    p = p or inspect_case(e, pdf)
     e["formats"], e["files"] = p["formats"], p["files"]
     code_dir = {p["code"]["name"]} if p["code"] and "dir" in p["code"] else set()
     deck_skip = code_dir | {x["src"] for x in (p["video"]["items"] if p["video"] and p["video"]["kind"] == "list" else [p["video"]] if p["video"] else []) if x["kind"] == "file" and not URL.match(x["src"])}
@@ -878,7 +936,7 @@ def build_entry(cfg, c, e, dest, style, pdf):
         js = f"<script>{read(KIT / 'notes.js')}</script>"
     (dest / "index.html").write_text(case_page(e, c, "overview", overview_main(e, p, dest, toc, widgets, text, strip), style, cover, css=css + cp_css, js=js + cp_js, below=below), encoding="utf-8")
     if p["code"] and "dir" in p["code"]: code_page(e, c, p, dest, style, cover)
-    if p["video"] and p["video"]["kind"] != "link": video_page(e, c, p, dest, style, cover)
+    if p["video"] and p["video"]["kind"] != "link": video_page(cfg, e, c, p, dest, style, cover)
 
 
 def build_site(out, style=None, pdf=False):
@@ -892,9 +950,12 @@ def build_site(out, style=None, pdf=False):
     courses = load_content()
     foot = f'<footer class="foot">{esc(cfg.get("footer", ""))}</footer>'
     for c in courses:
+        inspected = {e["slug"]: inspect_case(e, pdf) for e in c["entries"] if e.get("href") and e.get("type") != "link"}
+        for e in c["entries"]:
+            if e["slug"] in inspected: e["formats"] = inspected[e["slug"]]["formats"]
         for e in c["entries"]:
             dest = out / e["base"].strip("/") / c["slug"] / e["slug"]
-            build_entry(cfg, c, e, dest, style, pdf)
+            build_entry(cfg, c, e, dest, style, pdf, inspected.get(e["slug"]))
             if not e.get("cover_name") and e.get("cover"): e["cover_name"] = make_cover(e, dest)  # planned/link cases
     # the main catalogue shows only what the owner reviewed; the rest is the beta catalogue at /beta/
     for base in ("", "/beta"):

@@ -84,7 +84,7 @@ Old links `/<course>/<case>/#anchor` (konspekt sections) forward to `notes/#anch
 `content/<course>/tickets.json` is the one source for which colloquium question needs which chapters (chapters are the course's cases with a `number`):
 
 ```json
-{"hub": "kr2-practice", "hub_anchor": "тир-1-билеты", "notes": {"17": "вне билетов, лекция 6"},
+{"hub": "kr2-practice", "hub_anchor": "тир-1-билеты", "cards": "ticket-cards", "notes": {"17": "вне билетов, лекция 6"},
  "questions": [{"id": "6.2", "topic": "own short paraphrase", "chapters": [14, 15], "also": [7], "note": "optional"}]}
 ```
 
@@ -93,6 +93,8 @@ From it the build makes: the checkpoint strip on every chapter's video page, ove
 mark of the reader, `localStorage` key `hse:chapters:<course>`); the `**Закрывает билеты:**` footer of every chapter and the «Закрывает билеты» column of the
 hub's chapter table (the source `notes.md` is kept equal to it; a difference is overwritten in the output). A hub question cell that links other chapters than
 `tickets.json` names is reported as a warning. A malformed question, or one naming a chapter that has no case, is skipped with a warning (the build never stops for it). Chapter numbers compare as integers (`"01"` = `1`). `note` and `notes` are plain text inserted into Markdown.
+
+Optional `cards` names the ticket collection case. Its generated Markdown supplies the prompt and collapsed hints below the video; stubs reuse the card they link to. Numbered materials in that course display two-digit numbers and link to the next chapter in the same format, falling back to notes or overview. Display numbering does not change playback hashes or progress keys.
 
 ## Konspekt
 

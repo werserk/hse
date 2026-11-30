@@ -1,6 +1,7 @@
 {
  "hub": "kr2-practice",
  "hub_anchor": "тир-1-билеты",
+ "cards": "ticket-cards",
  "notes": {"17": "вне билетов, лекция 6"},
  "questions": [
   {"id": "1.1", "topic": "СВ, функция распределения и плотность, E, D, ковариация", "chapters": [1]},
