@@ -1,108 +1,197 @@
-<!-- Static figures of "Цепи Маркова: сходимость и возвратность". Mode from the iframe's data-mode:
-     squeeze — Fig 1.2: column 1 of P^n for the 3x3 matrix of Fig 1.1, band [m_n, M_n], range vs 0.6^n;
-     regular — Fig 1.3: first coordinate of mu'P^n for the three chains of slides 11-12, p = 1 and p = 0;
-     lazy    — Fig 2.1: cyclic chain of slide 13, P^n_{1,1} vs lazy M = I/2 + P/2, M^n_{1,1} -> 1/8;
-     walks   — Fig 3.1: partial sums of P^n_{0,0} for three random walks.
-     Every number is computed here from the matrices. -->
-<meta charset="utf-8">
+<!doctype html><meta charset="utf-8">
+<!-- Charts of «Цепи Маркова: сходимость и возвратность»; the figure is chosen by data-mode on the iframe.
+     squeeze (Рис. 1.2): column 1 of P^n for the 3×3 matrix of Рис. 1.1, band [m_n, M_n] f-a, guide at π₁ = 16/49;
+             range M_n − m_n f-a vs the lemma bound (1 − 2ε)^n dashed.
+     regular (Рис. 1.3): three symmetric 2×2 chains, first coordinate of μ'P^n from state 1 f-a and from state 2 f-b.
+     timeavg (Рис. 1.4): one seeded path of the district chain; first 60 days as squares (вспышка f-b solid),
+             running share of outbreak days among the first n, guide at π₂ = 1/3.
+     cyc     (Рис. 2.1): walk on 1–5, C₀ = {1, 3, 5} f-a, C₁ = {2, 4} f-b; P^n_{1,1}, n = 0..20.
+     lazy    (Рис. 2.2): the lazy walk M = I/2 + P/2 (graph with loops), M^n_{1,1} f-c vs P^n_{1,1} faded, guide at π₁ = 1/8.
+     returns (Рис. 3.1): partial sums Σ_{n≤N} P^n_{i,i}: transient state (loop 1/2, exit to an absorbing state) f-a
+             and the district's outbreak state f-b.
+     walks   (Рис. 4.1): partial sums Σ_{n≤N} P^n_{0,0} for the symmetric walk f-a, the drifting walk f-b, the reflected walk f-c.
+     Every number is computed here from the matrices; exact fractions where shown as fractions. Style «Роли», kit/fig.css. -->
 <style>
-*{box-sizing:border-box}
-.w{font-family:var(--font-sans);color:var(--foreground)}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:start}
-.figs{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
-.ttl{font-size:14px;font-weight:600;color:var(--foreground);margin:0 0 6px}
-.sub{font-size:12px;color:var(--muted-foreground);margin:-4px 0 6px}
-.side{border-left:2px solid var(--border);padding-left:14px;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
-.side b{color:var(--foreground)}
-.c1,.side b.c1{color:var(--chart-1)}.c2,.side b.c2{color:var(--chart-2)}.c3,.side b.c3{color:var(--chart-3)}.cw{color:var(--warning)}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg .ax{stroke:var(--border)}
-svg .tk{font-size:10px;fill:var(--subtle-foreground)}
-@media(max-width:640px){.g{grid-template-columns:1fr}.side{border-left:0;border-top:2px solid var(--border);padding:8px 0 0;margin-top:10px}}
+.thk{stroke-width:2.2px}
+.fade{opacity:.35}
+.cell{stroke:var(--background);stroke-width:1px}
 </style>
-<div class="w"><div class="g"><div id="fig" class="figs"></div><div class="side" id="side"></div></div></div>
+<div id="root"></div>
 <script>
-const $=id=>document.getElementById(id);
 const mode=(window.frameElement&&window.frameElement.dataset.mode)||'squeeze';
-const mul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>s+a*B[k][j],0)));
-const powers=(P,N)=>{const I=P.map((r,i)=>r.map((_,j)=>+(i==j)));const out=[I];for(let n=1;n<=N;n++)out.push(mul(out[n-1],P));return out};
-const f=(x,d=3)=>(+x.toFixed(d)).toString().replace('.',',').replace('-','−');
-// ---- graph helpers (same as in "Классы и стационарность")
-const R=17;
-function arrow(x1,y1,cx,cy,x2,y2,col,w=1.5){
- const dx=x2-cx,dy=y2-cy,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,s=7,bx=x2-ux*s,by=y2-uy*s,px=-uy*s*.5,py=ux*s*.5;
- return `<path d="M${x1} ${y1}Q${cx} ${cy} ${bx} ${by}" fill="none" stroke="${col}" stroke-width="${w}"/><polygon points="${x2},${y2} ${bx+px},${by+py} ${bx-px},${by-py}" fill="${col}"/>`}
-function edge(N,a,b,bend,lab,col='var(--muted-foreground)'){
- const [x1,y1]=N[a],[x2,y2]=N[b],dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
+const root=document.getElementById('root');
+// ---- exact fractions [p, q]
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const Q=(p,q=1)=>{if(q<0){p=-p;q=-q}const g=gcd(p,q)||1;return [p/g,q/g]};
+const qa=(a,b)=>Q(a[0]*b[1]+b[0]*a[1],a[1]*b[1]), qm=(a,b)=>Q(a[0]*b[0],a[1]*b[1]);
+const qz=a=>a[0]==0, qn=a=>a[0]/a[1];
+const GL={'1/2':'½','1/3':'⅓','2/3':'⅔','1/4':'¼','3/4':'¾','1/8':'⅛','3/8':'⅜','5/8':'⅝','7/8':'⅞'};
+const fr=a=>a[1]==1?String(a[0]).replace('-','−'):(a[0]<0?'−':'')+(GL[`${Math.abs(a[0])}/${a[1]}`]||`${Math.abs(a[0])}/${a[1]}`);
+const mmulQ=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>qa(s,qm(a,B[k][j])),Q(0))));
+const eyeQ=n=>Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>Q(+(i==j))));
+const powersQ=(P,N)=>{const o=[eyeQ(P.length)];for(let n=1;n<=N;n++)o.push(mmulQ(o[n-1],P));return o};
+// ---- floats
+const mmul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>s+a*B[k][j],0)));
+const powers=(P,N)=>{const o=[P.map((r,i)=>r.map((_,j)=>+(i==j)))];for(let n=1;n<=N;n++)o.push(mmul(o[n-1],P));return o};
+const f=(x,d=3)=>String(+(+x).toFixed(d)).replace('.',',').replace('-','−');
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+const hm=(b,sp,sb)=>`<i>${b}</i>${sp!=null?`<sup>${sp}</sup>`:''}${sb!=null?`<sub>${sb}</sub>`:''}`;
+const dot=role=>`<b style="color:var(--fig-${role})">●</b>`;
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+// a chart frame: x over [a, b] (positions are values, not slots), y over [0, ymax]
+function frame(o){
+ const {x0,w,yT,ph,a,b,ymax,xl='n'}=o,base=yT+ph,X=x=>x0+(x-a)/(b-a)*w,Y=v=>base-Math.min(v,ymax*1.04)/ymax*ph;
+ const axes=()=>{let s='';
+  for(const [v,lab] of o.yt)s+=(v==0?'':`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(v)}" y2="${Y(v)}" opacity=".35"/>`)+T(x0-6,Y(v)+4,lab,'f-sm f-num','end');
+  s+=`<line class="f-axis" x1="${x0}" x2="${x0+w}" y1="${base}" y2="${base}"/><line class="f-axis" x1="${x0}" x2="${x0}" y1="${yT-4}" y2="${base}"/>`;
+  for(const t of o.xt)s+=`<line class="f-axis" x1="${X(t)}" x2="${X(t)}" y1="${base}" y2="${base+3}"/>`+T(X(t),base+15,t,'f-sm f-num');
+  s+=T(x0+w+6,base+15,`<tspan class="f-m">${xl}</tspan>`,'','start');
+  return s};
+ const line=(pts,role,o2={})=>`<path class="${role} f-edge${o2.thk?' thk':''}${o2.fade?' fade':''}" d="${pts.map(([x,y],i)=>(i?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1)).join('')}"${o2.dash?' stroke-dasharray="5 4"':''}/>`;
+ const dots=(pts,role,r=3.3,o2={})=>pts.map(([x,y])=>`<circle class="${role} f-obs${o2.fade?' fade':''}" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="${r}"/>`).join('');
+ const guide=(v,lab)=>`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(v)}" y2="${Y(v)}"/>`+(lab?T(x0+w+6,Y(v)+4,lab,'f-sm','start'):'');
+ return {...o,base,X,Y,axes,line,dots,guide};
+}
+// ---- graph helpers (as in «Классы и стационарность»)
+const R=16;
+function node([x,y],lab,role){return `<circle class="${role} f-given" cx="${x}" cy="${y}" r="${R}"/><circle class="${role} f-edge" cx="${x}" cy="${y}" r="${R}"/>`+T(x,y+4,lab,'f-st')}
+const head=(x,y,ux,uy,role)=>{const L=8,W=4.2,bx=x-ux*L,by=y-uy*L;
+ return `<path class="${role} f-obs" d="M${x.toFixed(1)} ${y.toFixed(1)}L${(bx-uy*W).toFixed(1)} ${(by+ux*W).toFixed(1)}L${(bx+uy*W).toFixed(1)} ${(by-ux*W).toFixed(1)}Z"/>`};
+function arc(A,B,{bend=0,lab='',lo=9}={}){
+ const [x1,y1]=A,[x2,y2]=B,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L;
  const cx=(x1+x2)/2+nx*bend,cy=(y1+y2)/2+ny*bend;
- const s=(px,py)=>{const vx=px-x1,vy=py-y1,l=Math.hypot(vx,vy);return [x1+vx/l*R,y1+vy/l*R]};
- const e=(px,py)=>{const vx=px-x2,vy=py-y2,l=Math.hypot(vx,vy);return [x2+vx/l*R,y2+vy/l*R]};
- const [sx,sy]=s(cx,cy),[ex,ey]=e(cx,cy);
- const tx=(x1+x2)/2+nx*(bend*.5+(bend>=0?11:-11)),ty=(y1+y2)/2+ny*(bend*.5+(bend>=0?11:-11))+4;
- return arrow(sx,sy,cx,cy,ex,ey,col)+`<text x="${tx}" y="${ty}" text-anchor="middle" font-size="12">${lab}</text>`}
-function node(N,a,col){const [x,y]=N[a];return `<circle cx="${x}" cy="${y}" r="${R}" fill="color-mix(in srgb,${col} 18%,var(--card))" stroke="${col}" stroke-width="1.6"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--foreground)">${a}</text>`}
-// ---- chart helper; series {p:[[x,y]],c,dots,dash}; bands [[x,lo,hi]]; hl {y,t,c}
-let cid=0;
-function chart({w=330,h=200,xmax,ymin=0,ymax=1,series=[],hl=[],xt=[],yt=[],xl='n',bands=null,lab=[]}){
- const L=38,Rr=10,T=10,B=28,X=x=>L+(w-L-Rr)*x/xmax,Y=y=>T+(h-T-B)*(1-(y-ymin)/(ymax-ymin)),id='c'+(cid++);
- let s=`<clipPath id="${id}"><rect x="${L}" y="${T-4}" width="${w-L-Rr+4}" height="${h-T-B+8}"/></clipPath>`;
- s+=`<line class="ax" x1="${L}" y1="${Y(ymin)}" x2="${w-Rr}" y2="${Y(ymin)}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${Y(ymin)}"/>`;
- for(const t of xt)s+=`<text class="tk" x="${X(t)}" y="${h-B+14}" text-anchor="middle">${t}</text>`;
- for(const t of yt)s+=`<text class="tk" x="${L-5}" y="${Y(t[0])+3}" text-anchor="end">${t[1]}</text>`;
- s+=`<text x="${w-Rr}" y="${h-3}" text-anchor="end">${xl}</text>`;
- if(bands)for(const [x,lo,hi] of bands){const bw=(w-L-Rr)/xmax*.42;s+=`<rect x="${X(x)-bw/2}" y="${Y(hi)}" width="${bw}" height="${Math.max(1,Y(lo)-Y(hi))}" rx="3" fill="color-mix(in srgb,var(--chart-1) 20%,transparent)"/>`}
- for(const l of hl)s+=`<line x1="${L}" x2="${w-Rr}" y1="${Y(l.y)}" y2="${Y(l.y)}" stroke="${l.c||'var(--warning)'}" stroke-dasharray="5 4"/><text x="${w-Rr}" y="${Y(l.y)-5}" text-anchor="end" style="fill:${l.c||'var(--warning)'}">${l.t}</text>`;
- s+=`<g clip-path="url(#${id})">`;
- for(const se of series){
-  if(se.line!==false)s+=`<polyline fill="none" stroke="${se.c}" stroke-width="1.6" ${se.dash?'stroke-dasharray="4 3"':''} points="${se.p.map(([x,y])=>X(x)+','+Y(y)).join(' ')}"/>`;
-  if(se.dots!==false)s+=se.p.map(([x,y])=>`<circle cx="${X(x)}" cy="${Y(y)}" r="${se.r||3}" fill="${se.c}"/>`).join('')}
- s+=`</g>`;
- for(const t of lab)s+=`<text x="${X(t.x)}" y="${Y(t.y)+(t.dy||0)}" text-anchor="${t.a||'start'}" style="fill:${t.c}">${t.t}</text>`;
- return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${s}</svg>`}
+ const u=(px,py,qx,qy)=>{const l=Math.hypot(qx-px,qy-py);return [(qx-px)/l,(qy-py)/l]};
+ const [ax,ay]=u(x1,y1,cx,cy),[bx,by]=u(x2,y2,cx,cy);
+ const sx=x1+ax*R,sy=y1+ay*R,ex=x2+bx*(R+1),ey=y2+by*(R+1);
+ const [tx,ty]=u(cx,cy,ex,ey),px=ex-tx*7,py=ey-ty*7;
+ let s=`<path class="f-axis" d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}"/>`+head(ex,ey,tx,ty,'f-ink');
+ if(lab){const sg=bend<0?-1:1,mx=.25*sx+.5*cx+.25*ex+nx*sg*lo,my=.25*sy+.5*cy+.25*ey+ny*sg*lo;s+=T(mx,my+4,lab,'f-num f-sm')}
+ return s;
+}
+function loop([x,y],lab,down=false){
+ const k=down?-1:1,a1=k*-115*Math.PI/180,a2=k*-65*Math.PI/180,sx=x+R*Math.cos(a1),sy=y+R*Math.sin(a1),ex=x+(R+1)*Math.cos(a2),ey=y+(R+1)*Math.sin(a2);
+ const c1x=x-26,c1y=y-k*(R+34),c2x=x+26,c2y=y-k*(R+34),l=Math.hypot(ex-c2x,ey-c2y),tx=(ex-c2x)/l,ty=(ey-c2y)/l;
+ return `<path class="f-axis" d="M${sx.toFixed(1)} ${sy.toFixed(1)}C${c1x} ${c1y} ${c2x} ${c2y} ${(ex-tx*7).toFixed(1)} ${(ey-ty*7).toFixed(1)}"/>`+head(ex,ey,tx,ty,'f-ink')+T(x,y-k*(R+30)+(down?8:0),lab,'f-num f-sm');
+}
+const set=a=>`{${a.join(', ')}}`;
+
+// ---- the walk on 1–5 (Рис. 2.1, 2.2)
+const h=Q(1,2),z=Q(0),o1=Q(1);
+const W=[[z,o1,z,z,z],[h,z,h,z,z],[z,h,z,h,z],[z,z,h,z,h],[z,z,z,o1,z]];
+const lev=[0,null,null,null,null];{const q=[0];while(q.length){const i=q.shift();W[i].forEach((v,j)=>{if(!qz(v)&&lev[j]==null){lev[j]=lev[i]+1;q.push(j)}})}}
+const C0=[1,2,3,4,5].filter(i=>lev[i-1]%2==0),C1=[1,2,3,4,5].filter(i=>lev[i-1]%2==1);
+const roleW=i=>C0.includes(i)?'f-a':'f-b';
+// stationary of the walk by cuts: π_{k+1} = π_k P_{k,k+1} / P_{k+1,k}
+const piW=(()=>{let v=[Q(1)];for(let k=0;k<4;k++)v.push(Q(v[k][0]*W[k][k+1][0]*W[k+1][k][1],v[k][1]*W[k][k+1][1]*W[k+1][k][0]));const s=v.reduce((a,b)=>qa(a,b),Q(0));return v.map(x=>Q(x[0]*s[1],x[1]*s[0]))})();
 
 if(mode=='squeeze'){
  const P=[[.5,.3,.2],[.2,.6,.2],[.3,.2,.5]],N=6,Pw=powers(P,N),eps=Math.min(...P.flat());
  const col=n=>Pw[n].map(r=>r[0]),Mx=n=>Math.max(...col(n)),mn=n=>Math.min(...col(n));
- // stationary pi_1 from a high power
- const pi1=powers(P,200)[200][0][0];
- const pts=[];for(let n=0;n<=N;n++)col(n).forEach(v=>pts.push([n,v]));
- const bands=[...Array(N+1).keys()].map(n=>[n,mn(n),Mx(n)]);
+ const pi1=powers(P,300)[300][0][0];
+ const A=frame({x0:36,w:210,yT:30,ph:170,a:-.5,b:N+.5,ymax:1,yt:[[0,'0'],[.5,'0,5'],[1,'1']],xt:[0,1,2,3,4,5,6]});
+ let s=A.axes()+A.guide(pi1,'π₁');
+ for(let n=0;n<=N;n++){const lo=mn(n),hi=Mx(n),bw=16;s+=`<rect class="f-a f-given" x="${A.X(n)-bw/2}" y="${A.Y(hi)-2}" width="${bw}" height="${Math.max(4,A.Y(lo)-A.Y(hi)+4)}" rx="3"/>`}
+ for(let n=0;n<=N;n++)s+=A.dots(col(n).map(v=>[n,v]),'f-a',3);
  const rng=[...Array(N+1).keys()].map(n=>[n,Mx(n)-mn(n)]),bnd=[...Array(N+1).keys()].map(n=>[n,(1-2*eps)**n]);
- $('fig').innerHTML=`<div><div class="ttl">Столбец 1 матрицы Pⁿ</div>${chart({w:300,xmax:N+.5,series:[{p:pts,c:'var(--chart-1)',line:false}],bands,hl:[{y:pi1,t:'π₁ = 16/49'}],xt:[0,1,2,3,4,5,6],yt:[[0,'0'],[.5,'0,5'],[1,'1']]})}</div>`+
-  `<div><div class="ttl">Размах Mₙ − mₙ</div>${chart({w:260,xmax:N+.5,series:[{p:bnd,c:'var(--warning)',dash:true,r:2.5},{p:rng,c:'var(--chart-1)'}],xt:[0,1,2,3,4,5,6],yt:[[0,'0'],[.5,'0,5'],[1,'1']],lab:[{x:1.15,y:bnd[1][1],t:'0,6ⁿ',c:'var(--warning)',dy:-6}]})}</div>`;
- $('side').innerHTML=`Полоса — от m<sub>n</sub> до M<sub>n</sub>: верх не растёт, низ не падает.<br><br><b>Размах:</b> ${rng.map(([,v])=>f(v,4)).join('; ')}.<br><span class="cw">Оценка 0,6ⁿ:</span> ${bnd.map(([,v])=>f(v,4)).join('; ')}.<br><br>Фактически размах падает примерно в ${f(rng[3][1]/rng[4][1],1)}–${f(rng[1][1]/rng[2][1],1)} раза за шаг, а лемма гарантирует только 1/0,6 ≈ 1,7.`;
+ const B=frame({x0:310,w:180,yT:30,ph:170,a:-.5,b:N+.5,ymax:1,yt:[[0,'0'],[.5,'0,5'],[1,'1']],xt:[0,1,2,3,4,5,6]});
+ s+=B.axes()+B.line(bnd,'f-ink',{dash:true})+B.line(rng,'f-a',{thk:true})+B.dots(rng,'f-a');
+ s+=T(B.X(1)+8,B.Y(bnd[1][1])-6,`0,6<tspan dy="-6" font-size="10">n</tspan>`,'f-sm','start');
+ s+=T(A.x0-20,14,'столбец 1 матрицы Pⁿ','f-lb','start')+T(B.x0-20,14,'размах Mₙ − mₙ','f-lb','start');
+ root.innerHTML=side(svg(520,A.base+22,s),
+  `<p class="f-ttl">Сжатие столбца</p>Полоса — от <i>m</i><sub><i>n</i></sub> до <i>M</i><sub><i>n</i></sub>: <i>M</i><sub><i>n</i></sub> не возрастает, <i>m</i><sub><i>n</i></sub> не убывает, полоса стягивается к π₁ = 16/49 ≈ ${f(pi1)}.<br><br>`+
+  `<b>Размах:</b> ${rng.map(([,v])=>f(v,4)).join('; ')}.<br>Оценка (1 − 2ε)<sup><i>n</i></sup> = 0,6<sup><i>n</i></sup> (пунктир): ${bnd.map(([,v])=>f(v,4)).join('; ')}.`);
 }
+
 if(mode=='regular'){
- document.querySelector('.g').style.gridTemplateColumns='1fr';Object.assign($('side').style,{borderLeft:'0',borderTop:'2px solid var(--border)',padding:'8px 0 0',marginTop:'10px'});
  const C=[[[.5,.5],[.5,.5]],[[.8,.2],[.2,.8]],[[.2,.8],[.8,.2]]],N=8;
- const xt=[0,2,4,6,8],yt=[[0,'0'],[.5,'0,5'],[1,'1']];
- $('fig').innerHTML=C.map((P,c)=>{const Pw=powers(P,N),s1=Pw.map((M,n)=>[n,M[0][0]]),s0=Pw.map((M,n)=>[n,M[1][0]]);
-  return `<div><div class="ttl">P = (${P.map(r=>r.map(v=>f(v)).join('; ')).join(' | ')})</div>${chart({w:240,h:170,xmax:N,series:[{p:s1,c:'var(--chart-1)'},{p:s0,c:'var(--chart-2)'}],hl:[{y:.5,t:''}],xt,yt})}</div>`}).join('');
- const mu=(P,n,p)=>{const Pw=powers(P,n)[n];return p*Pw[0][0]+(1-p)*Pw[1][0]};
- $('side').innerHTML=`Первая координата μ<sub>n</sub>:<br><b class="c1">●</b> старт из 1 (p = 1),<br><b class="c2">●</b> старт из 2 (p = 0).<br><br>Вторая цепь: размах ${[1,2,3,4].map(n=>f(mu(C[1],n,1)-mu(C[1],n,0),4)).join('; ')} — множитель 0,6.<br>Третья: разность ${[1,2,3,4].map(n=>f(mu(C[2],n,1)-mu(C[2],n,0),4)).join('; ')} — множитель −0,6, отсюда колебания.`;
+ let s='';
+ C.forEach((P,c)=>{const Pw=powers(P,N),s1=Pw.map((M,n)=>[n,M[0][0]]),s0=Pw.map((M,n)=>[n,M[1][0]]);
+  const F=frame({x0:30+c*200,w:160,yT:28,ph:120,a:-.4,b:N+.4,ymax:1,yt:[[0,'0'],[.5,'½'],[1,'1']],xt:[0,2,4,6,8]});
+  s+=T(F.x0,12,`P = (${P.map(r=>r.map(v=>f(v)).join('  ')).join(' | ')})`,'f-lb','start');
+  s+=F.axes()+F.guide(.5,'')+F.line(s0,'f-b')+F.dots(s0,'f-b',2.8)+F.line(s1,'f-a')+F.dots(s1,'f-a',2.8);
+ });
+ const mu=(P,n,p)=>{const A=powers(P,n)[n];return p*A[0][0]+(1-p)*A[1][0]};
+ root.innerHTML=svg(620,190,s)+`<div class="f-side" style="border-left:0;padding-left:0;border-top:2px solid var(--border);padding-top:8px;margin-top:6px">`+
+  `${dot('a')} старт из 1, μ = (1, 0); ${dot('b')} старт из 2, μ = (0, 1).<br>`+
+  `Вторая цепь: разность первых координат при двух стартах ${[1,2,3,4].map(n=>f(mu(C[1],n,1)-mu(C[1],n,0),4)).join('; ')} — множитель 0,6.<br>`+
+  `Третья: ${[1,2,3,4].map(n=>f(mu(C[2],n,1)-mu(C[2],n,0),4)).join('; ')} — множитель −0,6, поэтому линии пересекаются на каждом шаге.</div>`;
 }
-if(mode=='lazy'){
- $('fig').style.flexDirection='column';$('fig').style.gap='10px';
- const h=.5,P=[[0,1,0,0,0],[h,0,h,0,0],[0,h,0,h,0],[0,0,h,0,h],[0,0,0,1,0]],N=20,Pw=powers(P,N);
- const M=P.map((r,i)=>r.map((v,j)=>.5*(i==j)+.5*v)),Mw=powers(M,N);
- const G={};for(let i=1;i<=5;i++)G[i]=[30+(i-1)*72,58];
- const fr={0.5:'1/2',1:'1'};let g='';
- for(let i=1;i<5;i++){g+=edge(G,i,i+1,-22,fr[P[i-1][i]]);g+=edge(G,i+1,i,-22,fr[P[i][i-1]])}
- for(let i=1;i<=5;i++)g+=node(G,i,i%2?'var(--chart-1)':'var(--chart-2)');
- const sP=Pw.map((A,n)=>[n,A[0][0]]),sM=Mw.map((A,n)=>[n,A[0][0]]);
- $('fig').innerHTML=`<div><div class="ttl">Граф P: <span class="c1">C₀ = {1, 3, 5}</span>, <span class="c2">C₁ = {2, 4}</span></div><svg width="350" height="116" viewBox="0 0 350 116">${g}</svg></div>`+
-  `<div><div class="ttl">P<sup>n</sup><sub>1,1</sub> и M<sup>n</sup><sub>1,1</sub></div>${chart({w:440,xmax:N,series:[{p:sP,c:'var(--chart-1)'},{p:sM,c:'var(--chart-3)'}],hl:[{y:1/8,t:''}],xt:[0,4,8,12,16,20],yt:[[0,'0'],[.5,'0,5'],[1,'1']]})}</div>`;
- $('side').innerHTML=`<b class="c1">●</b> P<sup>n</sup><sub>1,1</sub>: 0 при нечётных n, при чётных ${[2,4,6,8].map(n=>f(Pw[n][0][0],4)).join('; ')}… → 1/4. Предела нет.<br><br><b class="c3">●</b> M<sup>n</sup><sub>1,1</sub>, M = ½I + ½P: ${[1,2,3,4].map(n=>f(Mw[n][0][0],4)).join('; ')}…, при n = 20 — ${f(Mw[20][0][0],4)}. Петли с вероятностью ½ убирают период, и предел равен π₁ = 1/8 — тому же, что у P (<span class="cw">пунктир</span>).`;
+
+if(mode=='timeavg'){
+ const P=[[.5,.5],[1,0]],N=400,S=40;
+ // mulberry32, fixed seed: the same path on every load
+ let a=20261130;const rnd=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ const x=[0];for(let n=1;n<N;n++){const i=x[n-1];x.push(rnd()<P[i][0]?0:1)}
+ let c=0;const share=x.map((v,n)=>{c+=v;return [n+1,c/(n+1)]});
+ const sq=9,gap=2,x0=36;let s=T(x0,12,`дни 0–${S-1}`,'f-lb','start');
+ for(let n=0;n<S;n++){const cx=x0+n*(sq+gap);s+=`<rect class="${x[n]?'f-b f-obs':'f-a f-given'} cell" x="${cx}" y="18" width="${sq}" height="${sq+4}"/>`}
+ const F=frame({x0,w:S*(sq+gap),yT:64,ph:140,a:0,b:N,ymax:.6,yt:[[0,'0'],[1/3,'⅓'],[.5,'½']],xt:[0,100,200,300,400]});
+ s+=F.axes()+F.guide(1/3,'π₂ = ⅓')+F.line(share,'f-b',{thk:true});
+ const at=n=>share[n-1][1];
+ root.innerHTML=side(svg(S*(sq+gap)+x0+60,F.base+22,s),
+  `<p class="f-ttl">Доля дней вспышки</p><b style="color:var(--fig-b)">■</b> вспышка, <b style="color:color-mix(in srgb,var(--fig-a) 40%,transparent)">■</b> спокойный день; день 0 спокойный.<br><br>`+
+  `<b>Доля среди первых <i>n</i> дней:</b><br>${[10,50,100,200,400].map(n=>`${n} → ${f(at(n),3)}`).join('<br>')}.<br><br>`+
+  `Двух вспышек подряд не бывает: за вспышкой всегда спокойный день. Доля приближается к π₂ = ⅓.`);
 }
+
+if(mode=='cyc'||mode=='lazy'){
+ const N=20,Pw=powersQ(W,N),sP=Pw.map((A,n)=>[n,qn(A[0][0])]);
+ const lazy=mode=='lazy';
+ const M=W.map((r,i)=>r.map((v,j)=>qa(qm(Q(1,2),Q(+(i==j))),qm(Q(1,2),v)))),Mw=powersQ(M,N),sM=Mw.map((A,n)=>[n,qn(A[0][0])]);
+ const G={};for(let i=1;i<=5;i++)G[i]=[40+(i-1)*84,lazy?78:56];
+ let s=lazy?T(12,14,'ленивая цепь: петля ½, остальные стрелки ×½','f-lb','start'):`<text x="12" y="14"><tspan class="f-a">C₀ = ${set(C0)}</tspan><tspan dx="18" class="f-b">C₁ = ${set(C1)}</tspan></text>`;
+ for(let i=1;i<5;i++){const A=lazy?M:W;s+=arc(G[i],G[i+1],{bend:18,lab:fr(A[i-1][i])});s+=arc(G[i+1],G[i],{bend:18,lab:fr(A[i][i-1])})}
+ if(lazy)for(let i=1;i<=5;i++)s+=loop(G[i],fr(M[i-1][i-1]));
+ for(let i=1;i<=5;i++)s+=node(G[i],String(i),lazy?'f-ink':roleW(i));
+ const top=lazy?146:120;
+ const F=frame({x0:40,w:380,yT:top,ph:120,a:-.5,b:N+.5,ymax:1,yt:[[0,'0'],[.5,'½'],[1,'1']],xt:[0,4,8,12,16,20]});
+ s+=F.axes();
+ if(lazy){s+=F.guide(qn(piW[0]),'π₁ = '+fr(piW[0]))+F.line(sP,'f-a',{fade:true})+F.dots(sP,'f-a',2.6,{fade:true})+F.line(sM,'f-c',{thk:true})+F.dots(sM,'f-c',2.8)}
+ else{s+=F.guide(.25,'¼')+F.line(sP,'f-a')+F.dots(sP,'f-a',3)}
+ s+=T(F.x0,top-10,lazy?'Mⁿ₁,₁ и Pⁿ₁,₁':'Pⁿ₁,₁ — вероятность оказаться в 1 через n шагов при старте из 1','f-lb','start');
+ const big=powers(W.map(r=>r.map(qn)),400)[400][0][0];
+ const ev=[2,4,6,8].map(n=>fr(Pw[n][0][0])),od=[1,3,5,7].every(n=>qz(Pw[n][0][0]));
+ const txt=lazy?
+  `<p class="f-ttl">Ленивая цепь</p>${dot('c')} ${hm('M','<i>n</i>','1,1')}: ${[1,2,3,4].map(n=>f(sM[n][1],4)).join('; ')}, …, при <i>n</i> = 20 — ${f(sM[20][1],4)}. Колебаний нет: петли сделали цепь ациклической.<br><br>`+
+  `<span style="opacity:.6">${dot('a')}</span> ${hm('P','<i>n</i>','1,1')} исходной цепи — для сравнения.<br><br>Предел ${hm('M','<i>n</i>','1,1')} равен π₁ = ${fr(piW[0])}: стационарное распределение у <i>M</i> и <i>P</i> одно и то же.`
+ :`<p class="f-ttl">Возвращения в 1</p>Каждый шаг меняет цвет, поэтому ${hm('P','<i>n</i>','1,1')} = 0 при нечётных <i>n</i>${od?'':' (не всегда)'}.<br><br>`+
+  `При чётных: ${ev.join(', ')}, … → ¼ (при <i>n</i> = 400 ≈ ${f(big)}). По чётным <i>n</i> значения сходятся к ¼, по нечётным равны 0, поэтому предела нет.`;
+ root.innerHTML=side(svg(470,F.base+22,s),txt);
+}
+
+if(mode=='returns'){
+ const N=24;
+ const T1=[[Q(1,2),Q(1,2)],[Q(0),Q(1)]],D=[[Q(1,2),Q(1,2)],[Q(1),Q(0)]];
+ const ps=(P,i)=>{const Pw=powersQ(P,N);let c=Q(0);const o=[[0,0]];for(let n=1;n<=N;n++){c=qa(c,Pw[n][i][i]);o.push([n,qn(c)])}return o};
+ const a=ps(T1,0),b=ps(D,1);
+ const panel=(pts,role,ttl,graph,v,extra)=>{
+  const F=frame({x0:30,w:190,yT:96,ph:110,a:0,b:N,ymax:9,xl:'N',yt:[[0,'0'],[4,'4'],[8,'8']],xt:[0,8,16,24]});
+  let s=graph+F.axes()+F.line(pts,role,{thk:true})+F.dots(pts.filter(([n])=>n%2==0),role,2.6)+extra(F);
+  return `<div><div class="f-ttl">${ttl}</div>${svg(260,F.base+22,s)}<p class="f-v" style="--c:var(--fig-${role.slice(2)})">${v}</p></div>`;
+ };
+ const g1=node([60,52],'1','f-a')+node([170,52],'2','f-ink')+arc([60,52],[170,52],{bend:0,lab:'½',lo:-9})+loop([60,52],'½')+loop([170,52],'1');
+ const g2=node([60,52],'1','f-ink')+node([170,52],'2','f-b')+arc([60,52],[170,52],{bend:16,lab:'½'})+arc([170,52],[60,52],{bend:16,lab:'1'})+loop([60,52],'½');
+ root.innerHTML=`<div class="f-cmp" style="--w:260px">`+
+  panel(a,'f-a','Состояние с выходом',g1,`<b>проходное:</b> сумма ${a.slice(1,5).map(([,v])=>f(v,4)).join('; ')}, … → 1`,F=>F.guide(1,'1'))+
+  panel(b,'f-b','Вспышка в районе',g2,`<b>возвратное:</b> при <i>N</i> = 6, 12, 24 сумма ${[6,12,24].map(n=>f(b[n][1],2)).join('; ')} — растёт примерно как <i>N</i>/3`,F=>F.line([[0,0],[N,N/3]],'f-ink',{dash:true}))+
+  `</div>`;
+}
+
 if(mode=='walks'){
  const N=200;
- // distribution of X_n from X_0 = 0; Z walks on [-N-1, N+1], reflecting walk on [0, N+1]
  function sums(step,lo,hi){let d={};for(let k=lo;k<=hi;k++)d[k]=0;d[0]=1;let S=0;const out=[[0,0]];
   for(let n=1;n<=N;n++){const e={};for(let k=lo;k<=hi;k++)e[k]=0;for(let k=lo;k<=hi;k++)if(d[k])for(const [t,p] of step(k))if(t>=lo&&t<=hi)e[t]+=d[k]*p;d=e;S+=d[0];out.push([n,S])}return out}
  const sym=sums(k=>[[k+1,.5],[k-1,.5]],-N-1,N+1),drift=sums(k=>[[k+1,.6],[k-1,.4]],-N-1,N+1),refl=sums(k=>k==0?[[1,.4],[0,.6]]:[[k+1,.4],[k-1,.6]],0,N+1);
- const at=(s,n)=>s[n][1];
- $('fig').innerHTML=`<div><div class="ttl">Σ<sub>n≤N</sub> P<sup>n</sup><sub>0,0</sub> — среднее число возвращений в 0</div>${chart({w:420,h:240,xmax:N,ymax:72,xl:'N',series:[{p:refl,c:'var(--chart-3)',dots:false},{p:sym,c:'var(--chart-1)',dots:false},{p:drift,c:'var(--chart-2)',dots:false}],hl:[{y:4,t:'4',c:'var(--chart-2)'}],xt:[0,50,100,150,200],yt:[[0,'0'],[20,'20'],[40,'40'],[60,'60']]})}</div>`;
- $('side').innerHTML=`<b class="c3">●</b> блуждание с отражением в 0 (0,4 вверх): ${[50,100,200].map(n=>f(at(refl,n),1)).join('; ')} при N = 50, 100, 200 — растёт как N/3.<br><b class="c1">●</b> симметричное на ℤ: ${[50,100,200].map(n=>f(at(sym,n),1)).join('; ')} — растёт как √N, неограниченно.<br><b class="c2">●</b> на ℤ со сносом 0,6: ${[50,100,200].map(n=>f(at(drift,n),2)).join('; ')} → 4 = f/(1 − f) при f = 0,8.<br><br>Сумма бесконечна — возвратное, конечна — проходное.`;
+ const F=frame({x0:36,w:380,yT:12,ph:200,a:0,b:N,ymax:72,xl:'N',yt:[[0,'0'],[4,'4'],[20,'20'],[40,'40'],[60,'60']],xt:[0,50,100,150,200]});
+ let s=F.axes()+F.line(refl,'f-c',{thk:true})+F.line(sym,'f-a',{thk:true})+F.line(drift,'f-b',{thk:true});
+ const at=(q,n)=>q[n][1];
+ s+=T(F.X(N)-4,F.Y(at(refl,N))-6,'с отражением','f-sm','end')+T(F.X(N)-4,F.Y(at(sym,N))-6,'симметричное','f-sm','end')+T(F.X(N)-4,F.Y(at(drift,N))+15,'со сносом','f-sm','end');
+ root.innerHTML=side(svg(450,F.base+22,s),
+  `<p class="f-ttl">Среднее число возвращений в 0</p>`+
+  `${dot('c')} с отражением в 0: ${[50,100,200].map(n=>f(at(refl,n),1)).join('; ')} при <i>N</i> = 50, 100, 200 — растёт как <i>N</i>/3.<br>`+
+  `${dot('a')} симметричное на ℤ: ${[50,100,200].map(n=>f(at(sym,n),1)).join('; ')} — растёт как √<i>N</i>, без предела.<br>`+
+  `${dot('b')} со сносом 0,6: ${[50,100,200].map(n=>f(at(drift,n),2)).join('; ')} → 4.<br><br>Ряд расходится — состояние возвратное, сходится — проходное.`);
 }
 </script>
-<script>/*fit-width*/(function(){var d=document.documentElement;function f(){d.style.zoom="";var w=d.clientWidth,s=d.scrollWidth;if(s>w+1)d.style.zoom=Math.max(.5,w/s)}addEventListener("load",f);addEventListener("resize",f);addEventListener("click",function(){setTimeout(f,60)});setTimeout(f,200)})()</script>
