@@ -157,11 +157,11 @@ $P(\mathbb 1_A=1)=P(A)$
 </div>
 
 <div class="cl-c ex" markdown>
-[пр. 2.3](notes/#ex-indicator-sum) **Число успехов — сумма индикаторов**
+[пр. 2.3](notes/#ex-indicator-sum) **Число заразившихся — сумма индикаторов**
 
-$X=X_1+X_2+X_3$, $X_i=\mathbb 1_{A_i}$
+$X=X_1+X_2+X_3$
 
-$A_i$ — «$i$-й контакт заразился»
+$X_1=\mathbb 1_A$, $A$ — «заразился первый»; так же $X_2$, $X_3$; отсюда $E(X)=3\cdot0{,}2=0{,}6$ ([пр. 6.12](notes/#ex-linearity))
 </div>
 
 <div class="cl-c def" markdown>
@@ -215,7 +215,7 @@ $F_X$ непрерывна в $x$ ⇔ $P(X=x)=0$
 <div class="cl-c def" markdown>
 [опр. 3.7](notes/#def-discrete-continuous) **Дискретная и непрерывная СВ**
 
-дискретная: $\sum_iP(X=x_i)=1$ (ФРВ ступенчатая); непрерывная: $F_X$ непрерывна
+дискретная: $\sum_iP(X=x_i)=1$ для конечного или счётного набора $x_i$ (ФРВ ступенчатая); непрерывная: $F_X$ непрерывна
 
 бывают и смешанные: $\min(T;\,0{,}25)$
 </div>
@@ -255,9 +255,9 @@ $f_X\ge0$; $f_X=F_X'$ там, где $f_X$ непрерывна
 <div class="cl-c ex" markdown>
 [пр. 3.8](notes/#ex-geom-cdf) **Геометрическое распределение**
 
-$P(K=i)=(1-p)^{i-1}p$, $\ F_K(n)=1-(1-p)^n$
+$P(K=i)=(1-p)^{i-1}p$, $\ F_K(n)=1-(1-p)^n$ при целом $n\ge1$
 
-$K$ — номер первого успеха в испытаниях Бернулли
+$K$ — номер первого заразившегося контакта, контакты независимы; между целыми $F_K$ постоянна: $F_K(x)=1-(1-p)^{\lfloor x\rfloor}$ при $x\ge1$
 </div>
 
 <div class="cl-c ex" markdown>
@@ -265,7 +265,7 @@ $K$ — номер первого успеха в испытаниях Берн�
 
 $F_T(t)=1-e^{-\lambda t}$, $\ f_T(t)=\lambda e^{-\lambda t}$, $\ t\ge0$
 
-$\lambda$ — интенсивность; в главе $\lambda=4$ в день
+$\lambda$ — интенсивность; в главе $\lambda=4$ в день, ФРВ — [пр. 3.3](notes/#ex-cdf-time)
 </div>
 
 <div class="cl-c trap" markdown>
@@ -317,7 +317,9 @@ $F_X(x)=\dfrac{x-a}{b-a}$ при $a<x<b$
 
 $f_Y(y)=f_X\big(g^{-1}(y)\big)\left|\dfrac{d}{dy}g^{-1}(y)\right|$, $\ y\in\mathcal Y$
 
-$g$ строго монотонна на $\mathcal X$; $F_Y(y)=F_X\big(g^{-1}(y)\big)$, если $g$ возрастает, и $1-F_X\big(g^{-1}(y)\big)$, если убывает
+$f_X$ непрерывна на носителе $\mathcal X$, $g$ строго монотонна на $\mathcal X$, $g^{-1}$ непрерывно дифференцируема на $\mathcal Y$; вне $\mathcal Y$ $f_Y=0$
+
+$F_Y(y)=F_X\big(g^{-1}(y)\big)$, если $g$ возрастает, и $1-F_X\big(g^{-1}(y)\big)$, если убывает
 </div>
 
 <div class="cl-c ex" markdown>
@@ -349,7 +351,7 @@ $Z\sim\mathcal N(0,1)$
 
 $f_Y(y)=\sum_{i=1}^kf_X\big(g_i^{-1}(y)\big)\left|\dfrac{d}{dy}g_i^{-1}(y)\right|$
 
-на каждой части $M_i$ носителя $g$ строго монотонна, образ $\mathcal Y$ у всех частей один; $P(X\in M_0)=0$
+носитель разбит на непересекающиеся $M_0,\dots,M_k$, $P(X\in M_0)=0$, $f_X$ непрерывна на каждом $M_i$; на $M_i$ ветвь $g_i=g$ строго монотонна, образ $\mathcal Y$ у всех ветвей один, $g_i^{-1}$ непрерывно дифференцируема на $\mathcal Y$; вне $\mathcal Y$ $f_Y=0$
 </div>
 
 <div class="cl-c ex" markdown>
@@ -399,7 +401,7 @@ $X=\sigma Z+\mu$, $Z\sim\mathcal N(0,1)$
 </div>
 
 <div class="cl-c trap" markdown>
-[ловушка](notes/#thm-branches) **Забытая ветвь**
+[ловушка](notes/#ex-chi2) **Забытая ветвь**
 
 одна ветвь $z>0$ для $Z^2$ даёт половину плотности
 
@@ -449,6 +451,8 @@ $E(\mathbb 1_A)=P(A)$
 
 $E\big(g(X)\big)=\sum_ig(x_i)\,f_X(x_i)$ или $\int g(x)\,f_X(x)\,dx$
 
+$X$ дискретна или имеет плотность $f_X$; $E\big(g(X)\big)$ существует ⇔ ряд (интеграл) сходится абсолютно
+
 распределение $g(X)$ не нужно
 </div>
 
@@ -457,7 +461,7 @@ $E\big(g(X)\big)=\sum_ig(x_i)\,f_X(x_i)$ или $\int g(x)\,f_X(x)\,dx$
 
 $E\big(a\,g(X)+b\,h(X)\big)=a\,E\big(g(X)\big)+b\,E\big(h(X)\big)$
 
-в частности $E(aX+b)=a\,E(X)+b$
+если $E\big(g(X)\big)$ и $E\big(h(X)\big)$ существуют; в частности $E(aX+b)=a\,E(X)+b$
 </div>
 
 <div class="cl-c def" markdown>
@@ -489,11 +493,11 @@ $\sigma_{aX+b}=\lvert a\rvert\,\sigma_X$
 
 $E\big((X-b)^2\big)=\mathrm{Var}(X)+\big(E(X)-b\big)^2$
 
-минимум при $b=E(X)$, он равен $\mathrm{Var}(X)$
+$E(X^2)<\infty$, $b$ — любое число; минимум при $b=E(X)$, он равен $\mathrm{Var}(X)$
 </div>
 
 <div class="cl-c trap" markdown>
-[ловушка](notes/#thm-lotus) **Среднее функции ≠ функция среднего**
+[ловушка](notes/#thm-e-affine) **Среднее функции ≠ функция среднего**
 
 $E\big(g(X)\big)\ne g\big(E(X)\big)$ для нелинейной $g$
 
@@ -533,7 +537,7 @@ $\sum_{x,y}f(x,y)=1$; $\ P\big((X,Y)\in M\big)=\sum_{(x,y)\in M}f(x,y)$
 
 $P\big((X,Y)\in M\big)=\iint_Mf(x,y)\,dx\,dy$
 
-$F(x,y)=P(X\le x,\ Y\le y)$, $\ f=\dfrac{\partial^2F}{\partial x\,\partial y}$
+$F(x,y)=P(X\le x,\ Y\le y)$, $\ f=\dfrac{\partial^2F}{\partial x\,\partial y}$ там, где $f$ непрерывна
 </div>
 
 <div class="cl-c def" markdown>
@@ -552,6 +556,22 @@ $f(y\mid x)=\dfrac{f(x,y)}{f_X(x)}$
 $f_X(x)>0$; для функций вероятности и для плотностей
 </div>
 
+<div class="cl-c ex" markdown>
+[пр. 6.9](notes/#ex-region-margins) **Плотность $e^{-y}$ при $0<x<y$**
+
+$f_X(x)=e^{-x}$, $\ f_Y(y)=y\,e^{-y}$ (гамма); $\ f(x\mid y)=\dfrac1y$ на $(0,y)$, т. е. $U(0,y)$; $\ f(y\mid x)=e^{-(y-x)}$, $y>x$
+
+зависимы: носитель — треугольник ([пр. 8.2](notes/#ex-indep-cont))
+</div>
+
+<div class="cl-c ex" markdown>
+[пр. 6.6](notes/#ex-square) **Плотность $6xy^2$ на квадрате**
+
+$f(x,y)=6xy^2$ при $0<x<1$, $0<y<1$; $\ f_X(x)=2x$, $\ f_Y(y)=3y^2$
+
+краевые — [пр. 6.9](notes/#ex-region-margins); независимы ([пр. 8.2](notes/#ex-indep-cont))
+</div>
+
 <div class="cl-c thm" markdown>
 [теор. 6.10](notes/#thm-e-two) **Ожидание функции двух СВ**
 
@@ -565,7 +585,7 @@ $E\big(g(X,Y)\big)=\sum_{x,y}g(x,y)\,f(x,y)$ или $\iint g(x,y)\,f(x,y)\,dx\,d
 
 $E(aX+bY)=a\,E(X)+b\,E(Y)$
 
-при любой зависимости между $X$ и $Y$
+если $E(X)$ и $E(Y)$ существуют; при любой зависимости между $X$ и $Y$
 </div>
 
 <div class="cl-c trap" markdown>
@@ -606,6 +626,8 @@ $E(XY)\ne E(X)\,E(Y)$ в общем случае
 [опр. 7.1](notes/#def-cond-exp) **Условное математическое ожидание**
 
 $E\big(h(Y)\mid x\big)=\sum_yh(y)\,f(y\mid x)$ или $\int h(y)\,f(y\mid x)\,dy$
+
+$f(y\mid x)$ — условная функция вероятности или плотность; ряд или интеграл сходится абсолютно
 </div>
 
 <div class="cl-c def" markdown>
@@ -632,12 +654,20 @@ $\mathrm{Var}(Y\mid x)=E(Y^2\mid x)-E^2(Y\mid x)$
 дисперсия условного распределения
 </div>
 
+<div class="cl-c ex" markdown>
+[пр. 7.3](notes/#ex-cond-exp-region) **Плотность $e^{-y}$: условные моменты**
+
+$E(Y\mid x)=x+1$, $\ \mathrm{Var}(Y\mid x)=1$; $\ E(X\mid y)=\dfrac y2$, $\ \mathrm{Var}(X\mid y)=\dfrac{y^2}{12}$
+
+дисперсии — [пр. 7.6](notes/#ex-cond-var); краевые: $E(X)=\mathrm{Var}(X)=1$, $E(Y)=\mathrm{Var}(Y)=2$ ([пр. 7.9](notes/#ex-total-region))
+</div>
+
 <div class="cl-c thm" markdown>
 [теор. 7.7](notes/#thm-total-exp) **Формула полного математического ожидания**
 
 $E(Y)=E\big(E(Y\mid X)\big)$
 
-$=\sum_xE(Y\mid x)\,f_X(x)$ или $\int E(Y\mid x)\,f_X(x)\,dx$
+если $E(Y)$ существует; раскрыто: $E(Y)=\sum_xE(Y\mid x)\,f_X(x)$ или $\int E(Y\mid x)\,f_X(x)\,dx$
 </div>
 
 <div class="cl-c thm" markdown>
@@ -649,7 +679,7 @@ $\mathrm{Var}(Y)=E\big(\mathrm{Var}(Y\mid X)\big)+\mathrm{Var}\big(E(Y\mid X)\bi
 </div>
 
 <div class="cl-c trap" markdown>
-[ловушка](notes/#def-cond-var) **Условная дисперсия может быть больше краевой**
+[ловушка](notes/#ex-cond-var) **Условная дисперсия может быть больше краевой**
 
 $\mathrm{Var}(X\mid y)=y^2/12>\mathrm{Var}(X)=1$ при $y>\sqrt{12}$
 
@@ -677,7 +707,7 @@ $f(x,y)=f_X(x)\,f_Y(y)$ при всех $x,y$
 
 $P(X\in M,\ Y\in N)=P(X\in M)\,P(Y\in N)$; $\ E\big(g(X)h(Y)\big)=E\big(g(X)\big)E\big(h(Y)\big)$
 
-$X$, $Y$ независимы; в частности $E(XY)=E(X)\,E(Y)$
+$X$, $Y$ независимы; $M$, $N$ — любые множества; $E\big(g(X)\big)$ и $E\big(h(Y)\big)$ существуют; в частности $E(XY)=E(X)\,E(Y)$, если $E(X)$, $E(Y)$ существуют
 </div>
 
 <div class="cl-c def" markdown>
@@ -685,7 +715,7 @@ $X$, $Y$ независимы; в частности $E(XY)=E(X)\,E(Y)$
 
 $\mathrm{Cov}(X,Y)=E\big((X-\mu_X)(Y-\mu_Y)\big)$
 
-$\mathrm{Cov}=0$ — некоррелированные
+дисперсии $X$, $Y$ конечны; $\mathrm{Cov}=0$ — некоррелированные
 </div>
 
 <div class="cl-c thm" markdown>
@@ -701,13 +731,15 @@ $X$, $Y$ независимы $\Rightarrow\ \mathrm{Cov}(X,Y)=0$
 
 $\mathrm{Cov}(X,Y)=E(XY)-E(X)\,E(Y)$
 
-при $Y=X$ — формула для дисперсии
+дисперсии $X$, $Y$ конечны; при $Y=X$ — формула для дисперсии
 </div>
 
 <div class="cl-c thm" markdown>
 [теор. 8.8](notes/#thm-var-sum) **Дисперсия линейной комбинации (т. 10 лекции)**
 
 $\mathrm{Var}(aX+bY)=a^2\,\mathrm{Var}(X)+b^2\,\mathrm{Var}(Y)+2ab\,\mathrm{Cov}(X,Y)$
+
+дисперсии $X$, $Y$ конечны; $a$, $b$ — любые числа
 </div>
 
 <div class="cl-c thm" markdown>
@@ -715,7 +747,7 @@ $\mathrm{Var}(aX+bY)=a^2\,\mathrm{Var}(X)+b^2\,\mathrm{Var}(Y)+2ab\,\mathrm{Cov}
 
 $\mathrm{Var}(Y_1+\dots+Y_n)=\mathrm{Var}(Y_1)+\dots+\mathrm{Var}(Y_n)$
 
-каждые две некоррелированы (например, независимы)
+дисперсии конечны и каждые две $Y_i$ некоррелированы (например, независимы)
 </div>
 
 <div class="cl-c def" markdown>
@@ -731,15 +763,15 @@ $\rho_{XY}=\dfrac{\mathrm{Cov}(X,Y)}{\sigma_X\,\sigma_Y}$
 
 $-1\le\rho_{XY}\le1$
 
-$\lvert\rho_{XY}\rvert=1$ ⇔ $Y=aX+b$ с вероятностью 1, знак $a$ — знак $\rho_{XY}$
+дисперсии $X$, $Y$ конечны и положительны; $\lvert\rho_{XY}\rvert=1$ ⇔ $Y=aX+b$ с вероятностью 1, $a\ne0$, знак $a$ — знак $\rho_{XY}$
 </div>
 
 <div class="cl-c rem" markdown>
 [зам. 8.12](notes/#rem-corr-residual) **Ошибка лучшего линейного прогноза**
 
-$\min_{a,b}E\big((Y-aX-b)^2\big)=\mathrm{Var}(Y)\,\big(1-\rho_{XY}^2\big)$
+$\min_tE\Big(\big(Y-\mu_Y+t(X-\mu_X)\big)^2\Big)=\mathrm{Var}(Y)\,\big(1-\rho_{XY}^2\big)$
 
-$\rho_{XY}^2$ — доля дисперсии $Y$, объяснённая линейной функцией от $X$ ($R^2$)
+минимум при $t=-\mathrm{Cov}(X,Y)/\mathrm{Var}(X)$; $\rho_{XY}^2$ — доля дисперсии $Y$, объяснённая лучшей линейной функцией от $X$ ($R^2$)
 </div>
 
 <div class="cl-c trap" markdown>
