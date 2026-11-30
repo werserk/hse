@@ -121,7 +121,7 @@ $A(2\mid1)=\min\Big\{1,\dfrac{\frac12\cdot3}{1\cdot2}\Big\}=\tfrac34,\ A(1\mid2)
 
 $q(y\mid x)>0$ при всех $x,y$ $\Rightarrow$ цепь $\pi$-неразложима; $r(x)>0$ на множестве ненулевой $\pi$-меры $\Rightarrow$ ациклична
 
-$\pi$-неразложимая цепь MH возвратна по Харрису (Tierney, 1994, следствие 2), поэтому сходимость из любого старта; баланс даёт только стационарность; первые значения, пока цепь «забывает» старт, смещены
+$\pi$-неразложимая цепь MH возвратна по Харрису (Tierney, 1994, следствие 2); при неразложимости и ацикличности — по п. 3 предельной теоремы сходимость из любого старта; баланс даёт только стационарность; первые значения, пока цепь «забывает» старт, смещены
 </div>
 
 <div class="cl-c ex" markdown>
@@ -277,7 +277,7 @@ $\hat\sigma^2$ — из метода групп; так ESS выбирает ш�
 </div>
 
 <div class="cl-c trap" markdown>
-[ловушка](notes/#ex-ess-steps) **Доля принятых ничего не говорит**
+[ловушка](notes/#ex-ess-steps) **Высокая доля принятых сама по себе ничего не говорит**
 
 говорит ESS
 
@@ -345,7 +345,7 @@ $x_{i+1}^1=r^2x_i^1+\text{шум},\qquad\mathrm{Var}(\text{шум})=1-r^4$
 
 $\theta\mid\sigma^2,\boldsymbol y\sim\mathcal N\big(\bar y,\sigma^2/n\big),\qquad\sigma^2\mid\theta,\boldsymbol y\sim\text{Inv-}\chi^2(n,v_\theta),\quad v_\theta=\tfrac1n\textstyle\sum_i(y_i-\theta)^2$
 
-$\boldsymbol y=(120,127,116,125)$, $n=4$, $\bar y=122$, $(n-1)s^2=74$, априорное $p(\theta,\sigma^2)\propto1/\sigma^2$; совместное $p(\theta,\sigma^2\mid\boldsymbol y)\propto(\sigma^2)^{-(\frac n2+1)}\exp\big(-\frac{\sum(y_i-\theta)^2}{2\sigma^2}\big)$; краевое $\theta\mid\boldsymbol y$ — Стьюдент $t_3(122;\ s^2/n\approx6{,}17)$
+$\boldsymbol y=(120,127,116,125)$, $n=4$, $\bar y=122$, $(n-1)s^2=74$, априорное $p(\theta,\sigma^2)\propto1/\sigma^2$; краевое $\theta\mid\boldsymbol y$ — Стьюдент $t_3(122;\ s^2/n\approx6{,}17)$
 </div>
 
 </div>
