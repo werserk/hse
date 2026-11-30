@@ -1,6 +1,6 @@
 ## 1. Схема Бернулли: четыре распределения
 
-[билет 2.1](../ticket-cards/#q-2-1)
+[билет 2.1](../ticket-cards/#q-2-1), [билет 4.1](../ticket-cards/#q-4-1)
 
 <div class="cl-grid" markdown>
 
@@ -407,7 +407,7 @@ $Y\sim\mathcal N(\mu,\Sigma)$; в свойстве 3 числа $a,b$ не ра�
 <div class="cl-c trap" markdown>
 [ловушка](notes/#ex-normal-approx) **Нормальное приближение при малом среднем**
 
-$\text{Pois}(4)$: $P(Y<0)\approx\Phi\big(\frac{-0{,}5-4}{2}\big)\approx0{,}012$, хотя отрицательных значений нет; $P(Y\ge8)\approx0{,}040$ вместо $0{,}051$
+$\text{Pois}(4)$: $P(Y<0)\approx\Phi\big(\frac{-0{,}5-4}{2}\big)\approx0{,}012$, хотя отрицательных значений нет; $P(Y\ge8)$ по кривой с поправкой на непрерывность $0{,}040$ вместо $0{,}051$
 
 приближение недооценивает правый хвост
 </div>
@@ -424,7 +424,7 @@ $\text{Pois}(4)$: $P(Y<0)\approx\Phi\big(\frac{-0{,}5-4}{2}\big)\approx0{,}012$,
 
 ## 5. Смеси: распределение со случайным параметром
 
-[билет 2.1](../ticket-cards/#q-2-1), [билет 3.1](../ticket-cards/#q-3-1)
+[билет 2.1](../ticket-cards/#q-2-1), [билет 3.1](../ticket-cards/#q-3-1), [билет 4.1](../ticket-cards/#q-4-1), [билет 7.2](../ticket-cards/#q-7-2)
 
 <div class="cl-grid" markdown>
 

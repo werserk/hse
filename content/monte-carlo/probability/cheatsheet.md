@@ -23,7 +23,7 @@ $P(A\mid D)=\dfrac{P(A)\,P(D\mid A)}{P(D)}=\dfrac{0{,}012}{0{,}032}=\dfrac38$
 
 $P(A_1\cup\dots\cup A_n)=1-\prod_{i=1}^n\big(1-P(A_i)\big)$
 
-если $A_1,\dots,A_n$ независимы в совокупности; попарной независимости недостаточно
+если $A_1,\dots,A_n$ независимы в совокупности
 </div>
 
 <div class="cl-c ex" markdown>
@@ -89,7 +89,7 @@ $T_i\sim\text{Exp}(\lambda_i)$, $i=1,\dots,n$, независимы, $\lambda_\S
 </div>
 
 <div class="cl-c rem" markdown>
-[фазы](notes/#def-phase) **Фазы срока системы**
+[подраздел](notes/#def-phase) **Фазы срока системы**
 
 пока работают $r$ одинаковых элементов $\text{Exp}(\lambda)$, время до ближайшего отказа — $\text{Exp}(r\lambda)$; после отказа остальные по отсутствию памяти как новые
 
@@ -109,7 +109,7 @@ $E(T)=\dfrac1{4\lambda}+\dfrac1{3\lambda}+\dfrac1{2\lambda}=\dfrac{13}{12\lambda
 
 $F_T(t)=\big(1-e^{-\lambda t}\big)^k,\ \ f_T(t)=k\lambda e^{-\lambda t}\big(1-e^{-\lambda t}\big)^{k-1},\ \ E(T)=\dfrac1\lambda\Big(1+\dfrac12+\dots+\dfrac1k\Big)$
 
-$T=\max_iT_i$, $T_i\sim\text{Exp}(\lambda)$ независимы; $t>0$ для плотности; среднее — по фазам с $k,k-1,\dots,1$ работающими
+$T=\max_iT_i$, $T_i\sim\text{Exp}(\lambda)$ независимы; функция распределения при $t\ge0$, $t>0$ для плотности; среднее — по фазам с $k,k-1,\dots,1$ работающими
 </div>
 
 <div class="cl-c trap" markdown>
@@ -151,6 +151,14 @@ $Y_1\sim\text{Pois}(\lambda_1)$ и $Y_2\sim\text{Pois}(\lambda_2)$ незави�
 ## 4. Модели в два шага: полное среднее и случайный параметр
 
 <div class="cl-grid" markdown>
+
+<div class="cl-c rem" markdown>
+[подраздел](notes/#3-полное-среднее-и-полная-дисперсия) **Полное среднее и полная дисперсия**
+
+$E(Y)=E\big(E(Y\mid X)\big),\qquad \mathrm{Var}(Y)=E\big(\mathrm{Var}(Y\mid X)\big)+\mathrm{Var}\big(E(Y\mid X)\big)$
+
+$E(Y\mid X)$ — условное среднее, случайная величина, функция от $X$; $\mathrm{Var}(Y\mid X)$ — условная дисперсия; полная дисперсия — разброс $Y$ при фиксированном $X$, усреднённый по $X$, плюс разброс условных средних между значениями $X$
+</div>
 
 <div class="cl-c thm" markdown>
 [теор. 4.1](notes/#thm-total-var) **Ковариация через условное среднее**
