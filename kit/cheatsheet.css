@@ -15,14 +15,15 @@
 .nt-body .cl-c > p:nth-child(n+3) { margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--muted-foreground); }
 .nt-body .cl-c .katex-display { margin: 4px 0; }
 .nt-body .cl-c .katex-display > .katex { text-align: left; }
-@media (max-width: 640px) { .cl-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .cl-grid { grid-template-columns: minmax(0, 1fr); } .cl-c { min-width: 0; overflow-x: auto; } }
 @page { size: A4; margin: 10mm; }
 @media print {
   .beta-note { display: none !important; }
   .cs-wrap:has(.nt-body.cl), .cs-body:has(.nt-body.cl) { padding: 0; }
   .cs-main:has(.nt-body.cl) { font-size: 9pt; line-height: 1.3; }
   .nt-body.cl h2 { font: 700 10.5pt/1.2 var(--font-sans); margin: 6px 0 3px; padding-bottom: 2px; border-bottom: 1px solid var(--foreground); break-after: avoid; }
-  .nt-body.cl h2 + p { font-size: 8pt; margin: 0 0 3px; }
+  .nt-body.cl h2 + p { font-size: 8pt; margin: 0 0 3px; break-after: avoid; }
+  .cl-grid > .cl-c:first-child { break-before: avoid; }
   .nt-body.cl { columns: 2; column-gap: 7mm; }
   .cl-grid { display: block; margin: 0; }
   .cl-c { background: none; padding: 1px 0 1px 5px; margin: 0 0 3px; border-left-width: 1.5px; border-radius: 0; break-inside: avoid; }
