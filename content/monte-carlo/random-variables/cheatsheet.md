@@ -557,19 +557,19 @@ $f_X(x)>0$; для функций вероятности и для плотно�
 </div>
 
 <div class="cl-c ex" markdown>
-[пр. 6.9](notes/#ex-region-margins) **Плотность $e^{-y}$ при $0<x<y$**
-
-$f_X(x)=e^{-x}$, $\ f_Y(y)=y\,e^{-y}$ (гамма); $\ f(x\mid y)=\dfrac1y$ на $(0,y)$, т. е. $U(0,y)$; $\ f(y\mid x)=e^{-(y-x)}$, $y>x$
-
-зависимы: носитель — треугольник ([пр. 8.2](notes/#ex-indep-cont))
-</div>
-
-<div class="cl-c ex" markdown>
 [пр. 6.6](notes/#ex-square) **Плотность $6xy^2$ на квадрате**
 
 $f(x,y)=6xy^2$ при $0<x<1$, $0<y<1$; $\ f_X(x)=2x$, $\ f_Y(y)=3y^2$
 
 краевые — [пр. 6.9](notes/#ex-region-margins); независимы ([пр. 8.2](notes/#ex-indep-cont))
+</div>
+
+<div class="cl-c ex" markdown>
+[пр. 6.9](notes/#ex-region-margins) **Плотность $e^{-y}$ при $0<x<y$**
+
+$f_X(x)=e^{-x}$, $\ f_Y(y)=y\,e^{-y}$ (гамма); $\ f(x\mid y)=\dfrac1y$ на $(0,y)$, т. е. $U(0,y)$; $\ f(y\mid x)=e^{-(y-x)}$, $y>x$
+
+зависимы: носитель — треугольник ([пр. 8.2](notes/#ex-indep-cont))
 </div>
 
 <div class="cl-c thm" markdown>
