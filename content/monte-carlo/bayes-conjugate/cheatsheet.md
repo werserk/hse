@@ -15,7 +15,7 @@ $X_i\in\{0,1\}$; $p$ разыгрывается один раз; такие ис
 <div class="cl-c thm" markdown>
 [утв. 1.2](notes/#thm-beta-mom) **Смешанные моменты бета-распределения**
 
-$E\big(p^m(1-p)^r\big)=\dfrac{B(\alpha+m,\ \beta+r)}{B(\alpha,\beta)}=\dfrac{\alpha(\alpha+1)\cdots(\alpha+m-1)\cdot\beta(\beta+1)\cdots(\beta+r-1)}{(\alpha+\beta)(\alpha+\beta+1)\cdots(\alpha+\beta+m+r-1)}$
+$E\big(p^m(1-p)^r\big)=\dfrac{B(\alpha+m,\ \beta+r)}{B(\alpha,\beta)}=\dfrac{\alpha(\alpha+1)\cdots(\alpha+m-1)\,\beta(\beta+1)\cdots(\beta+r-1)}{(\alpha+\beta)(\alpha+\beta+1)\cdots(\alpha+\beta+m+r-1)}$
 
 $p\sim\text{Beta}(\alpha,\beta)$, целые $m,r\ge0$; для $\text{Beta}(2,8)$: $E(p^2)=\tfrac6{110}$, $E\big(p(1-p)\big)=\tfrac{16}{110}$
 </div>
@@ -88,6 +88,8 @@ $g(E(p\mid D))$ верна при любом апостериорном, тол�
 
 ## 3. Гамма-распределение для интенсивности: прибавить случаи и дни
 
+[билет 7.2](../ticket-cards/#q-7-2)
+
 <div class="cl-grid" markdown>
 
 <div class="cl-c def" markdown>
@@ -119,7 +121,7 @@ $\text{Gamma}(2,2)\to\text{Gamma}(9,\tfrac23)\to\text{Gamma}(14,\tfrac25)\to\tex
 
 $\lambda\mid D\sim\text{Gamma}\Big(a+n,\ \dfrac1{b+S}\Big),\qquad S=t_1+\dots+t_n$
 
-$\lambda\sim\text{Gamma}(a,\,1/b)$, наблюдение длилось до $n$-го события, $t_1$ — время до первого, $t_2,\dots,t_n$ — промежутки между событиями; $n=5$, $S=0{,}8$: $\text{Gamma}\big(7,\tfrac1{1{,}3}\big)$, среднее $\approx5{,}38$
+$\lambda\sim\text{Gamma}(a,\,1/b)$, наблюдение длилось до $n$-го события, $t_1$ — время до первого, $t_2,\dots,t_n$ — промежутки между событиями; $n=5$, $S=0{,}8$, при $\text{Gamma}(2,\,2)$: $\text{Gamma}\big(7,\tfrac1{1{,}3}\big)$, среднее $\approx5{,}38$
 </div>
 
 <div class="cl-c thm" markdown>
@@ -127,7 +129,7 @@ $\lambda\sim\text{Gamma}(a,\,1/b)$, наблюдение длилось до $n$
 
 $E(\lambda\mid D)=\dfrac{a+k}{b+H}=\dfrac{b}{b+H}\cdot\dfrac ab+\dfrac{H}{b+H}\cdot\dfrac kH$
 
-в условиях теоремы 3.1 (и следствия 3.3 с $n$ и $S$ вместо $k$ и $H$); веса — априорного среднего и среднего по данным; в примере 3.2 $\tfrac17\cdot4+\tfrac67\cdot7=\tfrac{46}7$; $\text{Gamma}(a,\,1/b)$ равноценно $a$ событиям за $b$ единиц времени
+в условиях теоремы 3.1 (и следствия 3.3 с $n$ и $S$ вместо $k$ и $H$); веса — априорного среднего и среднего по данным; в примере 3.2 $\tfrac17\cdot4+\tfrac67\cdot7=\tfrac{46}7$; $\text{Gamma}(a,\,1/b)$ равноценно $a$ событиям за $b$ единиц времени; когда $H$ много больше $b$, данные вытесняют априорное
 </div>
 
 <div class="cl-c thm" markdown>
@@ -139,11 +141,19 @@ $a=\dfrac{\mu^2}{\sigma^2},\qquad b=\dfrac{\mu}{\sigma^2}$
 </div>
 
 <div class="cl-c trap" markdown>
+[ловушка](notes/#thm-gamma-weighted) **Мало данных — влияет априорное**
+
+априорное заметно влияет на ответ, если $H$ сравнимо с $b$, а $n$ — с $\alpha+\beta$
+
+данные вытесняют априорное, когда $H$ много больше $b$
+</div>
+
+<div class="cl-c trap" markdown>
 [ловушка](notes/#thm-gamma-hyper) **Две параметризации гаммы**
 
 обновление «$+k$, $+H$» — для обратного масштаба $b$: масштаб становится $\dfrac1{b+H}$, а не $\theta+H$
 
-масштаб $\theta=1/b$ (глава 2, `scipy.stats.gamma(a, scale=θ)`; второй позиционный аргумент — сдвиг `loc`) или обратный масштаб $b$ (учебники по байесовской статистике)
+масштаб $\theta=1/b$ (глава 2, `scipy.stats.gamma(a, scale=θ)`; второй позиционный аргумент — сдвиг `loc`) или обратный масштаб $b$ (многие учебники по байесовской статистике пишут $\text{Gamma}(a,b)$ именно так)
 </div>
 
 </div>
@@ -182,6 +192,14 @@ $P(X=0\mid D)=P(T>t\mid D)=E\big(e^{-\lambda t}\mid D\big)=\Big(\dfrac{b'}{b'+t}
 одна интенсивность на район: 0 в день 1 — $\tfrac19\approx0{,}111$; 0 в оба дня — $\big(\tfrac{0{,}5}{2{,}5}\big)^2=0{,}04$; 0 в день 2 при 0 в день 1 — $0{,}36$
 
 $a'=a=2$, $b'=b=\tfrac12$; $\lambda=4$ известна: $0{,}018$; $0{,}0003$; $0{,}018$; новая каждый день: $\tfrac19$; $\tfrac1{81}\approx0{,}012$; $0{,}111$; для одного дня распределения совпадают, $\text{NB}\big(2,\tfrac13\big)$; вероятность второго дня без случаев вырастает с $0{,}11$ до $0{,}36$
+</div>
+
+<div class="cl-c trap" markdown>
+[ловушка](notes/#ex-two-days) **Одна интенсивность на район или новая каждый день**
+
+для одного дня распределения совпадают, для нескольких дней — разные
+
+одна на район: вероятность второго дня без случаев вырастает с $0{,}11$ до $0{,}36$; новая каждый день: остаётся $0{,}111$
 </div>
 
 </div>
