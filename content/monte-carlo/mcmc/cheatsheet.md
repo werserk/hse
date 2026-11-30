@@ -199,7 +199,7 @@ AR(1) с коэффициентом $-0{,}5$ даёт $\sigma^2=\frac{1-0{,}5}{1
 <div class="cl-c def" markdown>
 [алг. · разд. 4](notes/#def-batch) **Метод непересекающихся групп (batch means)**
 
-$\hat\mu_{b,k}=\dfrac1b\sum_{i=b(k-1)+1}^{bk}g(X_i),\ k=1..m;\qquad\dfrac{\hat\sigma^2}b=\dfrac1m\sum_{k=1}^m\big(\hat\mu_{b,k}-\hat\mu_n\big)^2,\quad\mathrm{Var}(\hat\mu_n)\approx\dfrac{\hat\sigma^2}n$
+$\hat\mu_{b,j}=\dfrac1b\sum_{i=b(j-1)+1}^{bj}g(X_i),\ j=1..m;\qquad\dfrac{\hat\sigma^2}b=\dfrac1m\sum_{j=1}^m\big(\hat\mu_{b,j}-\hat\mu_n\big)^2,\quad\mathrm{Var}(\hat\mu_n)\approx\dfrac{\hat\sigma^2}n$
 
 1) разбить длину $n=mb$ на $m$ групп по $b$ подряд идущих значений; 2) среднее каждой группы; 3) дисперсия по разбросу средних групп
 </div>
@@ -231,15 +231,15 @@ $\mathrm{corr}\approx\dfrac{\sum_kk\gamma_k}{b\,\sigma^2}$ — падает ка
 <div class="cl-c thm" markdown>
 [утв. · разд. 4](notes/#check-batch) **Проверка независимости групп**
 
-$\hat\gamma_k=\dfrac1m\sum_{i=1}^{m-k}\big[\hat\mu(\boldsymbol Y_i)-\hat\mu_n\big]\big[\hat\mu(\boldsymbol Y_{i+k})-\hat\mu_n\big],\quad\hat\gamma_k/\hat\gamma_0\in\Big[-\dfrac{1{,}96}{\sqrt m},\dfrac{1{,}96}{\sqrt m}\Big]$
+$\hat c_k=\dfrac1m\sum_{j=1}^{m-k}\big(\hat\mu_{b,j}-\hat\mu_n\big)\big(\hat\mu_{b,j+k}-\hat\mu_n\big),\quad\hat c_k/\hat c_0\in\Big[-\dfrac{1{,}96}{\sqrt m},\dfrac{1{,}96}{\sqrt m}\Big]$
 
-группа $\boldsymbol Y_k=(X_{b(k-1)+1},\dots,X_{bk})$ — вектор, и $\boldsymbol Y_1,\boldsymbol Y_2,\dots$ — тоже цепь Маркова; у $m$ независимых значений автокорреляция на ненулевом сдвиге $\approx\mathcal N(0,1/m)$, поэтому с вероятностью 95%; значимые автокорреляции — группы коротки, увеличить $b$
+последовательность групп — тоже цепь Маркова; у $m$ некоррелированных значений автокорреляция на ненулевом сдвиге $\approx\mathcal N(0,1/m)$, поэтому с вероятностью 95%; значимые автокорреляции — группы коротки, увеличить $b$
 </div>
 
 <div class="cl-c trap" markdown>
 [ловушка](notes/#check-batch) **Одиночный выход за полосу**
 
-при 13 сдвигах и уровне 95% случайно выходит $\sim0{,}65$ сдвига
+при 12 сдвигах и уровне 95% случайно выходит в среднем $12\cdot0{,}05=0{,}6$ сдвига
 
 одиночный выход на границе ещё не значит, что группы коротки; систематические выходы на малых сдвигах — значат
 </div>
@@ -273,7 +273,7 @@ $g(x)=x$: знаменатель $\sigma^2/\gamma_0=9$, $2000/9\approx222$; $\ g
 
 $ESS\approx n\,\hat\gamma_0/\hat\sigma^2$
 
-$\hat\sigma^2$ — из метода групп; так ESS выбирает шаг предложения
+$\hat\gamma_0$ — выборочная дисперсия значений $g(X_i)$, $\hat\sigma^2$ — из метода групп; так ESS выбирает шаг предложения
 </div>
 
 <div class="cl-c trap" markdown>
@@ -345,7 +345,7 @@ $x_{i+1}^1=r^2x_i^1+\text{шум},\qquad\mathrm{Var}(\text{шум})=1-r^4$
 
 $\theta\mid\sigma^2,\boldsymbol y\sim\mathcal N\big(\bar y,\sigma^2/n\big),\qquad\sigma^2\mid\theta,\boldsymbol y\sim\text{Inv-}\chi^2(n,v_\theta),\quad v_\theta=\tfrac1n\textstyle\sum_i(y_i-\theta)^2$
 
-$\boldsymbol y=(120,127,116,125)$, $n=4$, $\bar y=122$, $(n-1)s^2=74$, априорное $p(\theta,\sigma^2)\propto1/\sigma^2$; совместное $p(\theta,\sigma^2\mid\boldsymbol y)\propto(\sigma^2)^{-(\frac n2+1)}\exp\big(-\frac{\sum(y_i-\theta)^2}{2\sigma^2}\big)$; краевое $\theta\mid\boldsymbol y$ — Стьюдент $t_3(122;\ s^2/n\approx6{,}17)$
+$\boldsymbol y=(120,127,116,125)$, $n=4$, $\bar y=122$, $(n-1)s^2=74$, априорное $p(\theta,\sigma^2)\propto1/\sigma^2$; совместное $p(\theta,\sigma^2\mid\boldsymbol y)\propto(\sigma^2)^{-(\frac n2+1)}\exp\big(-\frac{\sum(y_i-\theta)^2}{2\sigma^2}\big)$; краевое $\theta\mid\boldsymbol y$ — Стьюдент $t_3(122;\ s/\sqrt n\approx2{,}48)$
 </div>
 
 </div>

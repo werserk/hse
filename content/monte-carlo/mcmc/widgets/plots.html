@@ -1,136 +1,209 @@
-<!-- Static figures of "MCMC: Метрополис–Гастингс и Гиббс". Mode from the iframe's data-mode:
-     balance — Fig 1.1: detailed balance holds (birth-death chain) vs fails (rotation), both stationary;
-     mh2d    — Fig 2.2: Metropolis on a correlated 2D normal, proposal N2(x, 0.04 I), 150 steps (slide 12 setup);
-     iid     — Fig 3.1: i.i.d. N(0,1) vs AR(1) rho = 0.8: traces, autocorrelations, spread of the mean;
-     batch   — Fig 4.1: batch means for AR(1), n = 2000, m = 20, b = 100, and the ACF of the batch means;
-     steps   — Fig 5.1: MH on the button posterior with three proposal widths: trace, acceptance, ESS.
-     Every number is computed here; samples use a seeded generator (mulberry32 + Box–Muller). -->
-<meta charset="utf-8">
+<!doctype html><meta charset="utf-8">
+<!-- Static figures of «MCMC: Метрополис–Гастингс и Гиббс»; the figure is chosen by data-mode on the iframe.
+     balance (Рис. 1.1): f-cmp, three-state chain with detailed balance (birth–death) vs a rotation, both stationary.
+     mh3     (Рис. 2.2): MH chain on three states, Π = (2, 3, 5), symmetric proposal 1/2: transitions, stays, flows.
+     mh2d    (Рис. 2.3): Metropolis on an elongated 2D normal, proposal N2(x, 0.04 I), 150 steps.
+     iid     (Рис. 3.1): i.i.d. N(0, 1) vs stationary AR(1) 0.8: traces, autocorrelations, spread of the mean.
+     cov     (Рис. 3.2): covariance matrix γ_|i−j| of n = 8 chain values; diagonal k holds n − k cells.
+     batch   (Рис. 4.1): batch means for AR(1), n = 2000, m = 20, b = 100, and the ACF of the batch means.
+     steps   (Рис. 5.1): Metropolis for the thumbtack with three proposal widths: trace, acceptance, ρ₁, ESS.
+     hemo    (Рис. 6.2): Gibbs for the hemoglobin posterior (θ, σ²): histogram of θ vs the exact t₃(122; 2,48).
+     Every number is computed here from seeded samples (mulberry32 + Box–Muller, same code in mh.html and gibbs.html);
+     window.NUMS holds them for the text. Style «Роли», kit/fig.css: target π blue f-a, proposal and derived
+     values ochre f-b, accepted ✓ f-okc, rejected ✗ f-badc, the estimate red f-hi. -->
 <style>
-*{box-sizing:border-box}
-.w{font-family:var(--font-sans);color:var(--foreground)}
-.figs{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
-.ttl{font-size:14px;font-weight:600;color:var(--foreground);margin:0 0 6px}
-.side{border-top:2px solid var(--border);padding-top:8px;margin-top:10px;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
-.side b{color:var(--foreground)}
-.c1{color:var(--chart-1)}.c2{color:var(--chart-2)}.cw{color:var(--warning)}.ok{color:var(--success)}.no{color:var(--destructive)}
-svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
-svg .ax{stroke:var(--border)}
-svg .tk{font-size:10px;fill:var(--subtle-foreground)}
+.pn{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
+.pn b{color:var(--foreground)}
+.f-side .f-m,.f-v .f-m,.pn .f-m,.f-ttl .f-m{font-family:var(--font-serif);font-style:italic}
+.f-okc{--c:var(--fig-ok)} .f-badc{--c:var(--fig-bad)}
+svg.f text.f-okc,svg.f text.f-badc{fill:var(--c)}
+.thin{stroke-width:1px} .bold{stroke-width:2.4px} .dash{stroke-dasharray:5 4}
+.cols{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.cmp3{display:grid;grid-template-columns:repeat(3,minmax(0,196px));gap:20px}
+.cmp3>.ok{--c:var(--fig-ok)} .cmp3>.bad{--c:var(--fig-bad)}
+.f-cmp{--w:300px}
 </style>
-<div class="w"><div id="fig" class="figs"></div><div class="side" id="side"></div></div>
+<div id="root"></div>
 <script>
-const $=id=>document.getElementById(id);
 const mode=(window.frameElement&&window.frameElement.dataset.mode)||'balance';
-const f=(x,d=3)=>(+x.toFixed(d)).toString().replace('.',',').replace('-','−');
-// ---- seeded generator: mulberry32 uniforms, Box–Muller normals (same code in mh.html, gibbs.html)
+const root=document.getElementById('root');
+window.NUMS={};
+const f=(x,d=3)=>{const s=(+(+x).toFixed(d)).toString().replace('.',',');return s.startsWith('-')?'−'+s.slice(1):s};
+const fk=n=>n.toLocaleString('ru-RU');
+// ---- seeded generator: mulberry32 uniforms, Box–Muller normals
 function rng(seed){let a=seed>>>0;return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function gauss(u){let s=null;return ()=>{if(s!==null){const v=s;s=null;return v}let a;do{a=u()}while(a<=1e-300);const b=u(),r=Math.sqrt(-2*Math.log(a));s=r*Math.sin(2*Math.PI*b);return r*Math.cos(2*Math.PI*b)}}
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 const vr=a=>{const m=mean(a);return a.reduce((s,x)=>s+(x-m)**2,0)/a.length};
 function acf(xs,K){const n=xs.length,m=mean(xs);const c=k=>{let s=0;for(let i=0;i+k<n;i++)s+=(xs[i]-m)*(xs[i+k]-m);return s/n};const c0=c(0);return [...Array(K+1).keys()].map(k=>c(k)/c0)}
 function batch(xs,m){const b=Math.floor(xs.length/m),bm=[...Array(m).keys()].map(k=>mean(xs.slice(k*b,(k+1)*b))),mu=mean(bm),vb=bm.reduce((s,x)=>s+(x-mu)**2,0)/m;return {bm,mu,vb,s2:b*vb,b}}
-const npdf=(x,m,v)=>Math.exp(-((x-m)**2)/(2*v))/Math.sqrt(2*Math.PI*v);
 function ar(seed,n,rho,x0){const g=gauss(rng(seed)),s=Math.sqrt(1-rho*rho);let x=x0===undefined?g():x0;const o=[];for(let i=0;i<n;i++){o.push(x);x=rho*x+s*g()}return o}
-// ---- chart: series {p:[[x,y]],c,dots,line,dash,r,w}; bars {p:[[x,y]],c}; hl {y,t,c}; seg [[x1,y1,x2,y2,c,w]]
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+const L=(x1,y1,x2,y2,cls='f-axis')=>`<line class="${cls}" x1="${(+x1).toFixed(1)}" y1="${(+y1).toFixed(1)}" x2="${(+x2).toFixed(1)}" y2="${(+y2).toFixed(1)}"/>`;
+const poly=(pts,cls,close)=>`<${close?'polygon':'polyline'} class="${cls}" points="${pts.map(([a,b])=>a.toFixed(1)+','+b.toFixed(1)).join(' ')}"/>`;
+const M=(s,c='')=>`<tspan class="f-m ${c}">${s}</tspan>`;   // math letter inside SVG text
+const m=s=>`<span class="f-m">${s}</span>`;                   // math letter in HTML text
+const grid=(a,b,h)=>{const o=[];for(let x=a;x<=b+1e-9;x+=h)o.push(+x.toFixed(6));return o};
 let cid=0;
-function chart({w=330,h=200,xmin=0,xmax,ymin=0,ymax=1,series=[],bars=[],hl=[],seg=[],xt=[],yt=[],xl='',lab=[],L=38}){
- const Rr=10,T=10,B=28,X=x=>L+(w-L-Rr)*(x-xmin)/(xmax-xmin),Y=y=>T+(h-T-B)*(1-(y-ymin)/(ymax-ymin)),id='c'+(cid++);
- let s=`<clipPath id="${id}"><rect x="${L}" y="${T-4}" width="${w-L-Rr+4}" height="${h-T-B+8}"/></clipPath>`;
- s+=`<line class="ax" x1="${L}" y1="${h-B}" x2="${w-Rr}" y2="${h-B}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${h-B}"/>`;
- for(const t of xt)s+=`<text class="tk" x="${X(t[0])}" y="${h-B+14}" text-anchor="middle">${t[1]}</text>`;
- for(const t of yt)s+=`<text class="tk" x="${L-5}" y="${Y(t[0])+3}" text-anchor="end">${t[1]}</text>`;
- s+=`<text x="${w-Rr}" y="${h-3}" text-anchor="end">${xl}</text>`;
- for(const l of hl)s+=`<line x1="${L}" x2="${w-Rr}" y1="${Y(l.y)}" y2="${Y(l.y)}" stroke="${l.c||'var(--warning)'}" stroke-dasharray="5 4"/>`+(l.t?`<text x="${w-Rr}" y="${Y(l.y)-5}" text-anchor="end" style="fill:${l.c||'var(--warning)'}">${l.t}</text>`:'');
- s+=`<g clip-path="url(#${id})">`;
- for(const b of bars){const bw=Math.max(1.5,(w-L-Rr)/(xmax-xmin)*.35);for(const [x,y] of b.p)s+=`<rect x="${X(x)-bw/2}" y="${Math.min(Y(y),Y(0))}" width="${bw}" height="${Math.max(1,Math.abs(Y(0)-Y(y)))}" fill="${b.c}"/>`}
- for(const [x1,y1,x2,y2,c,sw] of seg)s+=`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${c}" stroke-width="${sw||1.4}"/>`;
- for(const se of series){
-  if(se.line!==false)s+=`<polyline fill="none" stroke="${se.c}" stroke-width="${se.w||1.6}" ${se.dash?'stroke-dasharray="5 4"':''} points="${se.p.map(([x,y])=>X(x).toFixed(1)+','+Y(y).toFixed(1)).join(' ')}"/>`;
-  if(se.dots)s+=se.p.map(([x,y])=>`<circle cx="${X(x)}" cy="${Y(y)}" r="${se.r||3}" fill="${se.c}"/>`).join('')}
- s+=`</g>`;
- for(const t of lab)s+=`<text x="${X(t.x)}" y="${Y(t.y)+(t.dy||0)}" text-anchor="${t.a||'start'}" style="fill:${t.c||'var(--muted-foreground)'}">${t.t}</text>`;
- return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${s}</svg>`}
-const grid=(a,b,h)=>{const o=[];for(let x=a;x<=b+1e-9;x+=h)o.push(x);return o};
+// a plot box: X, Y map data to px; ticks are [value, label]
+function box(o){
+ const {x0,y0,w,h,xmin,xmax,ymin=0,ymax}=o,X=x=>x0+(x-xmin)/(xmax-xmin)*w,Y=y=>y0+h-(y-ymin)/(ymax-ymin)*h,id='c'+(cid++);
+ let ax=L(x0,y0+h,x0+w,y0+h)+L(x0,y0,x0,y0+h);
+ for(const [t,s] of (o.xt||[]))ax+=L(X(t),y0+h,X(t),y0+h+3)+T(X(t),y0+h+15,s,'f-sm f-num');
+ for(const [t,s] of (o.yt||[]))ax+=L(x0-3,Y(t),x0,Y(t))+T(x0-6,Y(t)+4,s,'f-sm f-num','end');
+ if(o.xl)ax+=T(x0+w,y0+h+30,o.xl,'f-lb','end');
+ const clip=`<clipPath id="${id}"><rect x="${x0}" y="${y0-4}" width="${w+4}" height="${h+8}"/></clipPath>`;
+ return {X,Y,ax:clip+ax,clip:s=>`<g clip-path="url(#${id})">${s}</g>`};
+}
+const fg=(fig,s)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${s}</div></div>`;
+function arrowHead(x2,y2,ux,uy,cls){const s=7,bx=x2-ux*s,by=y2-uy*s,px=-uy*s*.5,py=ux*s*.5;return `<polygon class="${cls}" points="${x2.toFixed(1)},${y2.toFixed(1)} ${(bx+px).toFixed(1)},${(by+py).toFixed(1)} ${(bx-px).toFixed(1)},${(by-py).toFixed(1)}"/>`}
+const frac=x=>{for(let d=1;d<=60;d++){const n=Math.round(x*d);if(Math.abs(n/d-x)<1e-12)return d==1?String(n):n+'/'+d}return f(x)};
+// a node graph: nodes {k:[x,y]}, curved edges with a label
+function graph(N,R,edges,nodeLab,sub){
+ let s='';
+ for(const [a,b,bend,lab] of edges){
+  const [x1,y1]=N[a],[x2,y2]=N[b],dx=x2-x1,dy=y2-y1,Lh=Math.hypot(dx,dy),nx=-dy/Lh,ny=dx/Lh,cx=(x1+x2)/2+nx*bend,cy=(y1+y2)/2+ny*bend;
+  const cut=(px,py,ox,oy)=>{const vx=px-ox,vy=py-oy,l=Math.hypot(vx,vy);return [ox+vx/l*(R+2),oy+vy/l*(R+2)]};
+  const [sx,sy]=cut(cx,cy,x1,y1),[ex,ey]=cut(cx,cy,x2,y2),ul=Math.hypot(ex-cx,ey-cy),ux=(ex-cx)/ul,uy=(ey-cy)/ul;
+  s+=`<path class="f-ink f-edge thin" d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${(ex-ux*6).toFixed(1)} ${(ey-uy*6).toFixed(1)}"/>`+arrowHead(ex,ey,ux,uy,'f-ink f-obs');
+  const off=bend>=0?13:-13,tx=(x1+x2)/2+nx*(bend*.5+off),ty=(y1+y2)/2+ny*(bend*.5+off)+4;
+  s+=T(tx,ty,lab,'f-num');
+ }
+ for(const k in N){const [x,y]=N[k];s+=`<circle class="f-a f-given" cx="${x}" cy="${y}" r="${R}"/><circle class="f-a f-edge" cx="${x}" cy="${y}" r="${R}"/>`+T(x,y+5,k,'f-st')+(sub?T(x,y+R+15,sub(k),'f-sm f-num'):'')}
+ return s;
+}
 
+// ---- Рис. 1.1: detailed balance vs rotation
 if(mode=='balance'){
- const R=17;
- function arrow(x1,y1,cx,cy,x2,y2,col){const dx=x2-cx,dy=y2-cy,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,s=7,bx=x2-ux*s,by=y2-uy*s,px=-uy*s*.5,py=ux*s*.5;
-  return `<path d="M${x1} ${y1}Q${cx} ${cy} ${bx} ${by}" fill="none" stroke="${col}" stroke-width="1.5"/><polygon points="${x2},${y2} ${bx+px},${by+py} ${bx-px},${by-py}" fill="${col}"/>`}
- function edge(N,a,b,bend,lab,col){const [x1,y1]=N[a],[x2,y2]=N[b],dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L,cx=(x1+x2)/2+nx*bend,cy=(y1+y2)/2+ny*bend;
-  const cut=(px,py,ox,oy)=>{const vx=px-ox,vy=py-oy,l=Math.hypot(vx,vy);return [ox+vx/l*R,oy+vy/l*R]};const [sx,sy]=cut(cx,cy,x1,y1),[ex,ey]=cut(cx,cy,x2,y2);
-  const tx=(x1+x2)/2+nx*(bend*.5+(bend>=0?12:-12)),ty=(y1+y2)/2+ny*(bend*.5+(bend>=0?12:-12))+4;
-  return arrow(sx,sy,cx,cy,ex,ey,col)+`<text x="${tx}" y="${ty}" text-anchor="middle" font-size="12" style="fill:${col}">${lab}</text>`}
- function node(N,a,p){const [x,y]=N[a];return `<circle cx="${x}" cy="${y}" r="${R}" fill="color-mix(in srgb,var(--chart-1) 18%,var(--card))" stroke="var(--chart-1)" stroke-width="1.6"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--foreground)">${a}</text><text x="${x}" y="${y+R+15}" text-anchor="middle" font-size="11">π = ${p}</text>`}
- // flows pi_i P_ij as fractions, computed from the matrices
- const frac=x=>{for(let d=1;d<=48;d++){const n=Math.round(x*d);if(Math.abs(n/d-x)<1e-12)return n+'/'+d}return f(x)};
  const A=[[.5,.5,0],[.25,.5,.25],[0,.5,.5]],pa=[.25,.5,.25];
  const Bm=[[.5,.5,0],[0,.5,.5],[.5,0,.5]],pb=[1/3,1/3,1/3];
  const stat=(P,p)=>P[0].map((_,j)=>p.reduce((s,pi,i)=>s+pi*P[i][j],0));
  const sa=stat(A,pa),sb=stat(Bm,pb);
- const NA={1:[40,70],2:[150,70],3:[260,70]};
- let ga='';for(const [i,j,bd] of [[1,2,-22],[2,1,-22],[2,3,-22],[3,2,-22]])ga+=edge(NA,i,j,bd,frac(pa[i-1]*A[i-1][j-1]),'var(--success)');
- for(let i=1;i<=3;i++)ga+=node(NA,i,frac(pa[i-1]));
- const NB={1:[150,34],2:[240,150],3:[60,150]};
- let gb='';for(const [i,j] of [[1,2],[2,3],[3,1]])gb+=edge(NB,i,j,-16,frac(pb[i-1]*Bm[i-1][j-1]),'var(--destructive)');
- for(let i=1;i<=3;i++)gb+=node(NB,i,frac(pb[i-1]));
- $('fig').innerHTML=`<div><div class="ttl"><span class="ok">✓</span> Детальный баланс выполнен</div><svg width="300" height="190" viewBox="0 0 300 190">${ga}</svg></div>`+
-  `<div><div class="ttl"><span class="no">✗</span> Баланса нет, но π стационарно</div><svg width="300" height="190" viewBox="0 0 300 190">${gb}</svg></div>`;
- $('side').innerHTML=`Подписи на стрелках — потоки π<sub>i</sub>P<sub>i,j</sub>: доля шагов стационарной цепи, на которых она переходит из i в j. Петли (остаться на месте с вероятностью ½) не нарисованы.<br>`+
-  `<b>Слева</b> P = (${A.map(r=>r.map(frac).join(' ')).join(' | ').replace(/0\/1/g,'0').replace(/1\/2/g,'½').replace(/1\/4/g,'¼')}): каждый поток равен встречному, π′P = (${sa.map(frac).join(', ')}) = π′.<br>`+
-  `<b>Справа</b> цепь крутится 1 → 2 → 3 → 1: встречных потоков нет, баланс нарушен. Но в каждое состояние втекает ${frac(pb[0]*Bm[0][1])} и вытекает ${frac(pb[0]*Bm[0][1])}, и π′P = (${sb.map(frac).join(', ')}) = π′.`;
+ const NA={1:[44,80],2:[150,80],3:[256,80]},NB={1:[150,36],2:[244,150],3:[56,150]};
+ const ea=[[1,2],[2,1],[2,3],[3,2]].map(([i,j])=>[i,j,-22,frac(pa[i-1]*A[i-1][j-1])]);
+ const eb=[[1,2],[2,3],[3,1]].map(([i,j])=>[i,j,-16,frac(pb[i-1]*Bm[i-1][j-1])]);
+ const pi=p=>k=>'π = '+frac(p[k-1]);
+ NUMS.balance={sa,sb};
+ root.innerHTML=`<div class="f-cmp"><div class="ok"><p class="f-ttl">Цепь рождения и гибели</p>${svg(300,190,graph(NA,17,ea,null,pi(pa)))}<p class="f-v"><b>✓ детальный баланс</b><br>Каждый поток равен встречному: ${frac(pa[0]*A[0][1])} = ${frac(pa[1]*A[1][0])} и ${frac(pa[1]*A[1][2])} = ${frac(pa[2]*A[2][1])}. Распределение π = (${pa.map(frac).join('; ')}) стационарно.</p></div>`+
+  `<div class="bad"><p class="f-ttl">Вращение 1 → 2 → 3 → 1</p>${svg(300,190,graph(NB,17,eb,null,pi(pb)))}<p class="f-v"><b>✗ баланса нет</b><br>Встречных потоков нет, но в каждое состояние втекает ${frac(pb[0]*Bm[0][1])} и вытекает ${frac(pb[0]*Bm[0][1])}: π = (${pb.map(frac).join('; ')}) всё равно стационарно.</p></div></div>`+
+  `<p class="pn">Числа на стрелках — потоки ${m('π')}<sub>${m('i')}</sub>${m('P')}<sub>${m('i,j')}</sub>. Остаться на месте каждая цепь может с вероятностью ½; эти петли не нарисованы.</p>`;
 }
 
+// ---- Рис. 2.2: MH on three states
+if(mode=='mh3'){
+ const Pi=[2,3,5],S=Pi.reduce((a,b)=>a+b),pi=Pi.map(v=>v/S),P=[[0,0,0],[0,0,0],[0,0,0]];
+ for(let x=0;x<3;x++){for(let y=0;y<3;y++)if(x!=y)P[x][y]=.5*Math.min(1,Pi[y]/Pi[x]);P[x][x]=1-P[x].reduce((a,b)=>a+b)}
+ NUMS.mh3={P,pi};
+ const N={1:[60,190],2:[300,190],3:[180,48]};
+ const ed=[];for(let i=1;i<=3;i++)for(let j=1;j<=3;j++)if(i!=j)ed.push([i,j,-20,frac(P[i-1][j-1])]);
+ let s=graph(N,20,ed,null,k=>'Π = '+Pi[k-1]);
+ // stays, written beside each node
+ s+=T(N[1][0],N[1][1]+50,'остаться '+frac(P[0][0]),'f-sm')+T(N[2][0],N[2][1]+50,'остаться '+frac(P[1][1]),'f-sm')+T(N[3][0]+30,N[3][1]-14,'остаться '+frac(P[2][2]),'f-sm','start');
+ const rows=[[1,2],[1,3],[2,3]].map(([i,j])=>`${m('π')}<sub>${i}</sub>${m('P')}<sub>${i}${j}</sub> = ${frac(pi[i-1]*P[i-1][j-1])} = ${m('π')}<sub>${j}</sub>${m('P')}<sub>${j}${i}</sub>`).join('<br>');
+ root.innerHTML=fg(`<p class="f-ttl">Цепь Метрополиса на трёх состояниях</p>`+svg(380,256,s),
+  `Цель задана ненормированно: ${m('Π')} = (2; 3; 5). Из каждого состояния предлагаем одно из двух других с вероятностью ½ и принимаем с вероятностью min{1, ${m('Π')}(${m('y')})/${m('Π')}(${m('x')})}.<br><b>На стрелках</b> — вероятности перехода ${m('P')}<sub>${m('i,j')}</sub>; остаток строки — остаться на месте.<br><b>Потоки</b> при ${m('π')} = (${pi.map(v=>f(v,1)).join('; ')}):<br>${rows}`);
+}
+
+// ---- Рис. 2.3: Metropolis on an elongated 2D normal
 if(mode=='mh2d'){
  const s1=1,s2=.25,mu=1.5,c=Math.SQRT1_2,n=150,seed=3;
  const lp=(x,y)=>{const dx=x-mu,dy=y-mu,a=(dx+dy)*c,b=(dy-dx)*c;return -.5*(a*a/(s1*s1)+b*b/(s2*s2))};
- const u=rng(seed),g=gauss(u);let x=[.6,.6];const seg=[];let rej=0,accd=0;
- for(let i=0;i<n;i++){const y=[x[0]+.2*g(),x[1]+.2*g()];if(u()<Math.min(1,Math.exp(lp(...y)-lp(...x)))){seg.push([x[0],x[1],y[0],y[1],'var(--success)',1.5]);x=y}else{seg.push([x[0],x[1],y[0],y[1],'var(--destructive)',1.2]);rej++}}
- const ell=grid(0,2*Math.PI+.01,.05).map(t=>{const a=s1*Math.cos(t),b=s2*Math.sin(t);return [mu+(a-b)*c,mu+(a+b)*c]});
- const t3=[[0,'0'],[.5,'0,5'],[1,'1'],[1.5,'1,5'],[2,'2'],[2.5,'2,5'],[3,'3']];
- $('fig').innerHTML=`<div><div class="ttl">150 шагов Метрополиса</div>${chart({w:330,h:320,xmax:3,ymax:3,series:[{p:ell,c:'var(--foreground)',w:1.4}],seg,xt:t3,yt:t3,xl:'x₁',lab:[{x:.6,y:.6,t:'старт',dy:16,a:'middle',c:'var(--foreground)'}]})}</div>`;
- const lens=seg.filter(s=>s[4]=='var(--success)').map(s=>Math.hypot(s[2]-s[0],s[3]-s[1]));
- $('side').innerHTML=`Цель — двумерное нормальное с центром (1,5; 1,5), эллипс — линия одного стандартного отклонения (внутри эллипса 1σ двумерного нормального — 39% массы): вдоль диагонали σ = ${f(s1,1)}, поперёк σ = ${f(s2,2)}. Предложение q(y | x) = 𝒩₂(x; 0,04·I), то есть шаг со стандартным отклонением 0,2 по каждой оси.<br>`+
-  `<b class="ok">Зелёные</b> — принятые предложения (${n-rej}), <b class="no">красные</b> — отклонённые (${rej} из ${n}). Средняя длина принятого шага ${f(mean(lens),2)}.`;
+ const u=rng(seed),g=gauss(u);let x=[.6,.6];const acc=[],rej=[];let amax=-9;
+ for(let i=0;i<n;i++){const y=[x[0]+.2*g(),x[1]+.2*g()];if(u()<Math.min(1,Math.exp(lp(...y)-lp(...x)))){acc.push([x,y]);x=y;amax=Math.max(amax,(x[0]+x[1]-2*mu)*c)}else rej.push([x,y])}
+ const a0=(.6+.6-2*mu)*c;
+ NUMS.mh2d={rej:rej.length,acc:acc.length,start:a0,amax};
+ const B=box({x0:36,y0:10,w:340,h:340,xmin:0,xmax:3,ymin:0,ymax:3,xt:grid(0,3,.5).map(t=>[t,f(t)]),yt:grid(0,3,.5).map(t=>[t,f(t)])});
+ const ell=grid(0,2*Math.PI+.01,.05).map(t=>{const a=s1*Math.cos(t),b=s2*Math.sin(t);return [B.X(mu+(a-b)*c),B.Y(mu+(a+b)*c)]});
+ let s=B.ax+poly(ell,'f-a f-edge bold',true);
+ s+=B.clip(rej.map(([p,q])=>L(B.X(p[0]),B.Y(p[1]),B.X(q[0]),B.Y(q[1]),'f-badc f-edge thin')).join('')+acc.map(([p,q])=>L(B.X(p[0]),B.Y(p[1]),B.X(q[0]),B.Y(q[1]),'f-okc f-edge')).join(''));
+ s+=`<circle class="f-ink f-obs" cx="${B.X(.6)}" cy="${B.Y(.6)}" r="4"/>`+T(B.X(.6),B.Y(.6)+18,'старт','f-lb');
+ s+=T(B.X(3),B.Y(0)+30,M('x')+'<tspan dy="4" font-size="10">1</tspan>','','end')+T(B.X(0)+6,B.Y(3)+12,M('x')+'<tspan dy="4" font-size="10">2</tspan>','','start');
+ root.innerHTML=fg(`<p class="f-ttl">${n} шагов Метрополиса</p>`+svg(390,390,s),
+  `<b>Цель</b> — двумерное нормальное с центром (1,5; 1,5); эллипс — линия одного стандартного отклонения: вдоль диагонали ${m('σ')} = ${f(s1)}, поперёк ${m('σ')} = ${f(s2,2)}.<br><b>Предложение</b> — шаг 𝒩₂(${m('x')}; 0,04·${m('I')}), стандартное отклонение 0,2 по каждой оси.<br><b style="color:var(--fig-ok)">✓ принятые</b> предложения: ${acc.length}.<br><b style="color:var(--fig-bad)">✗ отвергнутые</b>: ${rej.length} из ${n}.`);
 }
 
+// ---- Рис. 3.1: independent sample vs chain
 if(mode=='iid'){
  const n=200,rho=.8,xi=ar(5,n,0),xc=ar(6,n,rho),K=20;
- const tr=(xs,col)=>chart({w:340,h:150,xmax:n,ymin:-3.5,ymax:3.5,series:[{p:xs.map((v,i)=>[i,v]),c:col,w:1.1}],xt:[[0,'0'],[50,'50'],[100,'100'],[150,'150'],[200,'200']],yt:[[-3,'−3'],[0,'0'],[3,'3']],xl:'i',hl:[{y:mean(xs),c:col}]});
- const ac=(xs,col,r)=>chart({w:230,h:150,xmin:-.5,xmax:K+.5,ymin:-.3,ymax:1,bars:[{p:acf(xs,K).map((v,k)=>[k,v]),c:col}],series:[{p:[...Array(K+1).keys()].map(k=>[k,r**k]),c:'var(--warning)',dash:true,w:1.2}],xt:[[0,'0'],[5,'5'],[10,'10'],[15,'15'],[20,'20']],yt:[[0,'0'],[.5,'0,5'],[1,'1']],xl:'k'});
- // spread of the mean over R independent repetitions of length n
+ function trace(xs,cls){const B=box({x0:30,y0:6,w:300,h:110,xmin:0,xmax:n,ymin:-3.5,ymax:3.5,xt:[0,50,100,150,200].map(t=>[t,t]),yt:[[-3,'−3'],[0,'0'],[3,'3']],xl:M('i')});
+  return svg(340,150,B.ax+B.clip(poly(xs.map((v,i)=>[B.X(i),B.Y(v)]),cls+' f-edge thin')+L(B.X(0),B.Y(mean(xs)),B.X(n),B.Y(mean(xs)),'f-hi f-edge')))}
+ function acfp(xs,cls,r){const B=box({x0:30,y0:6,w:180,h:110,xmin:-.5,xmax:K+.5,ymin:-.3,ymax:1,xt:[0,5,10,15,20].map(t=>[t,t]),yt:[[0,'0'],[.5,'0,5'],[1,'1']],xl:M('k')}),a=acf(xs,K),bw=4;
+  return svg(220,150,B.ax+L(B.X(-.5),B.Y(0),B.X(K+.5),B.Y(0),'f-frame')+a.map((v,k)=>`<rect class="${cls} f-obs" x="${(B.X(k)-bw/2).toFixed(1)}" y="${Math.min(B.Y(v),B.Y(0)).toFixed(1)}" width="${bw}" height="${Math.max(1,Math.abs(B.Y(0)-B.Y(v))).toFixed(1)}"/>`).join('')+poly([...Array(K+1).keys()].map(k=>[B.X(k),B.Y(r**k)]),'f-guide'))}
  const R=1000,gi=gauss(rng(11)),mi=[],mc=[];
  for(let r=0;r<R;r++){let s=0;for(let i=0;i<n;i++)s+=gi();mi.push(s/n)}
  for(let r=0;r<R;r++)mc.push(mean(ar(1000+r,n,rho)));
  let ex=1;for(let k=1;k<n;k++)ex+=2*(1-k/n)*rho**k;
- const ri=acf(xi,1)[1],rc=acf(xc,1)[1];
- $('fig').innerHTML=`<div><div class="ttl"><span class="c2">Независимые</span> X<sub>i</sub> ~ 𝒩(0, 1)</div>${tr(xi,'var(--chart-2)')}</div><div><div class="ttl">Автокорреляции ρ<sub>k</sub></div>${ac(xi,'var(--chart-2)',0)}</div>`+
-  `<div><div class="ttl"><span class="c1">Цепь</span> X<sub>i+1</sub> = 0,8·X<sub>i</sub> + ε<sub>i</sub></div>${tr(xc,'var(--chart-1)')}</div><div><div class="ttl">Автокорреляции ρ<sub>k</sub></div>${ac(xc,'var(--chart-1)',rho)}</div>`;
- $('side').innerHTML=`Обе последовательности имеют одно и то же распределение каждого X<sub>i</sub>: 𝒩(0, 1). Столбики — выборочные ρ<sub>k</sub> по этим 200 значениям (ρ̂₁ = ${f(ri,2)} и ${f(rc,2)}), <span class="cw">пунктир</span> — точные: 0 и 0,8<sup>k</sup>. Горизонталь на трассе — среднее μ̂₂₀₀.<br>`+
-  `<b>Разброс среднего μ̂₂₀₀ по ${R} независимым повторам:</b> у независимых дисперсия ${f(vr(mi),4)} (формула 1/n = ${f(1/n,4)}), у цепи ${f(vr(mc),4)} (точная формула ${f(ex/n,4)}, предел σ²/n = 9/200 = ${f(9/n,4)}). Стандартная ошибка цепи в ${f(Math.sqrt(vr(mc)/vr(mi)),1)} раза больше.`;
+ NUMS.iid={vi:vr(mi),vc:vr(mc),exact:ex/n,r1i:acf(xi,1)[1],r1c:acf(xc,1)[1]};
+ root.innerHTML=`<div class="cols"><div><p class="f-ttl">Независимые ${m('X<sub>i</sub>')} ~ 𝒩(0; 1)</p>${trace(xi,'f-b')}</div><div><p class="f-ttl">Автокорреляции</p>${acfp(xi,'f-b',0)}</div></div>`+
+  `<div class="cols"><div><p class="f-ttl">Цепь AR(1): ${m('X')}<sub>${m('i')}+1</sub> = 0,8${m('X<sub>i</sub>')} + ${m('ε<sub>i</sub>')}</p>${trace(xc,'f-a')}</div><div><p class="f-ttl">Автокорреляции</p>${acfp(xc,'f-a',rho)}</div></div>`+
+  `<p class="pn">Каждое значение в обеих строках имеет распределение 𝒩(0; 1). Красная горизонталь — среднее 200 значений. Столбики — выборочные автокорреляции по этим 200 значениям, пунктир — точные: 0 и 0,8<sup>${m('k')}</sup>.<br><b>Дисперсия среднего 200 значений по ${fk(R)} повторам:</b> у независимых ${f(vr(mi),4)} (точно 1/200 = ${f(1/n,4)}), у цепи ${f(vr(mc),4)} (точно ${f(ex/n,4)}).</p>`;
 }
 
+// ---- Рис. 3.2: covariance matrix of n = 8 values
+if(mode=='cov'){
+ const n=8,c=34,x0=34,y0=30,r=.8;
+ let s='';
+ for(let i=0;i<n;i++){s+=T(x0+i*c+c/2,y0-8,i+1,'f-sm f-num')+T(x0-8,y0+i*c+c/2+4,i+1,'f-sm f-num','end');
+  for(let j=0;j<n;j++){const k=Math.abs(i-j);s+=`<rect class="f-a f-obs" x="${x0+j*c}" y="${y0+i*c}" width="${c}" height="${c}" opacity="${(.08+.6*r**k).toFixed(2)}"/>`+T(x0+j*c+c/2,y0+i*c+c/2+5,`${M('γ')}<tspan dy="4" font-size="10">${k}</tspan>`,'')}}
+ s+=`<rect class="f-frame" x="${x0}" y="${y0}" width="${n*c}" height="${n*c}"/>`;
+ // outline diagonal k = 2 above the main one
+ const k2=2;let d='';for(let i=0;i+k2<n;i++)d+=`<rect class="f-b f-edge bold" x="${x0+(i+k2)*c+1}" y="${y0+i*c+1}" width="${c-2}" height="${c-2}"/>`;
+ s+=d+T(x0+n*c/2,y0+n*c+22,M('j')+' — номер второго значения, '+M('i')+' — первого','f-lb')+T(12,y0+n*c/2+4,M('i'),'f-lb')+T(x0+n*c+12,y0-8,M('j'),'f-lb');
+ root.innerHTML=fg(`<p class="f-ttl">Ковариации ${m('n')} = 8 значений цепи</p>`+svg(330,340,s),
+  `Клетка (${m('i')}, ${m('j')}) — ${m('γ')}<sub>|${m('i')}−${m('j')}|</sub> = Cov(${m('g')}(${m('X<sub>i</sub>')}), ${m('g')}(${m('X<sub>j</sub>')})). Чем темнее, тем больше; здесь ${m('γ<sub>k</sub>')} = 0,8<sup>${m('k')}</sup>, как у AR(1).<br>Дисперсия суммы — сумма всех 64 клеток.<br>На главной диагонали ${n} клеток ${m('γ')}<sub>0</sub>. <b>Обведена</b> диагональ ${m('k')} = 2 над главной: ${n-k2} клеток ${m('γ')}<sub>2</sub>; столько же под главной. Диагональ ${m('k')} содержит ${m('n')} − ${m('k')} клеток.`);
+}
+
+// ---- Рис. 4.1: batch means
 if(mode=='batch'){
- const n=2000,m=20,rho=.8,xs=ar(3,n,rho),B=batch(xs,m),b=B.b,K=12,a=acf(B.bm,K),band=1.96/Math.sqrt(m);
- const seg=B.bm.map((v,k)=>[k*b,v,(k+1)*b,v,'var(--warning)',2.2]);
- const sep=[...Array(m-1).keys()].map(k=>[(k+1)*b,-4,(k+1)*b,4,'var(--border)',.6]);
- $('fig').innerHTML=`<div><div class="ttl">Цепь, n = ${n}, и средние ${m} групп по b = ${b}</div>${chart({w:440,h:190,xmax:n,ymin:-4,ymax:4,seg:[...sep,...seg],series:[{p:xs.map((v,i)=>[i,v]),c:'color-mix(in srgb,var(--chart-1) 55%,transparent)',w:.7}],xt:[[0,'0'],[500,'500'],[1000,'1000'],[1500,'1500'],[2000,'2000']],yt:[[-3,'−3'],[0,'0'],[3,'3']],xl:'i'})}</div>`+
-  `<div><div class="ttl">Автокорреляции средних групп</div>${chart({w:240,h:190,xmin:-.5,xmax:K+.5,ymin:-.6,ymax:1,bars:[{p:a.map((v,k)=>[k,v]),c:'var(--warning)'}],hl:[{y:band,c:'var(--muted-foreground)'},{y:-band,c:'var(--muted-foreground)'}],xt:[[0,'0'],[4,'4'],[8,'8'],[12,'12']],yt:[[-.5,'−0,5'],[0,'0'],[.5,'0,5'],[1,'1']],xl:'k'})}</div>`;
+ const n=2000,mm=20,rho=.8,xs=ar(3,n,rho),B0=batch(xs,mm),b=B0.b,K=12,a=acf(B0.bm,K),band=1.96/Math.sqrt(mm);
  const out=a.slice(1).filter(v=>Math.abs(v)>band).length;
- $('side').innerHTML=`<span class="cw">Оранжевые отрезки</span> — средние групп μ̂<sub>b,k</sub>. Их разброс: (1/m)Σ(μ̂<sub>b,k</sub> − μ̂<sub>n</sub>)² = ${f(B.vb,4)} — оценка σ²/b. Отсюда <b>σ̂² = ${f(B.s2,2)}</b> (точное σ² = 9) и оценка дисперсии общего среднего σ̂²/n = ${f(B.s2/n,5)} (точная ≈ ${f(9/n,4)}); μ̂<sub>n</sub> = ${f(B.mu,3)}.<br>`+
-  `Справа — выборочные автокорреляции 20 средних групп и полоса белого шума ±1,96/√20 = ±${f(band,3)}: за полосу выходят ${out} из ${K} — значимой зависимости между группами не видно.`;
+ NUMS.batch={s2:B0.s2,vb:B0.vb,mu:B0.mu,band,out,acf:a};
+ const B=box({x0:30,y0:6,w:380,h:150,xmin:0,xmax:n,ymin:-4,ymax:4,xt:[0,500,1000,1500,2000].map(t=>[t,fk(t)]),yt:[[-3,'−3'],[0,'0'],[3,'3']],xl:M('i')});
+ let s=B.ax;for(let k=1;k<mm;k++)s+=L(B.X(k*b),B.Y(-4),B.X(k*b),B.Y(4),'f-frame');
+ s+=B.clip(poly(xs.map((v,i)=>[B.X(i),B.Y(v)]),'f-a f-edge thin')+B0.bm.map((v,k)=>L(B.X(k*b),B.Y(v),B.X((k+1)*b),B.Y(v),'f-b f-edge bold')).join(''));
+ const C=box({x0:34,y0:6,w:170,h:150,xmin:-.5,xmax:K+.5,ymin:-.6,ymax:1,xt:[0,4,8,12].map(t=>[t,t]),yt:[[-.5,'−0,5'],[0,'0'],[.5,'0,5'],[1,'1']],xl:M('k')}),bw=6;
+ let t=C.ax+L(C.X(-.5),C.Y(0),C.X(K+.5),C.Y(0),'f-frame')+L(C.X(-.5),C.Y(band),C.X(K+.5),C.Y(band),'f-guide')+L(C.X(-.5),C.Y(-band),C.X(K+.5),C.Y(-band),'f-guide');
+ t+=a.map((v,k)=>`<rect class="f-b f-obs" x="${(C.X(k)-bw/2).toFixed(1)}" y="${Math.min(C.Y(v),C.Y(0)).toFixed(1)}" width="${bw}" height="${Math.max(1,Math.abs(C.Y(0)-C.Y(v))).toFixed(1)}"/>`).join('');
+ root.innerHTML=`<div class="cols"><div><p class="f-ttl">Цепь, ${m('n')} = ${fk(n)}, и средние ${mm} групп по ${m('b')} = ${b}</p>${svg(420,196,s)}</div><div><p class="f-ttl">Автокорреляции средних групп</p>${svg(214,196,t)}</div></div>`+
+  `<p class="pn"><b>Охристые отрезки</b> — средние групп ${m('μ̂')}<sub>${m('b,k')}</sub>; их выборочная дисперсия ${f(B0.vb,4)} оценивает ${m('σ')}²/${m('b')}. Отсюда <b>${m('σ̂')}² = ${f(B0.s2,2)}</b> при точном 9.<br><b>Справа</b> — выборочные автокорреляции 20 средних групп на сдвигах 0…${K}; пунктир — полоса ±1,96/√20 = ±${f(band,3)}. За полосу выходят ${out} из ${K} автокорреляций на ненулевых сдвигах.</p>`;
 }
 
+// ---- Рис. 5.1: three proposal widths
 if(mode=='steps'){
  const Pi=t=>(t>0&&t<1)?t**4*(1-t)**8:0;
  function mh(seed,s,x0,n){const u=rng(seed),g=gauss(u);let x=x0,acc=0;const o=[];for(let i=0;i<n;i++){const y=x+s*g();if(u()<Math.min(1,Pi(y)/Pi(x))){x=y;acc++}o.push(x)}return {o,acc:acc/n}}
- const S=[.02,.3,3],N=100000,show=300,tv=45/2940;
- const runs=S.map(s=>{const r=mh(7,s,.35,N),B=batch(r.o,100),g0=vr(r.o);return {s,...r,ess:g0/B.s2,r1:acf(r.o.slice(0,20000),1)[1],m:mean(r.o)}});
- const verdict=[['✗','шаг мал'],['✓','шаг подходящий'],['✗','шаг велик']];
- $('fig').innerHTML=runs.map((r,j)=>`<div><div class="ttl"><span class="${j==1?'ok':'no'}">${verdict[j][0]}</span> s = ${f(r.s,2)}: ${verdict[j][1]}</div>${chart({w:215,h:150,xmax:show,ymin:0,ymax:1,L:30,series:[{p:r.o.slice(0,show).map((v,i)=>[i,v]),c:'var(--chart-1)',w:1}],xt:[[0,'0'],[150,'150'],[300,'300']],yt:[[0,'0'],[.5,'0,5'],[1,'1']],xl:'i',hl:[{y:5/14}]})}`+
-  `<div style="font-size:12px;line-height:1.5;color:var(--muted-foreground)">принято ${f(r.acc*100,0)}%<br>ρ₁ = ${f(r.r1,3)}<br>ESS на 1000 шагов: <b style="color:var(--foreground)">${f(r.ess*1000,0)}</b></div></div>`).join('');
- $('side').innerHTML=`Цепи Метрополиса для кнопки: Π(θ) = θ⁴(1 − θ)⁸, предложение y ~ 𝒩(x, s²), старт θ₀ = 0,35. На графиках первые ${show} шагов, <span class="cw">пунктир</span> — среднее цели 5/14. Доля принятых, ρ₁ и ESS для g(θ) = θ посчитаны по ${N.toLocaleString('ru')} шагам; σ² оценено методом групп (m = 100).<br>`+
-  `Средние θ по ${N.toLocaleString('ru')} шагам: ${runs.map(r=>f(r.m,4)).join('; ')} при точном 5/14 ≈ 0,3571.`;
+ const S=[.02,.3,3],N=100000,show=300;
+ const runs=S.map(s=>{const r=mh(7,s,.35,N),B=batch(r.o,100),g0=vr(r.o);return {s,acc:r.acc,o:r.o.slice(0,show),ess:g0/B.s2,r1:acf(r.o.slice(0,20000),1)[1],m:mean(r.o)}});
+ NUMS.steps=runs.map(r=>({s:r.s,acc:r.acc,r1:r.r1,ess1000:r.ess*1000,m:r.m}));
+ const verdict=[['bad','✗ шаг мал'],['ok','✓ шаг подходящий'],['bad','✗ шаг велик']];
+ const panel=r=>{const B=box({x0:28,y0:6,w:160,h:110,xmin:0,xmax:show,ymin:0,ymax:1,xt:[[0,'0'],[150,'150'],[300,'300']],yt:[[0,'0'],[.5,'0,5'],[1,'1']],xl:M('i')});
+  return svg(196,150,B.ax+L(B.X(0),B.Y(5/14),B.X(show),B.Y(5/14),'f-guide')+B.clip(poly(r.o.map((v,i)=>[B.X(i),B.Y(v)]),'f-a f-edge thin')))};
+ root.innerHTML=`<div class="cmp3">`+runs.map((r,j)=>`<div class="${verdict[j][0]}"><p class="f-ttl">${m('s')} = ${f(r.s,2)}</p>${panel(r)}<p class="f-v"><b>${verdict[j][1]}</b><br>принято ${f(r.acc*100,0)}%<br>${m('ρ')}<sub>1</sub> = ${f(r.r1,3)}<br>ESS на 1000 шагов: <b>${f(r.ess*1000,0)}</b></p></div>`).join('')+`</div>`+
+  `<p class="pn">Метрополис для кнопки: предложение ${m('y')} = ${m('x')} + ${m('s')}${m('ξ')}, ${m('ξ')} ~ 𝒩(0; 1), старт 0,35. На графиках первые ${show} значений; пунктир — среднее цели 5/14. Доля принятых, ${m('ρ')}<sub>1</sub> и ESS для ${m('g')}(${m('θ')}) = ${m('θ')} — по ${fk(N)} шагам.</p>`;
+}
+
+// ---- Рис. 6.2: Gibbs for the hemoglobin posterior
+if(mode=='hemo'){
+ const y=[120,127,116,125],n=4,yb=mean(y),SS=y.reduce((s,v)=>s+(v-yb)**2,0),N=20000;
+ const u=rng(17),g=gauss(u);let th=yb,s2=SS/(n-1);const TH=[],S2=[];
+ for(let i=0;i<N;i++){
+  th=yb+Math.sqrt(s2/n)*g();                                  // θ | σ², y ~ N(ȳ, σ²/n)
+  const v=(SS+n*(yb-th)**2)/n;let c2=0;for(let j=0;j<n;j++)c2+=g()**2; // χ²_n
+  s2=n*v/c2;                                                   // σ² | θ, y ~ Inv-χ²(n, v)
+  TH.push(th);S2.push(s2)}
+ const scale=Math.sqrt(SS/(n-1)/n),lg=x=>{let s=0;const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.1208650973866179e-2,-.5395239384953e-5];let t=x+5.5;t-=(x+.5)*Math.log(t);let ser=1.000000000190015;for(let j=0;j<6;j++)ser+=c[j]/(x+1+j);return -t+Math.log(2.5066282746310005*ser/x)};
+ const nu=n-1,tden=x=>{const z=(x-yb)/scale;return Math.exp(lg((nu+1)/2)-lg(nu/2))/Math.sqrt(Math.PI*nu)*(1+z*z/nu)**(-(nu+1)/2)/scale};
+ const srt=[...TH].sort((a,b)=>a-b),q=p=>srt[Math.floor(p*N)];
+ NUMS.hemo={mean:mean(TH),q025:q(.025),q975:q(.975),scale,tq:3.182446*scale,r1:acf(TH.slice(0,20000),1)[1],s2med:[...S2].sort((a,b)=>a-b)[N/2]};
+ const lo=100,hi=144,nb=44,h=new Array(nb).fill(0);for(const v of TH){const k=Math.floor((v-lo)/(hi-lo)*nb);if(k>=0&&k<nb)h[k]++}
+ const B=box({x0:36,y0:10,w:340,h:200,xmin:lo,xmax:hi,ymin:0,ymax:.18,xt:[104,112,120,128,136,144].map(t=>[t,t]),yt:[[0,'0'],[.05,'0,05'],[.1,'0,1'],[.15,'0,15']],xl:M('θ')+', г/л'}),bw=(B.X(hi)-B.X(lo))/nb;
+ let s=B.ax+h.map((c,k)=>{const d=c/N/((hi-lo)/nb);return `<rect class="f-a f-given" x="${(B.X(lo+k*(hi-lo)/nb)+.5).toFixed(1)}" y="${B.Y(d).toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${(B.Y(0)-B.Y(d)).toFixed(1)}"/>`}).join('');
+ s+=B.clip(poly(grid(lo,hi,.2).map(x=>[B.X(x),B.Y(tden(x))]),'f-a f-edge bold'));
+ for(const v of [yb-3.182446*scale,yb+3.182446*scale])s+=L(B.X(v),B.Y(0),B.X(v),B.Y(.16),'f-guide');
+ root.innerHTML=fg(`<p class="f-ttl">${fk(N)} проходов Гиббса: значения ${m('θ')}</p>`+svg(390,250,s),
+  `<b>Столбики</b> — гистограмма ${m('θ')}<sub>1</sub>, …, ${m('θ')}<sub>${fk(N)}</sub> из цепи Гиббса, старт ${m('θ')} = 122, ${m('σ')}² = 24,7.<br><b>Линия</b> — точное краевое апостериорное ${m('t')}<sub>3</sub>(122; ${f(scale,2)}).<br><b>Пунктир</b> — его 95-процентный интервал [${f(yb-3.182446*scale,1)}; ${f(yb+3.182446*scale,1)}]. По цепи: [${f(q(.025),1)}; ${f(q(.975),1)}], среднее ${f(mean(TH),2)}.`);
 }
 </script>
 <script>/*fit-width*/(function(){var d=document.documentElement;function f(){d.style.zoom="";var w=d.clientWidth,s=d.scrollWidth;if(s>w+1)d.style.zoom=Math.max(.5,w/s)}addEventListener("load",f);addEventListener("resize",f);addEventListener("click",function(){setTimeout(f,60)});setTimeout(f,200)})()</script>
