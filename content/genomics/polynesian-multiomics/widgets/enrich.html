@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 2.2: frequency in the cohort against frequency in gnomAD, both axes logarithmic. Points are the reported
+     frequencies (paper: Results and Discussion); for the alpha-globin signal the paper gives a range of gnomAD
+     frequencies for its lead variants, drawn as a segment. Diagonals mark ×1, ×10, ×100, ×1000. Static.
+     Roles and classes: kit/fig.css. -->
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<script>
+const V=[ // name, gnomAD AF (or [lo, hi]), cohort AF, ratio label, label placement [dx, dy, anchor]
+ ['ANGPTL8',1.051e-4,0.0512,'×487',[10,-8,'start']],['LRMDA',3.94e-5,0.044,'×1117',[0,22,'middle']],
+ ['альфа-глобин',[9.86e-5,1.32e-4],0.125,'×950–1270',[10,5,'start']],['WDR1',0.164,0.313,'×1,9',[-10,5,'end']]];
+const X=70,Y=18,S=330,LX=[-5,0],LY=[-3,0];   // log10 ranges: x 1e-5..1, y 1e-3..1
+const H=220,xs=v=>X+(Math.log10(v)-LX[0])/(LX[1]-LX[0])*S, ys=v=>Y+H-(Math.log10(v)-LY[0])/(LY[1]-LY[0])*H;
+let s='';
+const exp=e=>e==0?'1':`10<tspan dy="-6" font-size="10">${e}</tspan>`;
+for(let e=LX[0];e<=LX[1];e++)s+=`<path class="f-guide" d="M${xs(10**e)} ${Y}V${Y+H}" style="opacity:.3"/><text class="f-sm f-num" x="${xs(10**e)}" y="${Y+H+18}" text-anchor="middle">${exp(e)}</text>`;
+for(let e=LY[0];e<=LY[1];e++)s+=`<path class="f-guide" d="M${X} ${ys(10**e)}H${X+S}" style="opacity:.3"/><text class="f-sm f-num" x="${X-6}" y="${ys(10**e)+4}" text-anchor="end">${exp(e)}</text>`;
+// diagonals: cohort = m × gnomAD
+[1,10,100,1000].forEach(m=>{const x0=Math.max(LX[0],LY[0]-Math.log10(m)),x1=Math.min(LX[1],LY[1]-Math.log10(m));
+ s+=`<path class="f-guide" d="M${xs(10**x0)} ${ys(10**x0*m)}L${xs(10**x1)} ${ys(10**x1*m)}"/>`;
+ s+=`<text class="f-sm" x="${xs(10**x1)-4}" y="${ys(10**x1*m)-4}" text-anchor="${m==1?'end':'middle'}">×${m}</text>`});
+s+=`<path class="f-axis" d="M${X} ${Y}V${Y+H}H${X+S}"/>`;
+s+=`<text class="f-lb" x="${X+S/2}" y="${Y+H+38}" text-anchor="middle">частота в gnomAD</text>`;
+s+=`<text class="f-lb" transform="translate(${X-46} ${Y+H/2}) rotate(-90)" text-anchor="middle">частота в когорте</text>`;
+V.forEach(([n,g,c,t,[dx,dy,an]])=>{const lo=Array.isArray(g)?g[0]:g,hi=Array.isArray(g)?g[1]:g,y=ys(c);
+ if(lo!=hi)s+=`<path class="f-hi f-edge" d="M${xs(lo)} ${y}H${xs(hi)}" style="stroke-width:10;stroke-linecap:round"/>`;
+ else s+=`<circle class="f-hi f-obs" cx="${xs(lo)}" cy="${y}" r="6"/>`;
+ s+=`<text class="f-lb" x="${(an=='end'?xs(lo):an=='middle'?xs(lo):xs(hi))+dx}" y="${y+dy}" text-anchor="${an}">${n} <tspan font-weight="600">${t}</tspan></text>`});
+const WD=X+S+24,HT=Y+H+46;
+document.getElementById('fig').innerHTML=`<svg class="f" width="${WD}" height="${HT}" viewBox="0 0 ${WD} ${HT}">${s}</svg>`;
+document.getElementById('side').innerHTML=`Обе шкалы логарифмические: равные расстояния — равные <b>отношения</b> частот. Точка на диагонали «×100» встречается в когорте в 100 раз чаще, чем в gnomAD.<br><br>Три варианта лежат почти на три порядка выше диагонали «×1»; WDR1 — частый вариант, его частота различается в 1,9 раза.`;
+</script>

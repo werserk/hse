@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 2.1: local ancestry and masking. 16 copies (8 people × 2) over one stretch of a chromosome, painted by the
+     ancestry of each segment; one variant position. Step 1: frequency over all copies; step 2: copies whose segment at
+     the position is not Polynesian are masked, frequency over Polynesian segments only. Every number is computed from
+     the data. Stepper engine after the skill's assets/stepper.html; roles and classes: kit/fig.css. -->
+<style>
+.m{transition:opacity .6s}
+.m.off{opacity:.15}
+</style>
+<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div>
+<div class="f-g"><div id="fig"></div><div id="steps"></div></div>
+<script>
+// each copy: segments [end, ancestry] over 0..100 (P = Polynesian, E = European, A = East Asian); a = allele at POS
+const POS=58,ANC={P:['f-a','полинезийский'],E:['f-b','европейский'],A:['f-c','восточноазиатский']};
+const C=[
+ {s:[[100,'P']],a:1},{s:[[40,'E'],[100,'P']],a:0},
+ {s:[[70,'E'],[100,'P']],a:0},{s:[[100,'P']],a:0},
+ {s:[[30,'P'],[100,'A']],a:0},{s:[[100,'P']],a:1},
+ {s:[[50,'P'],[85,'E'],[100,'P']],a:0},{s:[[100,'E']],a:0},
+ {s:[[100,'P']],a:0},{s:[[20,'A'],[100,'P']],a:1},
+ {s:[[45,'A'],[100,'E']],a:0},{s:[[100,'P']],a:0},
+ {s:[[100,'P']],a:0},{s:[[60,'P'],[100,'E']],a:0},
+ {s:[[35,'E'],[100,'P']],a:0},{s:[[100,'A']],a:0}];
+const at=c=>c.s.find(([e])=>POS<e)[1];
+const n=C.length,alt=C.filter(c=>c.a).length,pol=C.filter(c=>at(c)=='P'),altP=pol.filter(c=>c.a).length;
+const fr=(a,b)=>`${a}/${b} = ${String(+(a/b).toFixed(2)).replace('.',',')}`;
+const X=70,W=400,H=13,G=5,Y=24,xs=v=>X+v/100*W;
+let s=`<text class="f-lb" x="${xs(POS)}" y="${Y-10}" text-anchor="middle">вариант</text>`;
+C.forEach((c,i)=>{const y=Y+i*(H+G),p=at(c)=='P';let x0=0;
+ if(i%2==0)s+=`<text class="f-sm" x="${X-10}" y="${y+H+2}" text-anchor="end">человек ${i/2+1}</text>`;
+ s+=`<g class="m${p?'':' mk'}">`;
+ c.s.forEach(([e,a])=>{s+=`<rect class="${ANC[a][0]} f-given" x="${xs(x0)}" y="${y}" width="${xs(e)-xs(x0)}" height="${H}"/>`;x0=e});
+ s+=`<circle class="f-ink ${c.a?'f-obs':'f-given'}" cx="${xs(POS)}" cy="${y+H/2}" r="${c.a?6:4}"/></g>`});
+s+=`<path class="f-guide" d="M${xs(POS)} ${Y-4}V${Y+n*(H+G)}"/>`;
+const HT=Y+n*(H+G)+8,WD=X+W+8;
+const leg=Object.values(ANC).map(([c,t])=>`<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px"><svg class="f" width="14" height="12"><rect class="${c} f-given" width="14" height="12"/></svg>${t}</span>`).join('');
+const ST=[
+ {t:'Все копии',d:`Цвет — происхождение участка, точка — аллель в позиции варианта (тёмная — альтернативная). Частота по всем копиям: <b>${fr(alt,n)}</b>.`},
+ {t:'Маска: только полинезийские участки',d:`Копии, у которых участок в позиции варианта не полинезийский, закрыты маской. Осталось ${pol.length} копий, альтернативная аллель у ${altP}: частота у полинезийского происхождения <b>${fr(altP,pol.length)}</b>.`}];
+const $=id=>document.getElementById(id);
+$('fig').innerHTML=`<svg class="f" width="${WD}" height="${HT}" viewBox="0 0 ${WD} ${HT}">${s}</svg><div class="f-sm" style="margin:6px 0 0 ${X}px;font-size:12px">${leg}</div>`;
+let k=0;window.stepperBusy=false;
+function draw(){document.querySelectorAll('.mk').forEach(e=>e.classList.toggle('off',k==1));
+ $('steps').innerHTML=ST.map((t,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${t.t}</span><span class="d">${t.d}</span></span></div>`).join('');
+ $('prev').disabled=k==0;$('next').disabled=k==ST.length-1;$('cnt').textContent=`шаг ${k+1} из ${ST.length}`}
+function go(i){i=Math.max(0,Math.min(ST.length-1,i));const f=i!=k;k=i;draw();if(f){window.stepperBusy=true;setTimeout(()=>window.stepperBusy=false,700)}}
+$('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+let hmax=0;for(k=0;k<ST.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+k=0;$('steps').style.minHeight=hmax+'px';draw();
+</script>

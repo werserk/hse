@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 3.2: power of a GWAS test against allele frequency, N = 1013, threshold 5e-8, effect fixed at the ANGPTL8
+     estimate (0.55 SD per allele, derived in the text from the reported p and beta). Power = Φ(√λ − z) + Φ(−√λ − z),
+     λ = N·2f(1−f)·β². Slider over log10 f. Roles and classes: kit/fig.css. -->
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<div class="f-sl">Частота аллели f <span class="trk" style="--n:37"><input id="f" type="range" min="0" max="37" step="1" value="20"><span class="ticks"><span style="--i:0">10⁻⁴</span><span style="--i:10">10⁻³</span><span style="--i:20">0,01</span><span style="--i:30">0,1</span></span></span><b class="val" id="fv"></b></div>
+<script>
+const N=1013,B=0.55,ZA=5.451,ZB=0.8416,FC=0.0512,FG=1.051e-4;
+function erfc(x){const z=Math.abs(x),t=1/(1+0.5*z),r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?r:2-r}
+const Phi=x=>0.5*erfc(-x/Math.SQRT2);
+const pw=f=>{const s=Math.sqrt(N*2*f*(1-f)*B*B);return Phi(s-ZA)+Phi(-s-ZA)};
+const need=f=>(ZA+ZB)**2/(2*f*(1-f)*B*B);
+const X=48,Y=20,W=330,H=170,L0=-4,L1=Math.log10(0.5);
+const xs=f=>X+(Math.log10(f)-L0)/(L1-L0)*W, ys=p=>Y+H-p*H;
+const ru=(x,d)=>String(+x.toFixed(d)).replace('.',',');
+const big=x=>Math.round(x).toLocaleString('ru-RU');
+let base='';
+for(let e=-4;e<=-1;e++)base+=`<path class="f-guide" d="M${xs(10**e)} ${Y}V${Y+H}" style="opacity:.3"/><text class="f-sm f-num" x="${xs(10**e)}" y="${Y+H+16}" text-anchor="middle">${e==-1?'0,1':e==-2?'0,01':'10<tspan dy="-5" font-size="9">'+e+'</tspan>'}</text>`;
+[0,0.5,1].forEach(p=>base+=`<path class="f-guide" d="M${X} ${ys(p)}H${X+W}" style="opacity:.3"/><text class="f-sm f-num" x="${X-6}" y="${ys(p)+4}" text-anchor="end">${ru(p,1)}</text>`);
+let d='';for(let i=0;i<=200;i++){const f=10**(L0+(L1-L0)*i/200);d+=(i?'L':'M')+xs(f).toFixed(1)+' '+ys(pw(f)).toFixed(1)}
+base+=`<path class="f-a f-edge" d="${d}" style="stroke-width:2.5"/><path class="f-axis" d="M${X} ${Y}V${Y+H}H${X+W}"/>`;
+base+=`<text class="f-lb" x="${X+W/2}" y="${Y+H+34}" text-anchor="middle">частота аллели f (логарифмическая шкала)</text><text class="f-lb" x="${X+8}" y="${Y+4}">мощность</text>`;
+base+=`<circle class="f-ink f-given" cx="${xs(FG)}" cy="${ys(pw(FG))}" r="5"/><text class="f-sm" x="${xs(FG)+8}" y="${ys(pw(FG))-8}">gnomAD</text>`;
+base+=`<circle class="f-hi f-obs" cx="${xs(FC)}" cy="${ys(pw(FC))}" r="6"/><text class="f-sm" x="${xs(FC)-8}" y="${ys(pw(FC))-10}" text-anchor="end">когорта</text>`;
+const $=id=>document.getElementById(id);
+function draw(){const f=10**(L0+0.1*+$('f').value),p=pw(f);
+ $('fig').innerHTML=`<svg class="f" width="${X+W+12}" height="${Y+H+42}" viewBox="0 0 ${X+W+12} ${Y+H+42}">${base}<path class="f-guide" d="M${xs(f)} ${Y}V${Y+H}"/><circle class="f-ink f-obs" cx="${xs(f)}" cy="${ys(p)}" r="5"/></svg>`;
+ $('fv').textContent=f<0.01?ru(f*1e4,1)+'·10⁻⁴':ru(f,3);
+ $('side').innerHTML=`N = 1013, β = 0,55 SD на копию, порог p < 5·10⁻⁸.<br><br>При f = ${$('fv').textContent}:<br>мощность <b>${p<0.001?'< 0,001':p<0.1?ru(p,3):ru(p,2)}</b>;<br>для мощности 0,8 нужно <b>${big(need(f))}</b> человек.`}
+$('f').oninput=draw;draw();
+</script>

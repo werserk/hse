@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 4.2: the covariate trap. 500 simulated people; a variant (frequency 0.1) lowers a latent lipid factor L;
+     30 lipid metabolites follow L, 20 other metabolites are noise. PC1 of the 50 metabolites tracks L. Each metabolite
+     is regressed on genotype, once with PC1 as a covariate and once without; dots are β̂ with 95% intervals, filled when
+     p < 0.05/50. Every number is computed in the page. Roles and classes: kit/fig.css. -->
+<div class="f-cmp" style="--w:300px"><div class="bad"><div class="f-ttl">PC1 метаболома в ковариатах</div><div id="a"></div><p class="f-v" id="va"></p></div>
+<div class="ok"><div class="f-ttl">без PC1</div><div id="b"></div><p class="f-v" id="vb"></p></div></div>
+<script>
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=rng(11),nr=()=>{const u=R()||1e-9,v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const N=500,F=0.1,NL=30,NO=20,BG=-0.8,LOAD=0.7;
+const g=[],L=[],Mx=[];for(let i=0;i<N;i++){const k=(R()<F)+(R()<F);g.push(k);L.push(BG*k+nr())}
+for(let j=0;j<NL+NO;j++){Mx.push(L.map(l=>j<NL?LOAD*l+Math.sqrt(1-LOAD**2)*nr():nr()))}
+// standardize
+Mx.forEach(m=>{const mu=m.reduce((a,c)=>a+c)/N,sd=Math.sqrt(m.reduce((a,c)=>a+(c-mu)**2,0)/N);m.forEach((v,i)=>m[i]=(v-mu)/sd)});
+// PC1 by power iteration on people-space: score = M^T w
+let w=Mx.map(()=>1);for(let it=0;it<100;it++){const sc=Array(N).fill(0);Mx.forEach((m,j)=>m.forEach((v,i)=>sc[i]+=w[j]*v));
+ w=Mx.map(m=>m.reduce((a,v,i)=>a+v*sc[i],0));const nm=Math.hypot(...w);w=w.map(x=>x/nm)}
+const pc=Array(N).fill(0);Mx.forEach((m,j)=>m.forEach((v,i)=>pc[i]+=w[j]*v));
+function ols(y,X){// X: array of columns incl. intercept; returns beta[1], se[1] via normal equations
+ const k=X.length,A=X.map(a=>X.map(b=>a.reduce((s,v,i)=>s+v*b[i],0))),b=X.map(a=>a.reduce((s,v,i)=>s+v*y[i],0));
+ // invert A (k<=3)
+ const inv=m=>{const n=m.length,a=m.map((r,i)=>[...r,...r.map((_,j)=>+(i==j))]);for(let i=0;i<n;i++){let p=a[i][i];for(let j=0;j<2*n;j++)a[i][j]/=p;for(let r=0;r<n;r++)if(r!=i){const f=a[r][i];for(let j=0;j<2*n;j++)a[r][j]-=f*a[i][j]}}return a.map(r=>r.slice(n))};
+ const Ai=inv(A),be=Ai.map(r=>r.reduce((s,v,i)=>s+v*b[i],0));let rss=0;y.forEach((v,i)=>{let f=0;X.forEach((c,j)=>f+=be[j]*c[i]);rss+=(v-f)**2});
+ return [be[1],Math.sqrt(rss/(N-k)*Ai[1][1])]}
+const one=Array(N).fill(1);
+function erfc(x){const z=Math.abs(x),t=1/(1+0.5*z),r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?r:2-r}
+const res=[[one,g,pc],[one,g]].map(X=>Mx.map(m=>{const [b,se]=ols(m,X);return [b,se,erfc(Math.abs(b/se)/Math.SQRT2)]}));
+const thr=0.05/(NL+NO),X0=34,Y0=10,PW=260,PH=150,YR=[-0.8,0.4];
+const ys=v=>Y0+(YR[1]-v)/(YR[1]-YR[0])*PH,xs=j=>X0+8+j*(PW-16)/(NL+NO-1);
+const ru=x=>String(+x.toFixed(1)).replace('.',',').replace('-','−');
+res.forEach((r,k)=>{let s='';
+ [-0.8,-0.4,0,0.4].forEach(v=>s+=`<path class="f-guide" d="M${X0} ${ys(v)}H${X0+PW}" style="opacity:${v?0.3:1}"/><text class="f-sm f-num" x="${X0-5}" y="${ys(v)+4}" text-anchor="end">${ru(v)}</text>`);
+ r.forEach(([b,se,p],j)=>{const c=j<NL?'f-a':'f-ink',sig=p<thr;
+  s+=`<path class="${c} f-edge" d="M${xs(j)} ${ys(b-1.96*se)}V${ys(b+1.96*se)}" style="opacity:.5"/><circle class="${c} ${sig?'f-obs':'f-given'}" cx="${xs(j)}" cy="${ys(b)}" r="3.2"/>`});
+ s+=`<text class="f-sm" x="${xs(NL/2)}" y="${Y0+PH+16}" text-anchor="middle">30 липидов</text><text class="f-sm" x="${xs(NL+NO/2)}" y="${Y0+PH+16}" text-anchor="middle">20 других</text>`;
+ s+=`<text class="f-sm" x="${X0}" y="${Y0+4}" dx="4">β̂ на копию</text>`;
+ document.getElementById(k?'b':'a').innerHTML=`<svg class="f" width="${X0+PW+4}" height="${Y0+PH+22}" viewBox="0 0 ${X0+PW+4} ${Y0+PH+22}">${s}</svg>`;
+ const nl=r.slice(0,NL).filter(x=>x[2]<thr).length,no=r.slice(NL).filter(x=>x[2]<thr).length;
+ document.getElementById(k?'vb':'va').innerHTML=k?`<b>✓ значимы ${nl} из 30 липидов</b><br>и ${no} из 20 других`:`<b>✗ значимых: ${nl+no}</b><br>PC1 вобрал сигнал варианта`});
+</script>

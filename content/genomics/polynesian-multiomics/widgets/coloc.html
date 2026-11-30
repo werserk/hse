@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 5.1: colocalization of two signals in one locus. 41 variants; linkage between variants i and j is
+     r = 0.85^|i−j|; each trait has one causal variant and its expected Z at variant i is Z·r(i, causal) (no noise).
+     Wakefield ABF with prior SD W = 0.15, MAF 0.3, N = 1013 (trait) and 249 (expression); coloc priors p1 = p2 = 1e-4,
+     p12 = 1e-5. Sliders: distance between the causal variants and the strength of the trait signal. Roles: kit/fig.css. -->
+<div id="fig"></div><div id="side" style="font-size:14px;margin:2px 0 0 40px"></div>
+<div class="f-sl">Расстояние между причинными вариантами <span class="trk" style="--n:8"><input id="d" type="range" min="0" max="8" step="1" value="0"><span class="ticks"><span style="--i:0">0</span><span style="--i:4">4</span><span style="--i:8">8</span></span></span><b class="val" id="dv"></b></div>
+<div class="f-sl">Сила сигнала признака Z <span class="trk" style="--n:6"><input id="z" type="range" min="2" max="8" step="1" value="7"><span class="ticks"><span style="--i:0">2</span><span style="--i:3">5</span><span style="--i:6">8</span></span></span><b class="val" id="zv"></b></div>
+<script>
+const M=41,C=20,RHO=0.85,Z2=9,N1=1013,N2=249,F=0.3,W=0.15**2,P1=1e-4,P2=1e-4,P12=1e-5;
+const labf=(z,N)=>{const V=1/(N*2*F*(1-F)),r=W/(W+V);return 0.5*Math.log(1-r)+z*z*r/2};
+const lse=a=>{const m=Math.max(...a);return m+Math.log(a.reduce((s,x)=>s+Math.exp(x-m),0))};
+function pp(z1,z2){const l1=z1.map(z=>labf(z,N1)),l2=z2.map(z=>labf(z,N2)),s1=lse(l1),s2=lse(l2),s12=lse(l1.map((x,i)=>x+l2[i]));
+ const h3=s1+s2+Math.log1p(-Math.min(Math.exp(s12-s1-s2),1-1e-12));
+ const H=[0,Math.log(P1)+s1,Math.log(P2)+s2,Math.log(P1*P2)+h3,Math.log(P12)+s12],T=lse(H);return H.map(h=>Math.exp(h-T))}
+const ru=(x,d)=>String(+x.toFixed(d)).replace('.',',');
+const X=40,Y=12,W0=300,PH=74,GAP=34,xs=i=>X+6+i*(W0-12)/(M-1);
+const BX=X+W0+40,BW=130,BH=20;
+const LBL=['H0 нет сигналов','H1 только признак','H2 только экспрессия','H3 два варианта','H4 один вариант'];
+const $=id=>document.getElementById(id);
+function prof(z,y0,cls,ttl,c){let s=`<text class="f-lb" x="${X}" y="${y0-2}">${ttl}</text><path class="f-axis" d="M${X} ${y0+PH}H${X+W0}"/>`;
+ z.forEach((v,i)=>{const h=v/9*(PH-8);s+=`<path class="${cls} f-edge" d="M${xs(i)} ${y0+PH}v${-h}" style="stroke-width:3"/>`});
+ s+=`<path class="f-hi f-obs" d="M${xs(c)} ${y0+PH+4}l-5 8h10z"/>`;return s}
+function draw(){const d=+$('d').value,Z1=+$('z').value,z1=[],z2=[];
+ for(let i=0;i<M;i++){z1.push(Z1*RHO**Math.abs(i-C));z2.push(Z2*RHO**Math.abs(i-C-d))}
+ const P=pp(z1,z2);
+ let s=prof(z1,Y+14,'f-a','|Z| признака (подагра)',C)+prof(z2,Y+14+PH+GAP,'f-c','|Z| экспрессии гена',C+d);
+ s+=`<text class="f-sm" x="${X+W0/2}" y="${Y+14+2*PH+GAP+28}" text-anchor="middle">варианты локуса; ▲ — причинный вариант</text>`;
+ s+=`<text class="f-lb" x="${BX}" y="${Y+12}">апостериорные вероятности</text>`;
+ const by=i=>Y+30+i*(BH+12);
+ [0.5,0.8].forEach(t=>s+=`<path class="f-guide" d="M${BX+t*BW} ${by(0)-4}V${by(4)+BH+4}"/><text class="f-sm f-num" x="${BX+t*BW}" y="${by(4)+BH+18}" text-anchor="middle">${ru(t,1)}</text>`);
+ P.forEach((p,i)=>{s+=`<rect class="f-ink f-given" x="${BX}" y="${by(i)}" width="${BW}" height="${BH}" style="opacity:.25"/><rect class="${i==4?'f-hi':'f-ink'} f-obs" x="${BX}" y="${by(i)}" width="${Math.max(1,p*BW)}" height="${BH}"/>`;
+  s+=`<text class="f-sm" x="${BX+BW+8}" y="${by(i)+14}">${LBL[i]} <tspan class="f-num" font-weight="600">${ru(p,2)}</tspan></text>`});
+ const WD=BX+BW+170,HT=Y+14+2*PH+GAP+36;
+ $('fig').innerHTML=`<svg class="f" width="${WD}" height="${HT}" viewBox="0 0 ${WD} ${HT}">${s}</svg>`;
+ $('dv').textContent=d;$('zv').textContent=Z1;
+ const v=P[4]>0.8?'<b>колокализация</b> (строгий порог)':P[4]>0.5&&P[4]/(P[3]+P[4])>0.8?'<b>колокализация</b> (мягкий порог)':'колокализации нет';
+ $('side').innerHTML=`PP4 = <b>${ru(P[4],2)}</b>, PP4/(PP3+PP4) = ${ru(P[4]/(P[3]+P[4]),2)}: ${v}.`}
+$('d').oninput=draw;$('z').oninput=draw;draw();
+</script>
