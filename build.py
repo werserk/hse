@@ -851,7 +851,8 @@ def build_entry(cfg, c, e, dest, style, pdf):
             case_page(e, c, "notes", f'<article class="nt-body">{body}</article>{strip}', style, None, "../", side=side, css=css + cp_css,
                       js=f"<script>{read(KIT / 'notes.js')}</script>{cp_js}"), encoding="utf-8")
     if p["cs"]:  # the cheat sheet: cards of the konspekt's definitions and formulas; its own page, printed as a dense A4 sheet
-        body, ctoc = konspekt(d, style, p["cs"], up="../")
+        up_other = lambda t: re.sub(r'(\]\(|\s(?:src|href|poster)=")\.\./', r'\1../../', t)  # links to other cases: up= leaves "../" as is
+        body, ctoc = konspekt(d, style, p["cs"], up="../", fix=up_other)
         side = ('<nav class="nt-toc"><ol>' + "".join(f'<li class="l{l}"><a href="#{i}">{t}</a></li>' for l, i, t in ctoc) + "</ol></nav>") if len(ctoc) > 1 else ""
         css = "\n" + read(KIT / "notes.css") + "\n" + read(KIT / "cheatsheet.css") + (katex_css(cfg) if 'class="katex"' in body else "")
         (dest / "cheatsheet").mkdir(exist_ok=True)

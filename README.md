@@ -118,7 +118,7 @@ The page `notes/index.html` is one self-contained file (also the offline copy, d
 
 `cheatsheet.md` (optional, next to `notes.md`) is a lookup sheet of the konspekt: each definition, statement, distribution formula
 and trap as a short card, without proofs. Markdown and formulas as in the konspekt; links are written for the case folder
-(`notes/#def-cdf` goes to the block in the konspekt). Cards sit in a grid under `##` sections (the contents):
+(`notes/#def-cdf` goes to the block in the konspekt, `../ticket-cards/#q-1-1` to another case). Cards sit in a grid under `##` sections (the contents):
 
 ```html
 <div class="cl-grid" markdown>
