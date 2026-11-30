@@ -87,7 +87,7 @@ $\tilde y\mid\boldsymbol y\sim\mathcal N(M,\ \sigma^2+U^2)$; $y_1,\dots,y_n$ п�
 <div class="cl-c thm" markdown>
 [утв. 2.5](notes/#thm-flat-limit) **Два предела к неинформативному**
 
-апостериорное $\to\mathcal N(\bar y,\sigma^2/n)$
+апостериорное приближается к $\mathcal N(\bar y,\sigma^2/n)$
 
 в теореме 2.3: при $\tau\to\infty$ и фиксированном $n$ имеем $U^2\to\sigma^2/n$, $M\to\bar y$; при $n\to\infty$ и фиксированном $\tau$ имеем $M-\bar y\to0$, $U^2n/\sigma^2\to1$ (вес априорного $\frac{1/\tau^2}{n/\sigma^2+1/\tau^2}\to0$)
 </div>
@@ -225,7 +225,7 @@ $\theta\mid\boldsymbol y\sim t_{n-1}\Big(\bar y,\ \dfrac s{\sqrt n}\Big)$, $\ \d
 
 $\dfrac{\bar y-\theta}{s/\sqrt n}\,\Big|\,\theta,\sigma^2\sim t_{n-1}$ (классическая статистика)
 
-там случайна выборка, $\theta$ и $\sigma^2$ — числа; байесовский 95-процентный интервал численно равен $\bar y\pm t_{n-1;\,0{,}975}\,s/\sqrt n$, смысл разный
+в теореме 5.4 случайно $\theta$, здесь $\theta$ и $\sigma^2$ — числа и случайна выборка; байесовский 95-процентный интервал численно равен $\bar y\pm t_{n-1;\,0{,}975}\,s/\sqrt n$, смысл разный
 </div>
 
 <div class="cl-c thm" markdown>
@@ -282,6 +282,16 @@ $\boldsymbol\alpha$, $\gamma$ — гиперпараметры: $\boldsymbol\alp
 нормальное: $\dfrac1{\tau^2}=\dfrac{\gamma n}{\sigma^2}$, $\ \dfrac\mu{\tau^2}=\alpha$; кнопка: априорное $\text{Beta}(\alpha,\gamma-\alpha)$, апостериорное $\text{Beta}(\alpha+n_h,\ \gamma-\alpha+n_t)$
 
 нормальное среднее ($\psi$ на весь набор из $n$ показаний) — это [теорема 2.3](notes/#thm-nn-n); кнопка ($\psi$ на один бросок) — [теорема 4.1 главы 6](../bayesian-inference/#thm-beta-post)
+</div>
+
+<div class="cl-c rem" markdown>
+[табл. 6.1](notes/#6-экспоненциальное-семейство-откуда-сопряжённые-пары) **Сопряжённые пары**
+
+правдоподобие: достаточная статистика → сопряжённое априорное
+
+биномиальное: $n_h$ → бета; мультиномиальное: счётчики исходов → Дирихле; пуассоновское: сумма счётчиков → гамма
+
+нормальное, известная $\sigma^2$: $\sum_iy_i/\sigma^2$ → нормальное ([теор. 2.3](notes/#thm-nn-n)); нормальное, известное $\theta$: $\sum_i(y_i-\theta)^2$ → $\text{Inv-}\chi^2$, $\eta=-\frac1{2\sigma^2}$ ([теор. 3.5](notes/#thm-var-post))
 </div>
 
 </div>
