@@ -24,7 +24,7 @@ function prof(z,y0,cls,ttl,c){let s=`<text class="f-lb" x="${X}" y="${y0-2}">${t
 function draw(){const d=+$('d').value,Z1=+$('z').value,z1=[],z2=[];
  for(let i=0;i<M;i++){z1.push(Z1*RHO**Math.abs(i-C));z2.push(Z2*RHO**Math.abs(i-C-d))}
  const P=pp(z1,z2);
- let s=prof(z1,Y+14,'f-a','|Z| признака (подагра)',C)+prof(z2,Y+14+PH+GAP,'f-c','|Z| экспрессии гена',C+d);
+ let s=prof(z1,Y+14,'f-a','|Z| признака',C)+prof(z2,Y+14+PH+GAP,'f-c','|Z| экспрессии гена',C+d);
  s+=`<text class="f-sm" x="${X+W0/2}" y="${Y+14+2*PH+GAP+28}" text-anchor="middle">варианты локуса; ▲ — причинный вариант</text>`;
  s+=`<text class="f-lb" x="${BX}" y="${Y+12}">апостериорные вероятности</text>`;
  const by=i=>Y+30+i*(BH+12);

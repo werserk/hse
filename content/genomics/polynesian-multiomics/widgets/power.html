@@ -25,7 +25,7 @@ base+=`<circle class="f-hi f-obs" cx="${xs(FC)}" cy="${ys(pw(FC))}" r="6"/><text
 const $=id=>document.getElementById(id);
 function draw(){const f=10**(L0+0.1*+$('f').value),p=pw(f);
  $('fig').innerHTML=`<svg class="f" width="${X+W+12}" height="${Y+H+42}" viewBox="0 0 ${X+W+12} ${Y+H+42}">${base}<path class="f-guide" d="M${xs(f)} ${Y}V${Y+H}"/><circle class="f-ink f-obs" cx="${xs(f)}" cy="${ys(p)}" r="5"/></svg>`;
- $('fv').textContent=f<0.01?ru(f*1e4,1)+'·10⁻⁴':ru(f,3);
+ $('fv').textContent=f<0.001?ru(f*1e4,1)+'·10⁻⁴':ru(f,3);
  $('side').innerHTML=`N = 1013, β = 0,55 SD на копию, порог p < 5·10⁻⁸.<br><br>При f = ${$('fv').textContent}:<br>мощность <b>${p<0.001?'< 0,001':p<0.1?ru(p,3):ru(p,2)}</b>;<br>для мощности 0,8 нужно <b>${big(need(f))}</b> человек.`}
 $('f').oninput=draw;draw();
 </script>
