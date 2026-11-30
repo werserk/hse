@@ -1,0 +1,215 @@
+<!-- Static figures of "Модели замен" (style «Роли», kit/fig.css). Mode from the iframe's data-mode:
+     pair    — Fig 1.1: two species, their ancestor and the 12-site alignment
+     path    — Fig 1.2: one site's letter as a step function of time (fixed jump data)
+     graph   — Fig 1.3: rate graph of the running example (HKY, kappa = 4, pi = .3 .2 .2 .3)
+     curves  — Fig 1.4: P_{A,j}(t) of the running example, from exp(Qt)
+     flows   — Fig 2.1: flows pi_i mu_ij on the rate graph, in/out balance per letter
+     period  — Fig 2.2: flip-flop chain with steps vs two-state process with rate 1
+     balance — Fig 3.1: flow matrices, running example (symmetric) vs a 4-cycle (not)
+     jc      — Fig 4.1: Jukes–Cantor P_ii(t), P_ij(t) against mu*t
+     unfold  — Fig 5.1: two branches of length t = one path of length 2t
+     hits    — Fig 5.2: repeated, back and parallel substitutions
+     sat     — Fig 5.3: saturation curve E[h](d) with h = d and asymptote 3/4
+     Every number is computed here from the model parameters. -->
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0}
+.w{font-family:var(--font-sans);color:var(--foreground)}
+.mono{font-family:var(--font-mono)!important}
+table.m{border-collapse:separate;border-spacing:3px;font:12px var(--font-mono)}
+table.m td,table.m th{width:46px;height:26px;text-align:center;border-radius:4px;font-weight:400}
+table.m th{color:var(--muted-foreground)}
+table.m td{background:color-mix(in srgb,var(--muted-foreground) 12%,transparent)}
+table.m td.dg{background:none;color:var(--subtle-foreground)}
+table.m td.pr{outline:2px solid var(--c);outline-offset:-2px}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,170px));gap:24px}
+.cap{font-size:13px;line-height:1.45;color:var(--muted-foreground);margin-top:4px}
+.cap b{color:var(--foreground)}
+table.s{border-collapse:collapse;font-size:13px;margin:4px 0 8px}
+table.s td,table.s th{padding:1px 12px 1px 0;text-align:left;font-weight:400}
+table.s th{color:var(--subtle-foreground);font-size:12px}
+table.s td{color:var(--foreground);font-variant-numeric:tabular-nums}
+.f-side p{margin:0 0 8px}
+@media(max-width:560px){.f-g{grid-template-columns:1fr}.f-side{border-left:0;border-top:2px solid var(--border);padding:8px 0 0;margin-top:10px}.tri{grid-template-columns:1fr}}
+</style>
+<div class="w" id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'pair';
+const root=document.getElementById('root');
+const f=(x,d=3)=>{const v=+(+x).toFixed(d);return (Object.is(v,-0)?0:v).toString().replace('-','−').replace('.',',')};
+const S='AGCT';
+const fx=(x,d=3)=>(+x).toFixed(d).replace('-','−').replace('.',',');
+// ---------- model of the running example
+const pi=[.3,.2,.2,.3];
+const R=[...Array(4)].map((_,i)=>[...Array(4)].map((_,j)=>i==j?0:((i<2)==(j<2)?4:1)));
+const Q=R.map((r,i)=>r.map((v,j)=>v*pi[j]));Q.forEach((r,i)=>r[i]=-r.reduce((a,b)=>a+b,0));
+function expm(M,t){ // scaling and squaring with a Taylor series
+ const n=M.length,mul=(A,B)=>A.map((r,i)=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
+ let s=0,nm=Math.max(...M.map(r=>r.reduce((a,v)=>a+Math.abs(v),0)))*t;while(nm>.5){nm/=2;s++}
+ const A=M.map(r=>r.map(v=>v*t/2**s));let E=A.map((r,i)=>r.map((_,j)=>+(i==j))),T=E;
+ for(let k=1;k<20;k++){T=mul(T,A).map(r=>r.map(v=>v/k));E=E.map((r,i)=>r.map((v,j)=>v+T[i][j]))}
+ for(let k=0;k<s;k++)E=mul(E,E);return E}
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+const defs=`<defs>${['a','b','ink'].map(k=>`<marker id="m-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:${k=='ink'?'var(--foreground)':`var(--fig-${k})`}"/></marker>`).join('')}</defs>`;
+// a chart frame: axes, ticks, polyline series
+function chart({w=400,h=230,xmax,ymax=1,xt=[],yt=[],xl='',yl=''}){
+ const L=40,Rm=14,T=12,B=34,X=x=>L+(w-L-Rm)*x/xmax,Y=y=>T+(h-T-B)*(1-y/ymax);
+ let s=`<path class="f-axis" d="M${L} ${T}V${Y(0)}H${w-Rm}"/>`;
+ for(const t of xt)s+=`<text class="f-sm f-num" x="${X(t)}" y="${Y(0)+15}" text-anchor="middle">${f(t,2)}</text>`;
+ for(const t of yt)s+=`<text class="f-sm f-num" x="${L-6}" y="${Y(t[0])+4}" text-anchor="end">${t[1]}</text>`;
+ s+=`<text class="f-lb" x="${w-Rm}" y="${h-3}" text-anchor="end">${xl}</text>`;
+ if(yl)s+=`<text class="f-lb" x="${L+6}" y="${T+4}">${yl}</text>`;
+ const line=(fn,cls,x0=0,x1=xmax,dash='')=>{const p=[];for(let i=0;i<=240;i++){const x=x0+(x1-x0)*i/240,y=fn(x);if(y<=ymax*1.03)p.push(`${X(x).toFixed(1)},${Y(y).toFixed(1)}`)}
+  return `<polyline class="${cls}" points="${p.join(' ')}" ${dash?`style="stroke-dasharray:${dash}"`:''}/>`};
+ return {s,X,Y,line,w,h}}
+// ---------- rate graph: letters on a square, two arrows per pair
+const POS={A:[70,52],G:[290,52],C:[70,222],T:[290,222]};
+function graph(lab,nodeLab){
+ let s=defs;
+ for(let i=0;i<4;i++)for(let j=0;j<4;j++){if(i==j)continue;
+  const a=POS[S[i]],b=POS[S[j]],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,nx=-uy,ny=ux,o=6,r=21;
+  const x1=a[0]+ux*r+nx*o,y1=a[1]+uy*r+ny*o,x2=b[0]-ux*(r+2)+nx*o,y2=b[1]-uy*(r+2)+ny*o;
+  const tr=(i<2)==(j<2),k=tr?'a':'b',diag=(i<2)!=(j<2)&&(i%2)!=(j%2);
+  const tt=diag?.24:.5,off=diag?14:(Math.abs(nx)>.5?12:13),lx=a[0]+dx*tt+nx*off,ly=a[1]+dy*tt+ny*off+4,anc=Math.abs(nx)<.5||diag?'middle':(nx>0?'start':'end');
+  s+=`<line class="f-${k} f-edge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#m-${k})"/>`;
+  s+=`<text class="f-${k} f-num" x="${lx}" y="${ly}" text-anchor="${anc}">${lab(i,j)}</text>`}
+ S.split('').forEach((c,i)=>{const [x,y]=POS[c];s+=`<circle class="f-frame" cx="${x}" cy="${y}" r="19" style="fill:var(--card)"/><text class="f-st" x="${x}" y="${y+5}" text-anchor="middle" style="font-size:15px">${c}</text>`;
+  if(nodeLab)s+=`<text class="f-lb f-num" x="${x}" y="${y+(y<100?-27:37)}" text-anchor="middle">${nodeLab(i)}</text>`});
+ return svg(360,276,s)}
+
+// ---------- Fig 1.1
+if(mode==='pair'){
+ const s1='AAGTCGGGTGGA',s2='AAGTTGGATGGA',cw=22,x0=150,y1=58,y2=112,ch=26;
+ let s='';
+ for(let k=0;k<12;k++)if(s1[k]!=s2[k])s+=`<rect class="f-b f-given" x="${x0+k*cw}" y="${y1-ch/2-4}" width="${cw}" height="${y2-y1+ch+8}" rx="4"/><rect class="f-b f-edge" x="${x0+k*cw}" y="${y1-ch/2-4}" width="${cw}" height="${y2-y1+ch+8}" rx="4"/>`;
+ for(let k=0;k<12;k++)s+=`<text class="f-sm f-num" x="${x0+k*cw+cw/2}" y="${y1-ch/2-12}" text-anchor="middle">${k+1}</text>`;
+ [[s1,y1],[s2,y2]].forEach(([q,y])=>{for(let k=0;k<12;k++)s+=`<text class="mono" x="${x0+k*cw+cw/2}" y="${y+5}" text-anchor="middle" style="font-size:14px">${q[k]}</text>`});
+ // tree: root at left, branches to the two rows
+ const rx=56,ry=(y1+y2)/2,lx=118;
+ s+=`<path class="f-axis" d="M${rx} ${ry}V${y1}H${lx}M${rx} ${ry}V${y2}H${lx}"/><circle cx="${rx}" cy="${ry}" r="4" style="fill:var(--foreground)"/>`;
+ s+=`<text class="f-m" x="${(rx+lx)/2}" y="${y1-6}" text-anchor="middle">t</text><text class="f-m" x="${(rx+lx)/2}" y="${y2-6}" text-anchor="middle">t</text>`;
+ s+=`<text class="f-lb" x="${rx-8}" y="${ry+4}" text-anchor="end">предок</text>`;
+ s+=`<text class="f-lb" x="${lx+4}" y="${y1+18}">вид 1</text><text class="f-lb" x="${lx+4}" y="${y2+18}">вид 2</text>`;
+ const diff=[...s1].filter((c,k)=>c!=s2[k]).length;
+ root.innerHTML=side(`<div class="f-ttl">Пара последовательностей</div>`+svg(x0+12*cw+4,150,s),
+  `<p>Буквы предка неизвестны; от него до каждого вида прошло время <i>t</i>.</p><p>Различаются сайты <b>5</b> (C и T) и <b>8</b> (G и A): ${diff} из 12, доля <b>h = ${diff}/12 = 1/6</b>.</p>`);
+}
+// ---------- Fig 1.2
+if(mode==='path'){
+ const J=[[0,'A'],[0.55,'G'],[1.30,'A'],[2.05,'T'],[2.60,'C']],tend=3;
+ const w=400,h=176,L=34,Rm=12,T=10,B=32,X=t=>L+(w-L-Rm)*t/tend,Y=c=>T+(h-T-B)*(S.indexOf(c)+.5)/4;
+ let s='';
+ S.split('').forEach(c=>{s+=`<line class="f-guide" x1="${L}" y1="${Y(c)}" x2="${w-Rm}" y2="${Y(c)}" style="stroke:var(--border)"/><text class="f-lb mono" x="${L-10}" y="${Y(c)+4}" text-anchor="end">${c}</text>`});
+ s+=`<path class="f-axis" d="M${L} ${h-B}H${w-Rm}"/>`;
+ for(let t=0;t<=tend;t++)s+=`<text class="f-sm f-num" x="${X(t)}" y="${h-B+15}" text-anchor="middle">${t}</text>`;
+ s+=`<text class="f-lb" x="${w-Rm}" y="${h-2}" text-anchor="end">время</text>`;
+ let d='';J.forEach(([t,c],i)=>{const t2=i+1<J.length?J[i+1][0]:tend;d+=(i?`L${X(t)} ${Y(c)}`:`M${X(t)} ${Y(c)}`)+`L${X(t2)} ${Y(c)}`});
+ s+=`<path class="f-a f-edge" d="${d}"/>`;
+ J.slice(1).forEach(([t])=>{s+=`<circle class="f-a f-obs" cx="${X(t)}" cy="${h-B}" r="3.5"/>`});
+ const nj=J.length-1,first=J[0][1],last=J[nj][1];
+ root.innerHTML=side(`<div class="f-ttl">Буква сайта во времени</div>`+svg(w,h,s),
+  `<p>Каждая ступенька — <b>замена</b>, точки на оси — её моменты.</p><p>Замен <b>${nj}</b>: ${J.map(x=>x[1]).join('→')}. Начало ${first} и конец ${last} <b>${first==last?'совпадают':'различаются'}</b>.</p>`);
+}
+// ---------- Fig 1.3
+if(mode==='graph'){
+ const mu=Q.map((r,i)=>-r[i]);
+ root.innerHTML=side(`<div class="f-ttl">Скорости μ<sub>i,j</sub></div>`+graph((i,j)=>f(Q[i][j],1)),
+  `<p>Стрелка <i>i</i> → <i>j</i> подписана скоростью μ<sub><i>i,j</i></sub>; у каждой пары две стрелки, по одной в каждую сторону.</p><p><b style="color:var(--fig-a)">Транзиции</b> A↔G и C↔T: 0,8 и 1,2.<br><b style="color:var(--fig-b)">Трансверсии</b>: 0,2 и 0,3.</p><table class="s"><tr><th>буква</th><th>скорость ухода μ<sub>i</sub></th></tr>${mu.map((v,i)=>`<tr><td>${S[i]}</td><td>${f(v,1)}</td></tr>`).join('')}</table>`);
+}
+// ---------- Fig 1.4
+if(mode==='curves'){
+ const ts=[...Array(161)].map((_,k)=>k*4/160),rows=ts.map(t=>expm(Q,t)[0]);
+ const c=chart({w:400,h:240,xmax:4,ymax:1,xt:[0,1,2,3,4],yt:[[0,'0'],[.2,'0,2'],[.3,'0,3'],[.5,'0,5'],[1,'1']],xl:'время t'});
+ const cls=['f-ink','f-a','f-b','f-c'];
+ let s=c.s+`<line class="f-guide" x1="${c.X(0)}" y1="${c.Y(.3)}" x2="${c.X(4)}" y2="${c.Y(.3)}"/><line class="f-guide" x1="${c.X(0)}" y1="${c.Y(.2)}" x2="${c.X(4)}" y2="${c.Y(.2)}"/>`;
+ s+=`<line class="f-guide" x1="${c.X(1)}" y1="${c.Y(0)}" x2="${c.X(1)}" y2="${c.Y(1)}"/>`;
+ for(let j=0;j<4;j++){s+=`<polyline class="${cls[j]} f-edge" points="${ts.map((t,k)=>`${c.X(t).toFixed(1)},${c.Y(rows[k][j]).toFixed(1)}`).join(' ')}"/>`;}
+ const P1=expm(Q,1)[0];
+ for(let j=0;j<4;j++)s+=`<circle class="${cls[j]} f-obs" cx="${c.X(1)}" cy="${c.Y(P1[j])}" r="3.5"/>`;
+ root.innerHTML=side(`<div class="f-ttl">Старт из A</div>`+svg(c.w,c.h,s),
+  `<p>Четыре кривые — вероятности того, что в момент <i>t</i> буква равна A, G, C или T при старте из A; в сумме они дают 1.</p><table class="s"><tr><th>буква</th><th>t = 1</th><th>t → ∞</th></tr>${S.split('').map((x,j)=>`<tr><td><b class="${cls[j]}" style="color:var(--c)">${x}</b></td><td>${fx(P1[j])}</td><td>${fx(pi[j],1)}</td></tr>`).join('')}</table><p>G набирается быстро — транзиция A→G; C и T медленно — только трансверсиями.</p>`);
+}
+// ---------- Fig 2.1
+if(mode==='flows'){
+ const F=Q.map((r,i)=>r.map(v=>pi[i]*v));
+ const out=S.split('').map((_,i)=>-F[i][i]),inn=S.split('').map((_,j)=>F.reduce((s,r,i)=>s+(i==j?0:r[j]),0));
+ root.innerHTML=side(`<div class="f-ttl">Потоки π<sub>i</sub>μ<sub>i,j</sub></div>`+graph((i,j)=>f(F[i][j],2),i=>`π = ${f(pi[i],1)}`),
+  `<p>Поток — вероятность буквы-источника π, умноженная на скорость стрелки: ожидаемое число таких переходов за единицу времени.</p><table class="s"><tr><th>буква</th><th>из буквы</th><th>в букву</th></tr>${S.split('').map((x,i)=>`<tr><td>${x}</td><td>${f(out[i],2)}</td><td>${f(inn[i],2)}</td></tr>`).join('')}</table><p>У каждой буквы поток из неё равен потоку в неё.</p>`);
+}
+// ---------- Fig 2.2
+if(mode==='period'){
+ const panel=(cls,ttl,body,v)=>`<div class="${cls}"><div class="f-ttl">${ttl}</div>${body}<p class="f-v"><b>${v[0]}</b><br>${v[1]}</p></div>`;
+ const c1=chart({w:250,h:170,xmax:8,ymax:1,xt:[0,2,4,6,8],yt:[[0,'0'],[.5,'½'],[1,'1']],xl:'шаг n'});
+ let s1=c1.s+`<line class="f-guide" x1="${c1.X(0)}" y1="${c1.Y(.5)}" x2="${c1.X(8)}" y2="${c1.Y(.5)}"/>`;
+ for(let n=0;n<=8;n++)s1+=`<circle class="f-ink f-obs" cx="${c1.X(n)}" cy="${c1.Y(n%2?0:1)}" r="3.5"/>`;
+ const c2=chart({w:250,h:170,xmax:4,ymax:1,xt:[0,1,2,3,4],yt:[[0,'0'],[.5,'½'],[1,'1']],xl:'время t'});
+ let s2=c2.s+`<line class="f-guide" x1="${c2.X(0)}" y1="${c2.Y(.5)}" x2="${c2.X(4)}" y2="${c2.Y(.5)}"/>`+c2.line(t=>.5+.5*Math.exp(-2*t),'f-ink f-edge');
+ [.5,1,2].forEach(t=>{const y=.5+.5*Math.exp(-2*t);s2+=`<circle class="f-ink f-obs" cx="${c2.X(t)}" cy="${c2.Y(y)}" r="3"/><text class="f-sm f-num" x="${c2.X(t)+5}" y="${c2.Y(y)-6}">${f(y)}</text>`});
+ root.innerHTML=`<div class="f-cmp" style="--w:250px">${panel('bad','Дискретное время: всегда меняет состояние',svg(250,170,s1),['✗ предела нет','1, 0, 1, 0, … — значение определяется чётностью шага'])}${panel('ok','Непрерывное время, скорость 1',svg(250,170,s2),['✓ предел ½','½ + ½·e<sup>−2t</sup>: чётность числа скачков случайна'])}</div>`;
+}
+// ---------- Fig 3.1
+if(mode==='balance'){
+ const F=Q.map((r,i)=>r.map(v=>pi[i]*v));
+ const C=[[0,1,0,0],[0,0,1,0],[0,0,0,1],[1,0,0,0]].map(r=>r.map(v=>.25*v)); // A→G→C→T→A in order AGCT, rate 1, pi = 1/4
+ const tab=(M)=>`<table class="m"><tr><th></th>${S.split('').map(c=>`<th>${c}</th>`).join('')}</tr>${M.map((r,i)=>`<tr><th>${S[i]}</th>${r.map((v,j)=>i==j?'<td class="dg">·</td>':`<td class="${(i+j==1&&i!=j)?'pr':''}">${f(v,2)}</td>`).join('')}</tr>`).join('')}</table>`;
+ const panel=(cls,ttl,body,v)=>`<div class="${cls}"><div class="f-ttl">${ttl}</div>${body}<p class="f-v"><b>${v[0]}</b><br>${v[1]}</p></div>`;
+ const sym=M=>M.every((r,i)=>r.every((v,j)=>Math.abs(v-M[j][i])<1e-12));
+ root.innerHTML=`<div class="f-cmp" style="--w:250px">${panel(sym(F)?'ok':'bad','Сквозной пример',tab(F),[sym(F)?'✓ детальный баланс':'✗',`таблица симметрична: A→G ${f(F[0][1],2)}, G→A ${f(F[1][0],2)}`])}${panel(sym(C)?'ok':'bad','Круг A→G→C→T→A',tab(C),[sym(C)?'✓':'✗ детального баланса нет',`A→G ${f(C[0][1],2)}, G→A ${f(C[1][0],2)}; у каждой буквы вход ${f(.25,2)} = выход ${f(.25,2)}`])}</div><p class="cap">Элемент (<i>i</i>, <i>j</i>) — поток π<sub><i>i</i></sub>μ<sub><i>i,j</i></sub> в стационарном режиме; обведена пара A→G и G→A.</p>`;
+}
+// ---------- Fig 4.1
+if(mode==='jc'){
+ const Pii=x=>.25+.75*Math.exp(-x),Pij=x=>.25-.25*Math.exp(-x),mk=[1,2];
+ const c=chart({w:400,h:230,xmax:5,ymax:1,xt:[0,1,2,3,4,5],yt:[[0,'0'],[.25,'¼'],[.5,'½'],[1,'1']],xl:'μt'});
+ let s=c.s+`<line class="f-guide" x1="${c.X(0)}" y1="${c.Y(.25)}" x2="${c.X(5)}" y2="${c.Y(.25)}"/>`+c.line(Pii,'f-a f-edge')+c.line(Pij,'f-b f-edge');
+ mk.forEach(x=>{s+=`<circle class="f-a f-obs" cx="${c.X(x)}" cy="${c.Y(Pii(x))}" r="3.5"/><circle class="f-b f-obs" cx="${c.X(x)}" cy="${c.Y(Pij(x))}" r="3.5"/><text class="f-a f-sm f-num" x="${c.X(x)+6}" y="${c.Y(Pii(x))-7}" style="fill:var(--c)">${f(Pii(x))}</text><text class="f-b f-sm f-num" x="${c.X(x)+6}" y="${c.Y(Pij(x))+15}" style="fill:var(--c)">${f(Pij(x))}</text>`});
+ root.innerHTML=side(`<div class="f-ttl">Вероятности перехода</div>`+svg(c.w,c.h,s),
+  `<p><b style="color:var(--fig-a)">P<sub>i,i</sub>(t)</b> — остаться той же буквой: от 1 вниз к ¼.</p><p><b style="color:var(--fig-b)">P<sub>i,j</sub>(t)</b> — стать конкретной другой буквой: от 0 вверх к ¼.</p><p>Пунктир — стационарное ¼. При μt = 5 разница с ¼ уже ${f(Pii(5)-.25)}.</p>`);
+}
+// ---------- Fig 5.1
+if(mode==='unfold'){
+ let s=defs;
+ // left: ancestor on top, two species below
+ const ax=90,ay=24,l1=[30,150],l2=[150,150];
+ s+=`<path class="f-axis" d="M${ax} ${ay}L${l1[0]} ${l1[1]}M${ax} ${ay}L${l2[0]} ${l2[1]}"/>`;
+ s+=`<circle class="f-a f-obs" cx="${ax}" cy="${ay}" r="5"/><circle cx="${l1[0]}" cy="${l1[1]}" r="5" style="fill:var(--foreground)"/><circle cx="${l2[0]}" cy="${l2[1]}" r="5" style="fill:var(--foreground)"/>`;
+ s+=`<text class="f-lb" x="${ax}" y="${ay-11}" text-anchor="middle">предок ~ π</text><text class="f-m" x="${(ax+l1[0])/2-12}" y="${(ay+l1[1])/2+4}" text-anchor="middle">t</text><text class="f-m" x="${(ax+l2[0])/2+12}" y="${(ay+l2[1])/2+4}" text-anchor="middle">t</text>`;
+ s+=`<text class="f-lb" x="${l1[0]}" y="${l1[1]+20}" text-anchor="middle">вид 1</text><text class="f-lb" x="${l2[0]}" y="${l2[1]+20}" text-anchor="middle">вид 2</text>`;
+ s+=`<text class="f-st" x="205" y="92" text-anchor="middle" style="font-size:18px">⇒</text>`;
+ // right: one path
+ const y=92,x1=250,x2=490,xm=(x1+x2)/2;
+ s+=`<line class="f-ink f-edge" x1="${x1+6}" y1="${y}" x2="${x2-8}" y2="${y}" marker-end="url(#m-ink)"/>`;
+ s+=`<circle cx="${x1}" cy="${y}" r="5" class="f-a f-obs"/><circle cx="${xm}" cy="${y}" r="4" style="fill:var(--card);stroke:var(--muted-foreground)"/><circle cx="${x2}" cy="${y}" r="5" style="fill:var(--foreground)"/>`;
+ s+=`<text class="f-lb" x="${x1}" y="${y+22}" text-anchor="middle">вид 1 ~ π</text><text class="f-lb" x="${xm}" y="${y+22}" text-anchor="middle">предок</text><text class="f-lb" x="${x2}" y="${y+22}" text-anchor="middle">вид 2</text>`;
+ s+=`<text class="f-m" x="${(x1+xm)/2}" y="${y-10}" text-anchor="middle">t</text><text class="f-m" x="${(xm+x2)/2}" y="${y-10}" text-anchor="middle">t</text>`;
+ s+=`<path class="f-guide" d="M${x1} ${y+34}V${y+40}H${x2}V${y+34}"/><text class="f-m" x="${xm}" y="${y+56}" text-anchor="middle">2<tspan class="f-m">t</tspan></text>`;
+ root.innerHTML=`<div class="f-ttl">Две ветви — один путь</div>`+svg(510,180,s)+`<p class="cap">Синим отмечена буква со стационарным распределением π. По детальному балансу ветвь «предок → вид 1» можно пройти в обратную сторону, и тогда распределение π имеет буква вида 1.</p>`;
+}
+// ---------- Fig 5.2
+if(mode==='hits'){
+ const cases=[
+  {t:'Повторная',l:[['G',.35],['C',.7]],r:[],diff:1},
+  {t:'Возвратная',l:[['G',.35],['A',.7]],r:[],diff:0},
+  {t:'Параллельная',l:[['G',.5]],r:[['G',.5]],diff:0}];
+ const one=c=>{const ax=85,ay=22,L=[30,140],Rr=[140,140];let s='';
+  s+=`<path class="f-axis" d="M${ax} ${ay}L${L[0]} ${L[1]}M${ax} ${ay}L${Rr[0]} ${Rr[1]}"/>`;
+  const marks=(arr,end,anch)=>arr.map(([ch,u])=>{const x=ax+(end[0]-ax)*u,y=ay+(end[1]-ay)*u;return `<circle class="f-b f-obs" cx="${x}" cy="${y}" r="3.5"/><text class="f-b mono" x="${x+(anch=='end'?-8:8)}" y="${y+4}" text-anchor="${anch}" style="fill:var(--c)">→${ch}</text>`}).join('');
+  s+=marks(c.l,L,'end')+marks(c.r,Rr,'start');
+  const leaf=a=>a.length?a[a.length-1][0]:'A';
+  s+=`<text class="f-st mono" x="${ax}" y="${ay-8}" text-anchor="middle">A</text><text class="f-st mono" x="${L[0]}" y="${L[1]+18}" text-anchor="middle">${leaf(c.l)}</text><text class="f-st mono" x="${Rr[0]}" y="${Rr[1]+18}" text-anchor="middle">${leaf(c.r)}</text>`;
+  const n=c.l.length+c.r.length,dd=+(leaf(c.l)!=leaf(c.r));
+  return `<div><div class="f-ttl">${c.t}</div>${svg(170,166,s)}<p class="cap">замен <b>${n}</b> · различий <b>${dd}</b></p></div>`};
+ root.innerHTML=`<div class="tri">${cases.map(one).join('')}</div><p class="cap">Наверху буква предка, внизу — буквы двух видов; охристые точки — замены на ветвях.</p>`;
+}
+// ---------- Fig 5.3
+if(mode==='sat'){
+ const H=d=>.75*(1-Math.exp(-4*d/3)),D=h=>-.75*Math.log(1-4*h/3),hs=[1/6,.5,.7];
+ const c=chart({w:400,h:240,xmax:4,ymax:1,xt:[0,1,2,3,4],yt:[[0,'0'],[.25,'0,25'],[.5,'0,5'],[.75,'0,75'],[1,'1']],xl:'d, замен на сайт',yl:'E[h]'});
+ let s=c.s+c.line(x=>x,'f-guide',0,1)+`<line class="f-guide" x1="${c.X(0)}" y1="${c.Y(.75)}" x2="${c.X(4)}" y2="${c.Y(.75)}"/>`+c.line(H,'f-a f-edge');
+ hs.forEach(h=>{s+=`<path class="f-guide" d="M${c.X(0)} ${c.Y(h)}H${c.X(D(h))}V${c.Y(0)}"/><circle class="f-hi f-obs" cx="${c.X(D(h))}" cy="${c.Y(h)}" r="3.5"/>`});
+ s+=`<text class="f-lb" x="${c.X(.86)}" y="${c.Y(1)+14}" text-anchor="end">h = d</text>`;
+ root.innerHTML=side(`<div class="f-ttl">Насыщение</div>`+svg(c.w,c.h,s),
+  `<p><b style="color:var(--fig-a)">E[h] = ¾(1 − e<sup>−4d/3</sup>)</b>; по наблюдаемому h оценка d̂ = −¾ ln(1 − 4h/3).</p><table class="s"><tr><th>h</th><th>d̂</th><th>d̂ − h</th></tr>${hs.map(h=>`<tr><td>${f(h)}</td><td style="color:var(--fig-hi)">${f(D(h))}</td><td>${f(D(h)-h)}</td></tr>`).join('')}</table><p>Первая строка — пара рис. 1.1. Чем ближе h к ¾, тем сильнее растёт d̂.</p>`);
+}
+</script>
