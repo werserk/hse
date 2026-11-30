@@ -1,0 +1,75 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.5: imputation on a toy panel. Six known haplotypes, one target haplotype with 8 of 12 alleles observed;
+     the left part matches only H3, the right part only H5, the gaps are copied from them. Matches and fills are
+     computed from the data. Stepper engine after the skill's assets/stepper.html; roles and classes: kit/fig.css. -->
+<style>
+#fig{position:relative}
+.r{display:flex;align-items:center;gap:10px;margin:3px 0;transition:opacity .6s}
+.r.dim{opacity:.28}
+.l{width:24px;text-align:right;font:12px var(--font-mono);color:var(--muted-foreground)}
+.l.on{color:var(--foreground);font-weight:600}
+.s{display:flex;gap:3px;font-family:var(--font-mono);font-size:13px}
+.s span{box-sizing:border-box;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:4px;position:relative}
+.s span.gap{margin-left:9px}
+.idx span{height:14px;font-size:10px;color:var(--subtle-foreground)}
+.c0{background:color-mix(in srgb,var(--foreground) 12%,transparent)}
+.c1{background:var(--foreground);color:var(--background);font-weight:600}
+.e{border:1px dashed var(--border)}
+.x::after{content:'✗';position:absolute;top:-9px;right:-5px;font-size:11px;color:var(--foreground);background:var(--background);border-radius:6px;line-height:1}
+.new{outline:2px solid var(--fig-a);outline-offset:0;z-index:1}
+.ans{outline:2.5px solid var(--fig-hi);outline-offset:-1px}
+.sep{height:6px}
+</style>
+<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div>
+<div class="f-g"><div id="fig"></div><div id="steps"></div></div>
+<script>
+const H=['010010010010','100001100100','001111101001','101001010011','010010001100','001000101010'];
+const T='001111001100';                 // the target's true haplotype (copied from H3 on 1–6 and H5 on 7–12)
+const OBS=[1,2,5,6,7,8,10,12].map(j=>j-1),P=12,CUT=6;   // observed positions; left part 1–6, right part 7–12
+const L=OBS.filter(j=>j<CUT),R=OBS.filter(j=>j>=CUT);
+const mism=(h,S)=>S.filter(j=>h[j]!==T[j]);
+const mL=H.map((_,i)=>i).filter(i=>!mism(H[i],L).length),mR=H.map((_,i)=>i).filter(i=>!mism(H[i],R).length);
+const src=j=>j<CUT?mL[0]:mR[0];       // haplotype the gap j is copied from
+const GAPS=[...Array(P).keys()].filter(j=>!OBS.includes(j));
+const rare=GAPS.find(j=>H.filter(h=>h[j]==='1').length===1&&H[src(j)][j]==='1');
+const ST=[
+ {t:'Панель и цель',fill:0,d:`Строки H1–H6 — гаплотипы других людей, известны полностью (светлая клетка — 0, тёмная — 1). Строка <b>t</b> — гаплотип человека с низким покрытием: известны ${OBS.length} позиций из ${P}, остальные пусты.`},
+ {t:'Левая часть: позиции 1–6',fill:0,side:'L',d:`Сравниваем t с панелью в известных позициях ${L.map(j=>j+1).join(', ')}. ✗ — несовпадение. Совпадает только <b>H${mL[0]+1}</b>.`},
+ {t:'Правая часть: позиции 7–12',fill:0,side:'R',d:`В позициях ${R.map(j=>j+1).join(', ')} совпадает только <b>H${mR[0]+1}</b>; H${mL[0]+1} расходится с t в позициях ${mism(H[mL[0]],R).map(j=>j+1).join(', ')}. Ни один гаплотип панели не совпадает с t целиком: t — склейка H${mL[0]+1} и H${mR[0]+1}, переход между позициями ${CUT} и ${CUT+1}.`},
+ {t:'Копирование',fill:GAPS.length,ms:900,side:'B',d:`Пустые позиции ${GAPS.map(j=>j+1).join(', ')} копируются: слева из H${mL[0]+1}, справа из H${mR[0]+1} (синие рамки — откуда взято значение). В позиции ${rare+1} стоит аллель, которая в панели есть только у H${src(rare)+1}: у t её не видело ни одно прочтение, но она восстановлена (красная рамка).`}];
+let k=0,fill=0,cur=-1,timer=null;window.stepperBusy=false;
+const $=id=>document.getElementById(id);
+function fig(){const s=ST[k],side=s.side;
+ const show=side==='L'?L:side==='R'?R:[];
+ const keep=side==='L'?mL:side==='R'?[...mR,...mL]:side==='B'?[mL[0],mR[0]]:H.map((_,i)=>i);
+ const cell=(cls,v,j,extra='')=>`<span class="${cls}${j==CUT?' gap':''}${extra}">${v}</span>`;
+ let o=`<div class="r"><div class="l"></div><div class="s idx">${[...Array(P).keys()].map(j=>cell('',j+1,j)).join('')}</div></div>`;
+ H.forEach((h,i)=>{const dim=!keep.includes(i);const on=side&&keep.includes(i);
+  o+=`<div class="r${dim?' dim':''}"><div class="l${on?' on':''}">H${i+1}</div><div class="s">${[...h].map((a,j)=>{
+   const x=show.includes(j)&&h[j]!==T[j]?' x':'';const used=side==='B'&&GAPS.includes(j)&&src(j)===i?' new':'';
+   return cell('c'+a,a,j,x+used)}).join('')}</div></div>`});
+ const filled=GAPS.slice(0,fill);
+ o+=`<div class="sep"></div><div class="r"><div class="l on">t</div><div class="s">${[...Array(P).keys()].map(j=>{
+  if(OBS.includes(j))return cell('c'+T[j],T[j],j);
+  const fi=filled.indexOf(j);
+  if(fi<0)return cell('e','',j);
+  return cell('c'+H[src(j)][j],H[src(j)][j],j,(j===rare&&GAPS.indexOf(j)!==cur?' ans':'')+(GAPS.indexOf(j)===cur?' new':''))}).join('')}</div></div>`;
+ return o}
+function draw(){
+ $('fig').innerHTML=fig();
+ $('steps').innerHTML=ST.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+ $('prev').disabled=k==0;$('next').disabled=k==ST.length-1;$('cnt').textContent=`шаг ${k+1} из ${ST.length}`;
+}
+function go(i){
+ clearInterval(timer);window.stepperBusy=false;cur=-1;i=Math.max(0,Math.min(ST.length-1,i));
+ const fwd=i==k+1,s=ST[i];k=i;
+ if(fwd&&s.ms&&s.fill>fill){window.stepperBusy=true;
+  const t=timer=setInterval(()=>{cur=fill;fill++;draw();if(fill>=s.fill){clearInterval(t);setTimeout(()=>{if(timer===t){cur=-1;draw();window.stepperBusy=false}},s.ms)}},s.ms);
+  draw();return}
+ fill=s.fill;draw();
+}
+$('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+let hmax=0;for(k=0;k<ST.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+k=0;$('steps').style.minHeight=hmax+'px';draw();
+</script>

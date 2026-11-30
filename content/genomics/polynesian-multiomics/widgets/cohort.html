@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.3: sample sizes of the Ma'i 'u'u cohort, to scale (numbers from the paper: Results and Methods). Static.
+     Roles and classes: kit/fig.css. -->
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<script>
+const R=[
+ {l:'набраны',parts:[[896,'f-a f-given','случайная выборка'],[191,'f-b f-given','с подагрой'],[35,'f-c f-given','семьи']]},
+ {l:'геном',v:1043},
+ {l:'из них 30x',v:100},
+ {l:'анализ генома',v:1013},
+ {l:'метаболом',v:680,keep:662},
+ {l:'РНК крови',v:260,keep:249}];
+const MAX=1122,X=96,WB=240,BH=22,GAP=18,Y0=8,W=X+WB+60;
+const xs=v=>v/MAX*WB;
+let s='',y=Y0;
+R.forEach(r=>{
+ s+=`<text class="f-lb" x="${X-10}" y="${y+BH/2+4}" text-anchor="end">${r.l}</text>`;
+ if(r.parts){let x=X;r.parts.forEach(([v,c])=>{s+=`<rect class="${c}" x="${x}" y="${y}" width="${xs(v)}" height="${BH}"/>`;x+=xs(v)});
+  const tot=r.parts.reduce((a,p)=>a+p[0],0);
+  s+=`<text class="f-st f-num" x="${X+xs(tot)+6}" y="${y+BH/2+4}">${tot}</text>`;
+  const [a,b,c]=r.parts;
+  s+=`<text class="f-num" x="${X+6}" y="${y+BH/2+4}">${a[0]} — ${a[2]}</text><text class="f-num" x="${X+xs(a[0])+4}" y="${y+BH/2+4}">${b[0]}</text>`;
+  s+=`<text class="f-sm f-num" x="${X+xs(tot)}" y="${y+BH+14}" text-anchor="end">${b[0]} — ${b[2]}, ${c[0]} — ${c[2]}</text>`;
+  y+=BH+GAP+12;return}
+ if(r.keep){s+=`<rect class="f-ink f-given" x="${X}" y="${y}" width="${xs(r.v)}" height="${BH}"/><rect class="f-ink f-obs" x="${X}" y="${y}" width="${xs(r.keep)}" height="${BH}"/>
+  <text class="f-inv f-num" x="${X+6}" y="${y+BH/2+4}">${r.keep}</text><text class="f-num f-sm" x="${X+xs(r.v)+6}" y="${y+BH/2+4}">${r.v}</text>`}
+ else{s+=`<rect class="f-ink f-obs" x="${X}" y="${y}" width="${xs(r.v)}" height="${BH}"/><text class="f-st f-num" x="${X+xs(r.v)+6}" y="${y+BH/2+4}">${r.v}</text>`;
+}
+ y+=BH+GAP});
+const HT=y-GAP+6;
+document.getElementById('fig').innerHTML=`<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
+document.getElementById('side').innerHTML=
+ `<b>Набраны:</b> случайная выборка взрослых, больные подагрой из клиник, братья и сёстры из исследования семейной подагры.<br>
+ <b>Геном</b> прочитан у ${R[1].v} человек, у ${R[2].v} из них — с высоким покрытием (30x); в анализ генома вошли ${R[3].v}.<br>
+ <b>Метаболом</b> и <b>РНК</b>: вся полоса — измеренные образцы, тёмная часть — вошедшие в анализ: у них контроль качества прошли и образец, и геном.`;
+</script>

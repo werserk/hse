@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.2: serial founder effect. 1000 variants, each at 1% in the source; every island is founded by 2n = 40 copies
+     drawn from the previous one. Bars are EXPECTED numbers of variants at each frequency (exact binomial chain, no
+     random seed). Stepper engine after the skill's assets/stepper.html; roles and classes: kit/fig.css. -->
+<style>
+[data-s]{opacity:0}
+[data-s].on{opacity:1}
+.anim [data-s]{transition:opacity .9s ease}
+</style>
+<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div>
+<div class="f-g"><div id="fig"></div><div id="steps"></div></div>
+<script>
+const K=1000,P0=0.01,M=40,ISL=3,KMAX=12;           // variants, source frequency, founder copies 2n, islands, bins shown
+const lc=(n,k)=>{let r=0;for(let i=1;i<=k;i++)r+=Math.log(n-k+i)-Math.log(i);return r};
+const pmf=p=>Array.from({length:M+1},(_,k)=>p===0?(k?0:1):p===1?(k==M?1:0):Math.exp(lc(M,k)+k*Math.log(p)+(M-k)*Math.log(1-p)));
+// D[t][k] = expected number of variants with k of 40 copies on island t
+const D=[];let d=pmf(P0).map(x=>K*x);D.push(d);
+for(let t=1;t<ISL;t++){const nd=Array(M+1).fill(0);d.forEach((w,k)=>{if(w>0)pmf(k/M).forEach((q,j)=>nd[j]+=w*q)});d=nd;D.push(d)}
+const lost=t=>D[t][0],common=t=>D[t].reduce((a,w,k)=>a+(k/M>=0.05?w:0),0),mean=t=>D[t].reduce((a,w,k)=>a+w*k/M,0)/K;
+const maxf=t=>{let k=M;while(k>0&&D[t][k]<0.05)k--;return k/M};
+const nf=x=>x>=1?String(Math.round(x)):String(+x.toFixed(1)).replace('.',',');
+const pc=x=>String(+(x*100).toFixed(1)).replace('.',',')+'%';
+// geometry: x = frequency 0..30%, y = log10 count 0.1..1000
+const X=44,Y=34,WX=360,HY=200,FMAX=KMAX/M,BW=18,W=X+WX+16,HT=Y+HY+44;
+const xs=f=>X+f/FMAX*WX,ys=v=>Y+HY-(Math.log10(v)+1)/4*HY;
+let s='';
+[0.1,1,10,100,1000].forEach(v=>{s+=`<path class="f-guide" d="M${X} ${ys(v)}H${X+WX}" style="opacity:.35"/><text class="f-sm f-num" x="${X-6}" y="${ys(v)+4}" text-anchor="end">${nf(v)}</text>`});
+s+=`<path class="f-axis" d="M${X} ${Y}V${Y+HY}H${X+WX}"/>`;
+for(let k=0;k<=KMAX;k+=2)s+=`<text class="f-sm f-num" x="${xs(k/M)}" y="${Y+HY+15}" text-anchor="middle">${pc(k/M)}</text>`;
+s+=`<text class="f-lb" x="${X+WX/2}" y="${Y+HY+36}" text-anchor="middle">частота альтернативной аллели</text>`;
+s+=`<text class="f-lb" x="${X}" y="${Y-20}">число вариантов (из ${K})</text>`;
+s+=`<text class="f-sm" x="${xs(P0)+BW/2+6}" y="${Y+12}">${pc(P0)} у источника</text>`;
+const bar=(f,v,cls,step,lab)=>{if(v<0.05)return '';const x=f===0?X+2:xs(f)-BW/2,y=ys(v);
+ return `<g data-s="${step}"><rect class="${cls}" x="${x}" y="${y}" width="${BW}" height="${Y+HY-y}"/>`+
+  `<text class="f-sm f-num" x="${x+BW/2}" y="${y-4}" text-anchor="middle">${nf(v)}</text>${lab||''}</g>`};
+const panels=[`<g data-p="0"><path class="f-guide" d="M${xs(P0)} ${Y}V${Y+HY}"/>${bar(P0,K,'f-ink f-obs',1)}</g>`];
+D.forEach((dd,t)=>{let g='';for(let k=0;k<=KMAX;k++){const f=k/M;
+  g+=bar(f,dd[k],k==0?'f-ink f-given':f>=0.05?'f-hi f-res':'f-ink f-given',t+2)}
+ panels.push(`<g data-p="${t+1}">${g}</g>`)});
+s+=panels.join('');
+const ST=[{t:'Источник',d:`У источника ${K} вариантов, у каждого частота <b>${pc(P0)}</b>. Все столбцы дальше — ожидаемое число вариантов при каждой частоте.`}];
+for(let t=0;t<ISL;t++)ST.push({t:`Остров ${t+1}`,d:`Остров заселяют 20 человек, ${M} копий, взятых ${t?`с острова ${t}`:'у источника'}. Левый столбец (0%) — потерянные варианты: <b>${nf(lost(t))}</b>. Частоты кратны 1/${M} = ${pc(1/M)}. Частота ≥ 5% (красные) у <b>${nf(common(t))}</b> вариантов, наибольшая — около ${pc(maxf(t))}. Средняя частота по всем ${K} вариантам — ${pc(mean(t))}.`});
+const $=id=>document.getElementById(id);
+$('fig').innerHTML=`<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`;
+let k=0;window.stepperBusy=false;
+function draw(anim){
+ $('fig').classList.toggle('anim',!!anim);
+ document.querySelectorAll('[data-p]').forEach(e=>e.style.display=+e.dataset.p==k?'':'none');
+ document.querySelectorAll('[data-s]').forEach(e=>e.classList.toggle('on',+e.dataset.s<=k+1));
+ $('steps').innerHTML=ST.map((t,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${t.t}</span><span class="d">${t.d}</span></span></div>`).join('');
+ $('prev').disabled=k==0;$('next').disabled=k==ST.length-1;$('cnt').textContent=`шаг ${k+1} из ${ST.length}`;
+}
+function go(i){i=Math.max(0,Math.min(ST.length-1,i));const fwd=i==k+1;k=i;draw(false);
+ if(fwd){const els=[...document.querySelectorAll(`[data-s="${k+1}"]`)];els.forEach(e=>e.classList.remove('on'));
+  $('fig').getBoundingClientRect();$('fig').classList.add('anim');els.forEach(e=>e.classList.add('on'));
+  window.stepperBusy=true;setTimeout(()=>window.stepperBusy=false,1000)}}
+$('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+let hmax=0;for(k=0;k<ST.length;k++){draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+k=0;$('steps').style.minHeight=hmax+'px';draw();
+</script>

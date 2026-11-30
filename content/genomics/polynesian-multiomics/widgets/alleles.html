@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.1: eight people, two copies each, one variant; genotype = number of alternative copies; frequency = share of
+     alternative copies. Static. Roles and classes: kit/fig.css. Every number is computed from G. -->
+<div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div>
+<script>
+// copies of each person: [copy 1, copy 2], 1 = alternative allele
+const C=[[0,0],[1,0],[0,0],[1,1],[0,0],[0,0],[0,1],[0,0]];
+const N=C.length,g=C.map(c=>c[0]+c[1]),alt=g.reduce((a,b)=>a+b,0),p=alt/(2*N);
+const f=x=>String(+x.toFixed(4)).replace('.',',');
+const X0=64,Y0=18,W=26,G=4,ROW=30;
+let s='';
+const lab=(y,t)=>s+=`<text class="f-lb" x="${X0-10}" y="${y}" text-anchor="end">${t}</text>`;
+lab(Y0+4,'человек');lab(Y0+18+ROW*0+17,'копия 1');lab(Y0+18+ROW*1+17,'копия 2');lab(Y0+18+ROW*2+22,'генотип');
+C.forEach((c,i)=>{const x=X0+i*(W+G);
+ s+=`<text class="f-sm f-num" x="${x+W/2}" y="${Y0+4}" text-anchor="middle">${i+1}</text>`;
+ c.forEach((a,r)=>{const y=Y0+18+r*ROW;
+  s+=a?`<rect class="f-ink f-obs" x="${x}" y="${y}" width="${W}" height="${W}" rx="4"/><text class="f-inv" x="${x+W/2}" y="${y+17}" text-anchor="middle">A</text>`
+      :`<rect class="f-ink f-given" x="${x}" y="${y}" width="${W}" height="${W}" rx="4"/><text x="${x+W/2}" y="${y+17}" text-anchor="middle">G</text>`;});
+ s+=`<text class="f-m f-up f-num" x="${x+W/2}" y="${Y0+18+ROW*2+22}" text-anchor="middle">${g[i]}</text>`;});
+const HT=Y0+18+ROW*2+34,WD=X0+N*(W+G);
+document.getElementById('fig').innerHTML=`<svg class="f" width="${WD}" height="${HT}" viewBox="0 0 ${WD} ${HT}">${s}</svg>`;
+document.getElementById('side').innerHTML=
+ `<b>G</b> — референсная аллель, <b>A</b> — альтернативная (тёмная).<br>
+ Генотип — число копий с A: ${g.join(', ')}.<br>
+ Копий всего ${2*N}, из них с A — ${alt}.<br>
+ Частота альтернативной аллели <b>${alt}/${2*N} = ${f(p)}</b>.`;
+</script>

@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8">
+<!-- Рис. 1.4: one person, 12 heterozygous positions, reads at mean coverage 5x and 30x. Read counts are Poisson draws and
+     each read shows one of the two copies with probability 1/2 (fixed seed, chosen so that the 5x panel has the expected
+     number of misses, 0.157 × 12 ≈ 2; script in the private talk folder). R = reference allele, A = alternative.
+     Comparison layout and roles: kit/fig.css. -->
+<div class="f-cmp" style="--w:236px">
+ <div class="bad"><div class="f-ttl">Покрытие 5x</div><div id="p5"></div><p class="f-v" id="v5"></p></div>
+ <div class="ok"><div class="f-ttl">Покрытие 30x</div><div id="p30"></div><p class="f-v" id="v30"></p></div>
+</div>
+<script>
+const R5=['RRA','RAARR','ARA','ARAAAR','ARARAAR','AARA','RARARAAAR','ARA','RRR','RRRRR','ARARRAA','RAR'];
+const R30=['RRAARRRRRRARAAARRRRRRRAARR','RAAAAAAARRRRARARARAAARRRARRRRRRA','AARAARRAAAARARARARRAARRARRRRA','RRAARRRRRARAAARAAAARRARAARRRR','RRRARRRRARAAARAARRAARRAARRARARARRRR','RRRRAARRARRRRRRARRAAARRRRRRAAAARAAR','ARARRAAARARAAARAAAARARRARRARARR','RRRRRAAARAAARARRRRARARARRAAARRAA','RARAAARARRAARRRARRRAAAAAAAARAARAAA','RRAARARRRARAAAARARAAAARRAARAARAAAARAA','RRRAARRRRARAAARARRRARRRARRRRR','RRRRAAAAARARAARRARARRRRAAARR'];
+const P=12,CW=12,CG=5,RH=4,RG=1,X0=4,Y0=4,HMAX=37*(RH+RG),W=X0+P*(CW+CG),HT=Y0+HMAX+34;
+const miss=R=>R.filter(r=>new Set(r).size<2).length;
+const mean=R=>String(+(R.reduce((a,r)=>a+r.length,0)/R.length).toFixed(1)).replace('.',',');
+function panel(R){let s='';const base=Y0+HMAX;
+ R.forEach((r,j)=>{const x=X0+j*(CW+CG);
+  [...r].forEach((a,i)=>{const y=base-(i+1)*(RH+RG);s+=`<rect class="f-ink ${a=='A'?'f-obs':'f-given'}" x="${x}" y="${y}" width="${CW}" height="${RH}"/>`});
+  if(new Set(r).size<2)s+=`<rect class="f-ans" x="${x-2}" y="${base-r.length*(RH+RG)-3}" width="${CW+4}" height="${r.length*(RH+RG)+4}" rx="2"/>`;
+  s+=`<text class="f-sm f-num" x="${x+CW/2}" y="${base+14}" text-anchor="middle">${r.length}</text>`;});
+ s+=`<text class="f-sm" x="${X0}" y="${base+30}">прочтений в позиции; среднее ${mean(R)}</text>`;
+ return `<svg class="f" width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}">${s}</svg>`}
+const $=id=>document.getElementById(id);
+$('p5').innerHTML=panel(R5);$('p30').innerHTML=panel(R30);
+const m5=miss(R5),m30=miss(R30);
+$('v5').innerHTML=`<b>✗ ${m5} из ${P} гетерозигот выглядят гомозиготами</b><br>во всех прочтениях обведённых позиций видна одна аллель`;
+$('v30').innerHTML=`<b>✓ ${m30==0?'во всех':P-m30+' из'} ${P} позициях видны обе аллели</b><br>светлый прямоугольник — прочтение с R, тёмный — с A`;
+</script>
