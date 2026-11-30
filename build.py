@@ -431,6 +431,8 @@ def overview_main(e, p, dest, toc, widgets, text="", strip=""):
     if p["md"]:
         secs = sum(1 for l, _, _ in toc if l == 2)
         info["notes"] = "Текст" + (f" · {plural(secs, ('раздел', 'раздела', 'разделов'))}" if secs else "")
+    if p["cs"]:
+        info["cheatsheet"] = "Определения и формулы · " + plural(read(d / p["cs"]).count('class="cl-c '), ("карточка", "карточки", "карточек"))
     if p["deck"]:
         slides = re.split(r'<section\b[^>]*class="[^"]*\bslide\b', read(d / "deck.html"))[1:]
         info["slides"] = f"Презентация · {plural(len(slides), ('слайд', 'слайда', 'слайдов'))}"
@@ -527,7 +529,7 @@ def make_cover(e, dest, konspekt=False):
 # ---------- cases: what a case has, its catalogue card and pages ----------
 # A case is a folder content/<course>/<case>/ (entry.json). Its page is the overview; its materials (formats) are found
 # from the folder and entry.json:  Конспект notes.md (→ notes/) · Слайды deck.html or site/ · Режим спикера (deck has <aside class="notes">) · PDF (print of the deck,
-#   or "file" is a PDF) · Документ ("file", PPTX etc.) · Код (code/ folder or "code") · Видео ("video").
+#   or "file" is a PDF) · Документ ("file", PPTX etc.) · Код (code/ folder or "code") · Видео ("video") · Читлист cheatsheet.md (→ cheatsheet/).
 # The page and the card show only the formats that exist.
 
 URL = re.compile(r"https?://")
@@ -577,6 +579,7 @@ def inspect_case(e, pdf):
     [{"key", "label", "href", "ext"}]; exits on a missing file."""
     d, slug = e["dir"], e["slug"]
     md = next((n for n in (e.get("notes"), "notes.md") if n and (d / n).is_file()), None)
+    cs = "cheatsheet.md" if (d / "cheatsheet.md").is_file() else None
     deck, site, doc = (d / "deck.html").is_file(), (d / "site" / "index.html").is_file(), e.get("file")
     if deck and site: sys.exit(f"{d}: one presentation per case: deck.html or site/, not both")
     if doc and not (d / doc).is_file(): sys.exit(f"{d}: file not found: {doc}")
@@ -591,6 +594,7 @@ def inspect_case(e, pdf):
     code, video = case_code(e), case_video(e)
     fm = [("overview", "Обзор", "index.html", False)]
     if md: fm.append(("notes", "Конспект", "notes/index.html", False))
+    if cs: fm.append(("cheatsheet", "Читлист", "cheatsheet/index.html", False))
     if deck or site: fm.append(("slides", "Слайды", "slides/index.html", False))
     if deck and re.search(r'<aside\b[^>]*class="[^"]*\bnotes\b', read(d / "deck.html")):
         fm.append(("speaker", "Режим спикера", "slides/index.html?speaker", False, True))  # for a second screen: a new tab
@@ -598,7 +602,7 @@ def inspect_case(e, pdf):
     if doc: fm.append(("doc", "PDF" if doc.lower().endswith(".pdf") and not deck_pdf else "Документ", "doc/index.html", False))
     if code: fm.append(("code", "Код", code["href"], code["ext"]))
     if video: fm.append(("video", "Видео", video["href"], video["ext"]))
-    return {"md": md, "deck": deck, "site": site, "doc": doc, "dpdf": dpdf, "committed": committed, "deck_pdf": deck_pdf,
+    return {"md": md, "cs": cs, "deck": deck, "site": site, "doc": doc, "dpdf": dpdf, "committed": committed, "deck_pdf": deck_pdf,
             "files": files, "code": code, "video": video,
             "formats": [dict(zip(("key", "label", "href", "ext", "blank"), f)) for f in fm]}
 
@@ -805,7 +809,7 @@ def video_page(e, c, p, dest, style, cover):
 
 def build_entry(cfg, c, e, dest, style, pdf):
     """Every case: the overview /<course>/<slug>/ (card, choice of materials) plus a page per material that needs one:
-    notes/ (notes.md), slides/ (deck.html, or a prebuilt site/), pdf/ (the printed deck), doc/ ("file"), code/, video/;
+    notes/ (notes.md), cheatsheet/ (cheatsheet.md), slides/ (deck.html, or a prebuilt site/), pdf/ (the printed deck), doc/ ("file"), code/, video/;
     downloads ("downloads", committed *.pdf). Every page has the same header and switcher (case_chrome)."""
     if not e.get("href") or e.get("type") == "link": return
     d, slug = e["dir"], e["slug"]
@@ -846,6 +850,14 @@ def build_entry(cfg, c, e, dest, style, pdf):
         (dest / "notes" / "index.html").write_text(
             case_page(e, c, "notes", f'<article class="nt-body">{body}</article>{strip}', style, None, "../", side=side, css=css + cp_css,
                       js=f"<script>{read(KIT / 'notes.js')}</script>{cp_js}"), encoding="utf-8")
+    if p["cs"]:  # the cheat sheet: cards of the konspekt's definitions and formulas; its own page, printed as a dense A4 sheet
+        body, ctoc = konspekt(d, style, p["cs"], up="../")
+        side = ('<nav class="nt-toc"><ol>' + "".join(f'<li class="l{l}"><a href="#{i}">{t}</a></li>' for l, i, t in ctoc) + "</ol></nav>") if len(ctoc) > 1 else ""
+        css = "\n" + read(KIT / "notes.css") + "\n" + read(KIT / "cheatsheet.css") + (katex_css(cfg) if 'class="katex"' in body else "")
+        (dest / "cheatsheet").mkdir(exist_ok=True)
+        (dest / "cheatsheet" / "index.html").write_text(
+            case_page(e, c, "cheatsheet", f'<article class="nt-body cl">{body}</article>', style, None, "../", side=side, css=css,
+                      js=f"<script>{read(KIT / 'notes.js')}</script>"), encoding="utf-8")
     cover = make_cover(e, dest, konspekt=bool(p["md"]))  # last: the konspekt page may be the card's only picture
     e["cover_name"] = cover
     text, css = "", ""

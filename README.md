@@ -44,6 +44,7 @@ Old links `/<course>/<case>/#anchor` (konspekt sections) forward to `notes/#anch
 |---|---|---|
 | Обзор | always | `/` |
 | Конспект | `notes.md` (or `"notes"`) | `notes/` |
+| Читлист | `cheatsheet.md` | `cheatsheet/` (cards; printed as a dense two-column A4 sheet, README § Cheat sheet) |
 | Слайды | `deck.html` or a prebuilt `site/` | `slides/` |
 | Режим спикера | the deck has `<aside class="notes">` | `slides/?speaker` (a separate window, kept in sync with the slides tab) |
 | PDF | CI prints the deck, or a committed `<case>.pdf`; or `"file"` is a PDF | `pdf/` (the browser's viewer in the page; the file is `slides/<case>.pdf`), or `doc/` |
@@ -112,6 +113,28 @@ hub's chapter table (the source `notes.md` is kept equal to it; a difference is 
   (an absolute URL, so a downloaded copy uses them too; without network it falls back to local fonts).
 
 The page `notes/index.html` is one self-contained file (also the offline copy, downloaded as `<case>.html`). See `kit/starter/notes.md`.
+
+## Cheat sheet
+
+`cheatsheet.md` (optional, next to `notes.md`) is a lookup sheet of the konspekt: each definition, statement, distribution formula
+and trap as a short card, without proofs. Markdown and formulas as in the konspekt; links are written for the case folder
+(`notes/#def-cdf` goes to the block in the konspekt). Cards sit in a grid under `##` sections (the contents):
+
+```html
+<div class="cl-grid" markdown>
+<div class="cl-c def" markdown>
+[опр. 3.1](notes/#def-cdf) **Функция распределения**
+
+$F_X(x)=P(X\le x)$
+
+для любой СВ
+</div>
+</div>
+```
+
+Kinds as the numbered blocks: `def`, `thm`, `ex`, `rem`, plus `trap`. Paragraphs of a card: head (label link, then the name),
+formula, notes. The overview tile counts the cards. Printing the page (`kit/cheatsheet.css`) gives two columns on A4,
+one line per card, without the header and contents.
 
 ## Decks
 
