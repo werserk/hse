@@ -189,11 +189,11 @@ def link(label, href, dl=False, attrs=""):
 
 def konspekt(src, style, md_name, up="", fix=None):
     """A Markdown file (+ HTML, widgets, formulas) → (body, contents [(level, id, text)]). `up` = prefix that turns links
-    written for the case folder into links from the page's own folder (the konspekt page is notes/index.html).
+    written for the case folder (incl. "../<case>/" to a sibling case) into links from the page's own folder (notes/index.html).
     `fix` rewrites the Markdown text first (ticket_fix)."""
     md, restore = math_out((fix or (lambda t: t))(read(src / md_name)))
     body = restore(inline_local(md_to_html(md), src, style, src / md_name, keys=False))
-    if up: body = re.sub(r'(\s(?:src|href|poster)=")(?!https?:|//|/|#|data:|mailto:|\.\./)([^"]+)"', lambda m: f'{m[1]}{up}{m[2]}"', body)
+    if up: body = re.sub(r'(\s(?:src|href|poster)=")(?!https?:|//|/|#|data:|mailto:)([^"]+)"', lambda m: f'{m[1]}{up}{m[2]}"', body)
     toc = [(int(l), i, t) for l, i, t in re.findall(r'<h([23]) id="([^"]+)">(.*?)</h\1>', body)]
     return body, toc
 
@@ -856,8 +856,7 @@ def build_entry(cfg, c, e, dest, style, pdf):
             case_page(e, c, "notes", f'<article class="nt-body">{body}</article>{strip}', style, None, "../", side=side, css=css + cp_css,
                       js=f"<script>{read(KIT / 'notes.js')}</script>{cp_js}"), encoding="utf-8")
     if p["cs"]:  # the cheat sheet: cards of the konspekt's definitions and formulas; its own page, printed as a dense A4 sheet
-        up_other = lambda t: re.sub(r'(\]\(|\s(?:src|href|poster)=")\.\./', r'\1../../', t)  # links to other cases: up= leaves "../" as is
-        body, ctoc = konspekt(d, style, p["cs"], up="../", fix=up_other)
+        body, ctoc = konspekt(d, style, p["cs"], up="../")
         side = toc_nav(ctoc)
         css = "\n" + read(KIT / "notes.css") + "\n" + read(KIT / "cheatsheet.css") + (katex_css(cfg) if 'class="katex"' in body else "")
         (dest / "cheatsheet").mkdir(exist_ok=True)
