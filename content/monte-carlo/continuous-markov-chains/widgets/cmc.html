@@ -1,0 +1,213 @@
+<!doctype html><meta charset="utf-8">
+<!-- Figures of «Цепи Маркова на непрерывном множестве состояний»; the figure is chosen by data-mode on the iframe.
+     Running chain AR(1): X_{n+1} = 0.8 X_n + eps, eps ~ N(0, 0.36); n-step law from x is N(0.8^n x, 1 - 0.64^n); pi = N(0, 1).
+     heat  (Рис. 1.1): kernel density p(x, y) as a map (row = from, column = to) and the row x = 3 with P(3, [2, 3]) as area.
+     ck    (Рис. 1.2): Chapman–Kolmogorov scheme: x at time 0, density of X_n over z, then from z into A (schematic).
+     dens  (Рис. 1.3): p^(n)(3, .) for n = 1, 2, 4, 8 and pi.
+     irr   (Рис. 2.1): f-cmp, two-segment chain that stays on its segment (✗ reducible) vs AR(1) (✓).
+     path  (Рис. 2.2): one AR(1) path of 300 steps from 3 (fixed seed), visits to B = [1; 1.5].
+     stair (Рис. 2.3): AR(1) changed at integer points: from k it jumps to k + 1 w.p. 1 - 1/(k+1)^2.
+     per   (Рис. 2.4): f-cmp, P^n(x, [1, 2]) for the two-segment flip chain (✗ no limit) vs AR(1) from 3 (✓ -> pi([1, 2])).
+     tv    (Рис. 3.1): p^(1)(3, .) = N(2.4, 0.36) vs pi; A* = {p > pi}; TV = area of the positive part.
+     tvn   (Рис. 3.2): TV between P^n(x, .) and pi for x = 0, 3, 10, n = 0..30.
+     Every number is computed here from the chain. Style «Роли», kit/fig.css. -->
+<style>
+.cur{stroke-width:2.2px}
+.thin{stroke-width:1px}
+.pn{margin:6px 0 0}
+.f-side .f-m,.f-v .f-m,.pn .f-m{font-family:var(--font-serif);font-style:italic}
+.segS{stroke:var(--foreground);stroke-width:2px}
+</style>
+<div id="root"></div>
+<script>
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'heat';
+const root=document.getElementById('root');
+const R=.8,V=.36;
+const f=(x,d=2)=>{const s=(+(+x).toFixed(d)).toString().replace('.',',');return s.startsWith('-')?'−'+s.slice(1):s};
+const npdf=(x,m,v)=>Math.exp(-((x-m)**2)/(2*v))/Math.sqrt(2*Math.PI*v);
+const law=(x,n)=>[x*R**n,1-R**(2*n)];          // X_n | X_0 = x  ~  N(mean, var)
+const erf=x=>{const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))};
+const ncdf=(x,m,v)=>.5*(1+erf((x-m)/Math.sqrt(2*v)));
+const nP=(a,b,m,v)=>ncdf(b,m,v)-ncdf(a,m,v);
+function tv(x,n){if(n==0)return 1;const [m,v]=law(x,n);let s=0;const h=.002,lo=Math.min(-9,m-9),hi=Math.max(9,m+9);for(let y=lo;y<hi;y+=h)s+=Math.abs(npdf(y,m,v)-npdf(y,0,1))*h;return s/2}
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+const L=(x1,y1,x2,y2,cls='f-axis')=>`<line class="${cls}" x1="${(+x1).toFixed(1)}" y1="${(+y1).toFixed(1)}" x2="${(+x2).toFixed(1)}" y2="${(+y2).toFixed(1)}"/>`;
+const poly=(pts,cls,close)=>`<${close?'polygon':'polyline'} class="${cls}" points="${pts.map(([a,b])=>a.toFixed(1)+','+b.toFixed(1)).join(' ')}"/>`;
+const M=(s,c='')=>`<tspan class="f-m ${c}">${s}</tspan>`;
+const grid=(a,b,h)=>{const o=[];for(let x=a;x<=b+1e-9;x+=h)o.push(+x.toFixed(6));return o};
+// a plot box: X maps data x to px, Y maps density to px
+function box(o){
+ const {x0,y0,w,h,xmin,xmax,ymax}=o,X=x=>x0+(x-xmin)/(xmax-xmin)*w,Y=y=>y0+h-y/ymax*h;
+ let ax=L(x0,y0+h,x0+w,y0+h)+L(x0,y0,x0,y0+h);
+ for(const t of (o.xt||[]))ax+=L(X(t),y0+h,X(t),y0+h+3)+T(X(t),y0+h+15,f(t),'f-sm f-num');
+ for(const t of (o.yt||[]))ax+=L(x0-3,Y(t),x0,Y(t))+T(x0-6,Y(t)+4,f(t),'f-sm f-num','end');
+ if(o.xl)ax+=T(x0+w,y0+h+30,o.xl,'f-lb','end');
+ return {X,Y,ax,curve:(g,a=xmin,b=xmax,cls='f-a f-edge')=>poly(grid(a,b,(xmax-xmin)/300).map(x=>[X(x),Y(g(x))]),cls),
+  area:(g,a,b,cls)=>poly([[X(a),Y(0)],...grid(a,b,(b-a)/120).map(x=>[X(x),Y(g(x))]),[X(b),Y(0)]],cls,true)};
+}
+const side=s=>`<div class="f-side">${s}</div>`;
+const fg=(fig,s)=>`<div class="f-g"><div>${fig}</div>${side(s)}</div>`;
+
+// ---- Рис. 1.1: kernel map and one row
+if(mode=='heat'){
+ const N=48,a=-4,b=4,c=(b-a)/N,S=232,x0=34,y0=22,px=S/N,pk=npdf(0,0,V);
+ const X=v=>x0+(v-a)/(b-a)*S,Yr=v=>y0+(v-a)/(b-a)*S; // rows: x grows downward, like matrix rows
+ let m='';
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){const xr=a+(i+.5)*c,yc=a+(j+.5)*c,d=npdf(yc,R*xr,V)/pk;if(d>.02)m+=`<rect class="f-a f-obs" x="${(x0+j*px).toFixed(1)}" y="${(y0+i*px).toFixed(1)}" width="${(px+.3).toFixed(1)}" height="${(px+.3).toFixed(1)}" opacity="${d.toFixed(2)}"/>`}
+ m+=`<rect class="f-frame" x="${x0}" y="${y0}" width="${S}" height="${S}"/>`;
+ for(const t of [-4,-2,0,2,4]){m+=T(X(t),y0+S+15,f(t),'f-sm f-num')+T(x0-6,Yr(t)+4,f(t),'f-sm f-num','end')}
+ m+=T(x0+S/2,y0-8,`куда: ${M('y')}`,'f-lb')+`<text class="f-lb" transform="translate(10 ${y0+S/2}) rotate(-90)" text-anchor="middle">откуда: <tspan class="f-m">x</tspan></text>`;
+ // row x = 3 and the set A = [2, 3] on the y axis
+ m+=`<rect class="f-axis" x="${x0}" y="${Yr(3)-px/2}" width="${S}" height="${px}" style="stroke:var(--foreground);stroke-width:1.5px"/>`+T(x0+S+6,Yr(3)+4,`${M('x','')} = 3`,'','start');
+ m+=`<rect class="f-hi f-ans" x="${X(2)}" y="${y0+S+20}" width="${X(3)-X(2)}" height="4" style="fill:var(--fig-hi)"/>`+T((X(2)+X(3))/2,y0+S+36,M('A','f-hi'),'');
+ const left=svg(300,300,m);
+ // the row as a density curve
+ const B=box({x0:36,y0:24,w:220,h:190,xmin:-1,xmax:5,ymax:.75,xt:[-1,0,1,2,3,4,5],yt:[0,.2,.4,.6],xl:''}),g=y=>npdf(y,R*3,V);
+ const P=nP(2,3,R*3,V);
+ let r=B.ax+B.area(g,2,3,'f-hi f-res')+B.curve(g);
+ r+=T(B.X(2.4)+30,B.Y(g(2.4))+4,'𝒩(2,4; 0,36)','f-sm','start')+T(B.X(2.5),B.Y(.12),f(P,3),'f-st f-num')+T(B.X(2.5),236+24,`${M('A','f-hi')} = [2; 3]`,'');
+ r+=T(36+110,12,`строка ${M('x')} = 3`,'f-lb')+T(256,238,M('y'),'','end');
+ root.innerHTML=`<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">${left}${svg(270,268,r)}</div>`+
+  `<p class="f-side pn">Слева яркость клетки — плотность перехода из ${M('x')} в ${M('y')}; яркая полоса идёт вдоль ${M('y')} = 0,8${M('x')}. Строка ${M('x')} = 3 справа нарисована кривой: это плотность 𝒩(2,4; 0,36). Красная площадь — вероятность из 3 попасть в ${M('A')} за шаг, <b>${f(P,3)}</b>; под всей кривой площадь 1.</p>`;
+}
+
+// ---- Рис. 1.2: Chapman–Kolmogorov, schematic
+if(mode=='ck'){
+ const W=560,H=250,cx0=60,cxn=280,cxm=480,yT=30,yB=210,ymid=(yT+yB)/2,zc=150,zs=34;
+ const zy=t=>t; let s='';
+ // time axes
+ for(const [x,lab] of [[cx0,'момент 0'],[cxn,`момент ${M('n')}`],[cxm,`момент ${M('n')}+${M('m')}`]])s+=T(x,H-6,lab,'f-lb');
+ s+=L(cxn,yT,cxn,yB,'f-frame')+L(cxm,yT,cxm,yB,'f-frame');
+ // density of X_n over z drawn sideways at time n
+ const dz=z=>Math.exp(-((z-zc)**2)/(2*zs*zs));
+ const pts=grid(yT,yB,2).map(z=>[cxn-dz(z)*70,z]);
+ s+=poly([[cxn,yT],...pts,[cxn,yB]],'f-a f-given',true)+poly(pts,'f-a f-edge');
+ // fan of paths x -> z_i
+ const zs_=[70,105,135,165,190];
+ for(const z of zs_)s+=L(cx0,ymid,cxn,z,'f-guide');
+ // the chosen z and its paths into A
+ const z=135,Aa=95,Ab=130;
+ s+=L(cx0,ymid,cxn,z,'f-a f-edge');
+ s+=`<rect class="f-hi f-res" x="${cxm-5}" y="${Aa}" width="10" height="${Ab-Aa}"/>`+T(cxm+12,(Aa+Ab)/2+5,M('A','f-hi'),'','start');
+ for(const t of [100,112,124])s+=`<path class="f-guide" d="M${cxn},${z} C${cxn+60},${z} ${cxm-60},${t} ${cxm},${t}" fill="none"/>`;
+ s+=`<path class="f-hi f-edge" d="M${cxn},${z} C${cxn+60},${z} ${cxm-60},${(Aa+Ab)/2} ${cxm-5},${(Aa+Ab)/2}" fill="none"/>`;
+ s+=`<circle class="f-ink f-obs" cx="${cx0}" cy="${ymid}" r="4"/>`+T(cx0-10,ymid+5,M('x'),'','end');
+ s+=`<circle class="f-ink f-obs" cx="${cxn}" cy="${z}" r="4"/>`+T(cxn+8,z-8,M('z'),'','start');
+ s+=T(cxn-80,yT+6,`${M('P')}<tspan dy="-7" class="f-sm">(</tspan><tspan class="f-m" style="font-size:12px">n</tspan><tspan class="f-sm">)</tspan><tspan dy="7">(${M('x')}, ${M('dz')})</tspan>`,'','middle');
+ s+=T((cxn+cxm)/2,z+40,`${M('P')}<tspan dy="-7" class="f-sm">(</tspan><tspan class="f-m" style="font-size:12px">m</tspan><tspan class="f-sm">)</tspan><tspan dy="7">(${M('z')}, ${M('A')})</tspan>`,'','middle');
+ root.innerHTML=fg(svg(W-40,H,s),`<b>Шаг 1.</b> За ${M('n')} шагов цепь из ${M('x')} попадает около какой-то точки ${M('z')}; синяя кривая — плотность ${M('X')}<sub>${M('n')}</sub>.<br><b>Шаг 2.</b> Из ${M('z')} за ${M('m')} шагов — в ${M('A')}; путь до ${M('z')} уже не важен.<br><b>Шаг 3.</b> Складываем по всем ${M('z')}: сумма становится интегралом.`);
+}
+
+// ---- Рис. 1.3: densities of X_n from 3
+if(mode=='dens'){
+ const B=box({x0:36,y0:16,w:330,h:180,xmin:-3.5,xmax:4.5,ymax:.72,xt:[-3,-2,-1,0,1,2,3,4],yt:[0,.2,.4,.6],xl:''}),ns=[1,2,4,8],op=[1,.75,.55,.4];
+ let s=B.ax+L(B.X(3),16,B.X(3),196,'f-guide');
+ s+=`<g style="stroke-dasharray:5 4">${B.curve(y=>npdf(y,0,1),-3.5,4.5,'f-b f-edge')}</g>`;
+ ns.forEach((n,j)=>{const [m,v]=law(3,n);s+=`<g opacity="${op[j]}">${B.curve(y=>npdf(y,m,v),-3.5,4.5,'f-a f-edge')}</g>`;
+  s+=T(n==2?B.X(m)-6:B.X(m),B.Y(npdf(m,m,v))-6,`${M('n')} = ${n}`,'f-a',n==2?'end':'middle')});
+ s+=T(B.X(-1.8),B.Y(npdf(-1.8,0,1))-6,`𝒩(0; 1)`,'f-b','end')+T(B.X(3)+4,26,'старт','f-sm','start')+T(366,228,M('y'),'','end');
+ const rows=ns.map(n=>{const [m,v]=law(3,n);return `${M('n')} = ${n}: 𝒩(${f(m)}; ${f(v)})`}).join('<br>');
+ root.innerHTML=fg(svg(380,236,s),`Плотность ${M('X')}<sub>${M('n')}</sub> при старте ${M('X')}<sub>0</sub> = 3 — это 𝒩(3·0,8<sup>${M('n')}</sup>; 1 − 0,64<sup>${M('n')}</sup>):<br>${rows}<br><b>Центр</b> уходит к 0, <b>дисперсия</b> растёт к 1: кривые приближаются к 𝒩(0; 1).`);
+}
+
+// ---- Рис. 2.1: reducible vs irreducible
+if(mode=='irr'){
+ const W=260,H=170,mk=(body)=>svg(W,H,body);
+ const axis=(X,y)=>L(X(-2.5),y,X(2.5),y,'f-frame')+[-2,-1,0,1,2].map(t=>L(X(t),y,X(t),y+3)+T(X(t),y+15,f(t),'f-sm f-num')).join('');
+ // left: chain stays on its own segment: from x in [1,2] uniform on [1,2]
+ {var X=v=>20+(v+2.5)/5*220,y=120,hs=60;
+  var a=axis(X,y)+L(X(-2),y,X(-1),y,'segS')+L(X(1),y,X(2),y,'segS')+T(X(0),y-8,M('S')+' — два отрезка','f-sm')+`<rect class="f-a f-given" x="${X(1)}" y="${y-hs}" width="${X(2)-X(1)}" height="${hs}"/>`+L(X(1),y-hs,X(2),y-hs,'f-a f-edge');
+  a+=`<rect class="f-hi f-ans" x="${X(-2)}" y="${y-3}" width="${X(-1)-X(-2)}" height="6"/>`+T((X(-2)+X(-1))/2,y-12,M('A','f-hi'),'');
+  a+=`<circle class="f-ink f-obs" cx="${X(1.5)}" cy="${y}" r="3.5"/>`+T(X(1.5),y+30,`${M('x')} = 1,5`,'f-sm');
+  var left=mk(a)}
+ // right: AR(1) from 1.5: density on the whole line
+ {const m=R*1.5,v=V,ymax=.7,y=120,h=90,Y=d=>y-d/ymax*h;let b=axis(X,y);
+  b+=poly([[X(-2.5),y],...grid(-2.5,2.5,.02).map(t=>[X(t),Y(npdf(t,m,v))]),[X(2.5),y]],'f-a f-given',true)+poly(grid(-2.5,2.5,.02).map(t=>[X(t),Y(npdf(t,m,v))]),'f-a f-edge');
+  b+=`<rect class="f-hi f-ans" x="${X(-2)}" y="${y-3}" width="${X(-1)-X(-2)}" height="6"/>`+T((X(-2)+X(-1))/2,y-12,M('A','f-hi'),'');
+  b+=`<circle class="f-ink f-obs" cx="${X(1.5)}" cy="${y}" r="3.5"/>`+T(X(1.5),y+30,`${M('x')} = 1,5`,'f-sm');
+  var right=mk(b),pA=nP(-2,-1,m,v)}
+ root.innerHTML=`<div class="f-cmp" style="--w:${W}px"><div class="bad"><p class="f-ttl">Цепь остаётся на своём отрезке</p>${left}<p class="f-v"><b>✗ разложима</b><br>Из ${M('x')} = 1,5 цепь не выходит за [1; 2]: ${M('P')}<sup>(${M('n')})</sup>(${M('x')}, ${M('A')}) = 0 при всех ${M('n')}.</p></div>`+
+  `<div class="ok"><p class="f-ttl">AR(1)</p>${right}<p class="f-v"><b>✓ неразложима</b><br>Плотность шага положительна на всей прямой: ${M('P')}(1,5; ${M('A')}) = ${f(pA,5)} &gt; 0.</p></div></div>`;
+}
+
+// ---- Рис. 2.2: one path and its visits to B
+if(mode=='path'){
+ let st=99>>>0;const u=()=>{st=(Math.imul(st,1664525)+1013904223)>>>0;return (st+.5)/4294967296};
+ const gs=()=>Math.sqrt(-2*Math.log(u()))*Math.cos(2*Math.PI*u());
+ const N=300,xs=[3];for(let n=1;n<=N;n++)xs.push(R*xs[n-1]+Math.sqrt(V)*gs());
+ const Ba=1,Bb=1.5,x0=34,y0=10,w=380,h=170,ymin=-3.5,ymax=3.5,X=n=>x0+n/N*w,Y=v=>y0+(ymax-v)/(ymax-ymin)*h;
+ let s=L(x0,y0+h,x0+w,y0+h)+L(x0,y0,x0,y0+h);
+ for(const t of [-3,-2,-1,0,1,2,3])s+=L(x0-3,Y(t),x0,Y(t))+T(x0-6,Y(t)+4,f(t),'f-sm f-num','end');
+ for(const t of [0,50,100,150,200,250,300])s+=L(X(t),y0+h,X(t),y0+h+3)+T(X(t),y0+h+15,t,'f-sm f-num');
+ s+=`<rect class="f-b f-given" x="${x0}" y="${Y(Bb)}" width="${w}" height="${Y(Ba)-Y(Bb)}"/>`+T(x0+w+6,(Y(Ba)+Y(Bb))/2+5,M('B','f-b'),'','start');
+ s+=poly(xs.map((v,n)=>[X(n),Y(v)]),'f-a f-edge thin');
+ const vis=[];xs.forEach((v,n)=>{if(n>0&&v>=Ba&&v<=Bb)vis.push(n)});
+ for(const n of vis)s+=`<circle class="f-hi f-obs" cx="${X(n).toFixed(1)}" cy="${Y(xs[n]).toFixed(1)}" r="3"/>`;
+ s+=T(x0+w,y0+h+30,M('n'),'','end');
+ const per=[0,1,2].map(k=>vis.filter(n=>n>100*k&&n<=100*(k+1)).length);
+ root.innerHTML=fg(svg(w+60,y0+h+36,s),`Одна траектория AR(1) из ${M('X')}<sub>0</sub> = 3, 300 шагов. Полоса — множество ${M('B')} = [1; 1,5].<br>Красные точки — моменты, когда ${M('X')}<sub>${M('n')}</sub> ∈ ${M('B')}: <b>${vis.length}</b> раз; по сотням шагов ${per.join(', ')}. Попадания не кончаются после старта.`);
+}
+
+// ---- Рис. 2.3: AR(1) changed at the integers
+if(mode=='stair'){
+ const K=5,x0=20,w=400,y=150,X=v=>x0+(v+1.2)/(K+1.6)*w;
+ let s=L(X(-1.2),y,X(K+.4),y,'f-frame');
+ for(let k=-1;k<=K;k++)s+=L(X(k),y,X(k),y+3)+T(X(k),y+16,f(k),'f-sm f-num');
+ // AR step density from 0 drawn faintly, as the "ordinary" move
+ for(let k=1;k<K;k++){const p=1-1/((k+1)**2),xa=X(k),xb=X(k+1),mx=(xa+xb)/2,top=y-60;
+  s+=`<path class="f-hi f-edge" d="M${xa},${y-4} Q${mx},${top} ${xb-3},${y-6}" fill="none"/>`+`<path class="f-hi f-obs" d="M${xb-3},${y-6} l-7,-1 l4,-6 z"/>`;
+  s+=T(mx,top+8,`${(k+1)**2-1}/${(k+1)**2}`,'f-hi f-num');
+  s+=L(xa,y+22,xa,y+40,'f-guide')+T(xa,y+54,`1/${(k+1)**2}`,'f-sm f-num')}
+ for(let k=1;k<=K;k++)s+=`<circle class="f-hi f-obs" cx="${X(k)}" cy="${y}" r="4"/>`;
+ s+=T(X(K)+16,y-8,'…','f-lb','start')+T(X(-.6),y+54,'шаг AR(1):','f-sm','middle');
+ const pr=[];let p=1;for(let k=1;k<=6;k++){p*=1-1/((k+1)**2);pr.push(p)}
+ root.innerHTML=fg(svg(w+40,y+64,s),`Из целой точки ${M('k')} = 1, 2, 3, … цепь прыгает в ${M('k')} + 1 (красная дуга) или с вероятностью 1/(${M('k')}+1)<sup>2</sup> делает обычный шаг AR(1). Из остальных точек — обычный шаг.<br><b>Уйти по лестнице навсегда</b> из 1: произведение вероятностей дуг. После ${pr.length} дуг ${pr.map(v=>f(v,3)).join(', ')} → ½.`);
+}
+
+// ---- Рис. 2.4: periodic vs aperiodic
+if(mode=='per'){
+ const W=284,H=170,Nn=8,x0=30,y0=12,w=196,h=120,X=n=>x0+(n-.5)/Nn*w,Y=v=>y0+h-v*h,bw=w/Nn*.55;
+ const chart=(vals,lim,lab)=>{let s=L(x0,y0+h,x0+w,y0+h)+L(x0,y0,x0,y0+h);
+  for(const t of [0,.5,1])s+=L(x0-3,Y(t),x0,Y(t))+T(x0-6,Y(t)+4,f(t),'f-sm f-num','end');
+  vals.forEach((v,i)=>{s+=`<rect class="f-a f-obs" x="${(X(i+1)-bw/2).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(.8,y0+h-Y(v)).toFixed(1)}"/>`+T(X(i+1),y0+h+14,i+1,'f-sm f-num')});
+  s+=L(x0,Y(lim),x0+w,Y(lim),'f-b f-edge')+`<line class="f-guide" x1="${x0}" x2="${x0+w}" y1="${Y(lim)}" y2="${Y(lim)}"/>`+T(x0+w+4,Y(lim)+4,lab,'f-b','start')+T(x0+w,y0+h+30,M('n'),'','end');
+  return svg(W,H,s)};
+ const flip=[...Array(Nn)].map((_,i)=>(i+1)%2==0?1:0);
+ const ar=[...Array(Nn)].map((_,i)=>{const [m,v]=law(3,i+1);return nP(1,2,m,v)}),piA=nP(1,2,0,1);
+ root.innerHTML=`<div class="f-cmp" style="--w:${W}px"><div class="bad"><p class="f-ttl">Прыжки между отрезками, старт 1,5</p>${chart(flip,.5,'π = ½')}<p class="f-v"><b>✗ периодическая</b><br>${M('P')}<sup>(${M('n')})</sup>(1,5; [1; 2]) = 0, 1, 0, 1, …: предела нет, хотя π существует.</p></div>`+
+  `<div class="ok"><p class="f-ttl">AR(1), старт 3</p>${chart(ar,piA,`π = ${f(piA,3)}`)}<p class="f-v"><b>✓ ациклическая</b><br>${M('P')}<sup>(${M('n')})</sup>(3; [1; 2]) = ${ar.slice(0,4).map(v=>f(v,2)).join('; ')}; … → ${f(piA,3)}.</p></div></div>`;
+}
+
+// ---- Рис. 3.1: TV as area
+if(mode=='tv'){
+ const [m,v]=law(3,1),p=y=>npdf(y,m,v),q=y=>npdf(y,0,1);
+ // crossings of p and q by bisection
+ const cross=(a,b)=>{for(let i=0;i<80;i++){const c=(a+b)/2;((p(a)-q(a))*(p(c)-q(c))<=0)?b=c:a=c}return (a+b)/2};
+ const c1=cross(0,2.4),c2=cross(2.4,8);
+ const B=box({x0:36,y0:16,w:330,h:180,xmin:-3.5,xmax:4.5,ymax:.72,xt:[-3,-2,-1,0,1,2,3,4],yt:[0,.2,.4,.6]});
+ const band=(a,b,top,bot,cls)=>poly([...grid(a,b,(b-a)/150).map(x=>[B.X(x),B.Y(top(x))]),...grid(a,b,(b-a)/150).reverse().map(x=>[B.X(x),B.Y(bot(x))])],cls,true);
+ let s=B.ax+band(c1,4.5,p,q,'f-hi f-res')+band(-3.5,c1,q,p,'f-b f-given');
+ s+=B.curve(q,-3.5,4.5,'f-b f-edge')+B.curve(p,-3.5,4.5,'f-a f-edge');
+ s+=`<rect class="f-hi f-obs" x="${B.X(c1)}" y="${B.Y(0)+20}" width="${B.X(4.5)-B.X(c1)}" height="3"/>`+T(B.X(c1),B.Y(0)+36,`${M('A','f-hi')}* = {${M('p')} &gt; π}`,'','start');
+ s+=T(B.X(2.4)+22,B.Y(p(2.4))+4,`${M('p')}<tspan dy="-7" class="f-sm">(1)</tspan><tspan dy="7">(3, ${M('y')})</tspan>`,'f-a','start')+T(B.X(-1.6),B.Y(q(-1.6))-6,'π','f-b','end');
+ const pA=nP(c1,c2,m,v),qA=nP(c1,c2,0,1);
+ root.innerHTML=fg(svg(380,256,s),`Синяя — распределение ${M('X')}<sub>1</sub> из точки 3, охра — π. Кривые пересекаются в ${M('y')} ≈ ${f(c1)}${c2<4.5?'':` (и в ${f(c2)}, за краем рисунка)`}.<br>${M('A')}* — где синяя выше: вероятность ${f(pA,3)} против ${f(qA,3)} у π; разница <b>${f(pA-qA,3)}</b> — это красная площадь.<br>Охристая площадь (где π выше) такая же: обе кривые ограничивают площадь 1.`);
+}
+
+// ---- Рис. 3.2: TV vs n for several starts
+if(mode=='tvn'){
+ const Nn=30,x0=36,y0=12,w=330,h=170,X=n=>x0+n/Nn*w,Y=v=>y0+h-v*h;
+ let s=L(x0,y0+h,x0+w,y0+h)+L(x0,y0,x0,y0+h);
+ for(const t of [0,.5,1])s+=L(x0-3,Y(t),x0,Y(t))+T(x0-6,Y(t)+4,f(t),'f-sm f-num','end');
+ for(const t of [0,5,10,15,20,25,30])s+=L(X(t),y0+h,X(t),y0+h+3)+T(X(t),y0+h+15,t,'f-sm f-num');
+ const starts=[[0,'f-c'],[3,'f-a'],[10,'f-b']],tab={};
+ for(const [x,c] of starts){const pts=[...Array(Nn+1).keys()].map(n=>[n,tv(x,n)]);tab[x]=pts;
+  s+=poly(pts.map(([n,v])=>[X(n),Y(v)]),c+' f-edge');
+  const lab=pts[x==0?1:x==3?6:12];s+=T(X(lab[0])+6,Y(lab[1])-6,`${M('x')} = ${x}`,c,'start')}
+ s+=T(x0+w,y0+h+30,M('n'),'','end');
+ root.innerHTML=fg(svg(380,y0+h+36,s),`‖${M('P')}<sup>(${M('n')})</sup>(${M('x')}, ·) − π‖<sub>TV</sub> для трёх стартов.<br>Из 3: ${[1,2,4,8,15].map(n=>`${M('n')} = ${n}: ${f(tab[3][n][1])}`).join('; ')}.<br>Из 10 при ${M('n')} = 5 ещё ${f(tab[10][5][1])}, при ${M('n')} = 10 — ${f(tab[10][10][1])}. Чем дальше старт, тем позже кривая начинает падать.`);
+}
+</script>
+<script>/*fit-width*/(function(){var d=document.documentElement;function f(){d.style.zoom="";var w=d.clientWidth,s=d.scrollWidth;if(s>w+1)d.style.zoom=Math.max(.5,w/s)}addEventListener("load",f);addEventListener("resize",f);addEventListener("click",function(){setTimeout(f,60)});setTimeout(f,200)})()</script>
