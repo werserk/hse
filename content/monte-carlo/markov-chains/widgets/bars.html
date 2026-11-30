@@ -1,0 +1,160 @@
+<!doctype html><meta charset="utf-8">
+<!-- Distributions as bars, «Цепи Маркова: от условия к ответу»; the figure is chosen by data-mode on the iframe.
+     limit (Рис. 4.2, comparison ✓/✗): start in 1 of the five-state chain; μPⁿ at n = 40 and 41 for the chain as is (✓ equal)
+           and with 3 ⇄ 4 made deterministic (✗ even and odd n differ). States 3, 4 f-a, state 5 f-b.
+     ehr   (Рис. 6.2): Ehrenfest chain N = 6 from 0: π, the limit over even n and over odd n; even j f-a, odd j f-b.
+     π is exact; a distribution at large n is computed in floating point and shown as the fraction it equals to 10⁻⁹
+     (the remaining terms decay like 2⁻ⁿ). Style «Роли», kit/fig.css. -->
+<style>
+.f-cmp{--w:280px}
+</style>
+<div id="root"></div>
+<script>
+const root=document.getElementById('root');
+// ---- exact fractions [p, q]
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const Q=(p,q=1)=>{if(q<0){p=-p;q=-q}const g=gcd(p,q)||1;return [p/g,q/g]};
+const qa=(a,b)=>Q(a[0]*b[1]+b[0]*a[1],a[1]*b[1]),qm=(a,b)=>Q(a[0]*b[0],a[1]*b[1]);
+const qs=(a,b)=>qa(a,[-b[0],b[1]]),qd=(a,b)=>Q(a[0]*b[1],a[1]*b[0]);
+const qz=a=>a[0]==0,qe=(a,b)=>a[0]==b[0]&&a[1]==b[1],qn=a=>a[0]/a[1],qsum=v=>v.reduce(qa,Q(0));
+// a fraction as a/b (glyphs like ⅓ render too small in the figure font)
+const fr=a=>a[1]==1?String(a[0]).replace('-','−'):`${a[0]<0?'−':''}${Math.abs(a[0])}/${a[1]}`,fp=fr;
+const mmul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>qa(s,qm(a,B[k][j])),Q(0))));
+const vmul=(v,P)=>P[0].map((_,j)=>v.reduce((s,a,k)=>qa(s,qm(a,P[k][j])),Q(0)));
+// exact Gauss–Jordan elimination: x with A x = b
+function solve(A,b){const n=b.length;let M=A.map((r,i)=>[...r,b[i]]);
+ for(let c=0;c<n;c++){const p=M.findIndex((r,i)=>i>=c&&!qz(r[c]));[M[c],M[p]]=[M[p],M[c]];
+  for(let r=0;r<n;r++)if(r!=c&&!qz(M[r][c])){const f=qd(M[r][c],M[c][c]);M[r]=M[r].map((v,j)=>qs(v,qm(f,M[c][j])))}}
+ return M.map((r,i)=>qd(r[n],r[i]))}
+// stationary distribution: π(P − I) = 0 with one equation replaced by Σπ = 1
+function stat(P){const n=P.length,A=P[0].map((_,j)=>P.map((r,i)=>qs(r[j],Q(+(i==j)))));
+ A[n-1]=A[n-1].map(()=>Q(1));return solve(A,A.map((_,i)=>Q(+(i==n-1))))}
+// a float that is a fraction with a small denominator (|error| < 1e-9), else null
+const rat=(x,maxd=1000)=>{for(let d=1;d<=maxd;d++){const p=Math.round(x*d);if(Math.abs(x-p/d)<1e-9)return Q(p,d)}return null};
+const fpow=(v,P,n)=>{const F=P.map(r=>r.map(qn));for(let t=0;t<n;t++)v=F[0].map((_,j)=>v.reduce((s,a,k)=>s+a*F[k][j],0));return v};
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+// math text for a <text class="f-m">: Latin letters italic, the rest upright; _{…} is a subscript
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-z]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+// HTML math: hm('P',null,'1,2') = P_{1,2}
+const hm=(b,sp,sb)=>`<i>${b}</i>${sp!=null?`<sup>${sp}</sup>`:''}${sb!=null?`<sub>${sb}</sub>`:''}`;
+const f2=(x,y)=>`${x.toFixed(1)} ${y.toFixed(1)}`;
+let R=16;
+// node: role '' = neutral outline; o.ring = extra outline (f-ans: asked; f-ink: marked); o.fade; o.cls (fade-in)
+function node([x,y],lab,role='',o={}){
+ let s=`<g class="${o.cls||''}"${o.fade?' opacity=".3"':''}>`;
+ if(role)s+=`<circle class="${role} f-given" cx="${x}" cy="${y}" r="${R}"/><circle class="${role} f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ else s+=`<circle class="f-ink f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ if(o.dbl)s+=`<circle class="f-axis" cx="${x}" cy="${y}" r="${R-4}"/>`;
+ s+=T(x,y+4,lab,'f-st');
+ if(o.ring)s+=`<circle class="${o.ring}${o.ring=='f-ink'||o.ring=='f-a'||o.ring=='f-b'?' f-edge thk':''}" cx="${x}" cy="${y}" r="${R+4.5}"/>`;
+ return s+'</g>';
+}
+const head=(x,y,ux,uy,role)=>{const L=8,W=4.2,bx=x-ux*L,by=y-uy*L;
+ return `<path class="${role} f-obs" d="M${f2(x,y)}L${f2(bx-uy*W,by+ux*W)}L${f2(bx+uy*W,by-ux*W)}Z"/>`};
+// arrow a → b; bend > 0 bulges to the left of the direction (up for a rightward arrow); label beside the middle
+function arc(A,B,o={}){
+ const {bend=0,lab='',role='',thk=false,fade=false,dash=false,lo=11,lx=0,ly=0,sg=0,eg=0,lcls='',cls=''}=o;
+ const [x1,y1]=A,[x2,y2]=B,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L;
+ const cx=(x1+x2)/2+nx*bend,cy=(y1+y2)/2+ny*bend;
+ const u=(px,py,qx,qy)=>{const l=Math.hypot(qx-px,qy-py);return [(qx-px)/l,(qy-py)/l]};
+ const [ax,ay]=u(x1,y1,cx,cy),[bx,by]=u(x2,y2,cx,cy);
+ const sx=x1+ax*(R+sg),sy=y1+ay*(R+sg),ex=x2+bx*(R+1+eg),ey=y2+by*(R+1+eg);
+ const [tx,ty]=u(cx,cy,ex,ey),px=ex-tx*7,py=ey-ty*7;
+ const st=role?`${role} f-edge`:(thk?'f-ink f-edge':'f-axis');
+ let s=`<g class="${cls}"${fade?' opacity=".3"':''}><path class="${st}${thk?' thk':''}${dash?' dsh':''}" d="M${f2(sx,sy)}Q${f2(cx,cy)} ${f2(px,py)}"/>`;
+ s+=head(ex,ey,tx,ty,role||'f-ink');
+ if(lab){const sg=bend<0?-1:1,mx=.25*sx+.5*cx+.25*ex+nx*sg*lo+lx,my=.25*sy+.5*cy+.25*ey+ny*sg*lo+ly;s+=T(mx,my+4,lab,'f-num '+lcls)}
+ return s+'</g>';
+}
+// loop at a node; th = direction in degrees (−90 above, 0 right, 90 below, 180 left); label at distance ld along th
+function loop([x,y],lab,o={}){
+ const {th=-90,thk=false,fade=false,dash=false,ld=R+40,lx=0,ly=0,lcls='',cls=''}=o,d=Math.PI/180,t=th*d;
+ const P=(r,a)=>[x+r*Math.cos(a),y+r*Math.sin(a)];
+ const [sx,sy]=P(R,t-25*d),[ex,ey]=P(R+1,t+25*d),[c1x,c1y]=P(R+49,t-27*d),[c2x,c2y]=P(R+49,t+27*d);
+ const l=Math.hypot(ex-c2x,ey-c2y),tx=(ex-c2x)/l,ty=(ey-c2y)/l,[lpx,lpy]=P(ld,t);
+ return `<g class="${cls}"${fade?' opacity=".3"':''}><path class="${thk?'f-ink f-edge thk':'f-axis'}${dash?' dsh':''}" d="M${f2(sx,sy)}C${f2(c1x,c1y)} ${f2(c2x,c2y)} ${f2(ex-tx*7,ey-ty*7)}"/>`+
+  head(ex,ey,tx,ty,'f-ink')+(lab?T(lpx+lx,lpy+4+ly,lab,'f-num '+lcls):'')+'</g>';
+}
+const rect=(x,y,w,h,cls,rx=0)=>`<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"${rx?` rx="${rx}"`:''}/>`;
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+// ---- stepper (assets/stepper.html of the konspekt skill): S[i] = {t, d, n, ms}; fig(k, m, anim) draws step k with
+// its first m of n elements; moving one step forward reveals them one per ms, a jump or a move back is immediate
+function stepper(S,fig){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ const $=id=>document.getElementById(id);let k=0,m=0,timer=null;window.stepperBusy=false;
+ function draw(anim){
+  $('fig').innerHTML=fig(k,m,anim);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){
+  clearInterval(timer);timer=null;window.stepperBusy=false;i=Math.max(0,Math.min(S.length-1,i));
+  const fwd=i==k+1,s=S[i];k=i;
+  if(fwd&&s.n&&s.ms){
+   window.stepperBusy=true;m=0;draw();
+   const t=timer=setInterval(()=>{m++;draw(true);if(m>=s.n){clearInterval(t);setTimeout(()=>{if(timer===t)window.stepperBusy=false},700)}},s.ms);
+   return;
+  }
+  m=s.n||0;draw();
+ }
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ // reserve the tallest step list, so the frame does not resize between steps
+ let hmax=0;for(k=0;k<S.length;k++){m=S[k].n||0;draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;m=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'limit';
+const M=rows=>rows.map(r=>r.map(v=>Array.isArray(v)?Q(...v):Q(v)));
+// μPⁿ as fractions (null if a value is not a small fraction to 10⁻⁹)
+const dist=(P,s,n)=>fpow(P.map((_,i)=>+(i==s)),P,n).map(x=>rat(x,1000));
+const same=(u,w)=>u.every((x,i)=>x&&w[i]&&qe(x,w[i]));
+// a row of bars: o = {x0, slot, base, H, vals, role(j), label}
+function bars(o){
+ let s=`<line class="f-axis" x1="${o.x0}" x2="${o.x0+o.vals.length*o.slot}" y1="${o.base}" y2="${o.base}"/>`;
+ o.vals.forEach((v,j)=>{const x=o.x0+(j+.5)*o.slot,h=qn(v)*o.H;
+  if(!qz(v))s+=rect((x-10).toFixed(1),(o.base-h).toFixed(1),20,h.toFixed(1),`${o.role(j)} f-obs`);
+  s+=T(x,o.base-h-5,fr(v),qz(v)?'f-sm f-num':'f-num')});
+ return s+o.label;
+}
+
+if(mode=='limit'){
+ const P=M([[[1,4],[1,4],[1,4],0,[1,4]],[[1,2],0,0,[1,2],0],[0,0,[2,3],[1,3],0],[0,0,[1,2],[1,2],0],[0,0,0,0,1]]);
+ // the same chain with rows 3 and 4 replaced: 3 → 4 and 4 → 3 with probability 1
+ const Pc=P.map((r,i)=>i==2||i==3?r.map((_,j)=>Q(+(j==5-i))):r);
+ const ns=[40,41],role=j=>j==4?'f-b':'f-a',W=280;
+ const panel=(PP,cls,ttl,verdict)=>{
+  const D=ns.map(n=>dist(PP,0,n)),eq=same(D[0],D[1]);
+  let s='';
+  D.forEach((d,r)=>{const base=78+r*84;
+   s+=bars({x0:60,slot:44,base,H:120,vals:d,role,label:T(52,base,mt(`n = ${ns[r]}`),'f-m','end')})});
+  P.forEach((_,j)=>s+=T(60+(j+.5)*44,78+84+20,j+1,'f-st'+(j>=2?' '+role(j):'')));
+  s+=T(52,78+84+20,'состояние','f-sm','end');
+  return {eq,html:`<div class="${cls}"><div class="f-ttl">${ttl}</div>${svg(W,190,s)}<p class="f-v">${verdict(D,eq)}</p></div>`};
+ };
+ const L=panel(P,'ok','Цепь как есть',(D,eq)=>eq?`<b>✓ предел есть</b><br>При <i>n</i> = ${ns.join(' и ')} распределения совпадают: (${D[0].map(fr).join(', ')}).`:'<b>?</b>');
+ const Rp=panel(Pc,'bad','3 → 4 и 4 → 3 с вероятностью 1',(D,eq)=>!eq?`<b>✗ предела нет</b><br>Чётные и нечётные <i>n</i> расходятся: 3 и 4 меняются местами на каждом шаге.`:'<b>?</b>');
+ root.innerHTML=`<div class="f-cmp">${L.html}${Rp.html}</div>`;
+}
+
+if(mode=='ehr'){
+ const N=6,ids=[...Array(N+1).keys()];
+ const P=ids.map(i=>ids.map(j=>j==i+1?Q(N-i,N):j==i-1?Q(i,N):Q(0)));
+ const pi=stat(P),ev=dist(P,0,200),od=dist(P,0,201),role=j=>j%2?'f-b':'f-a';
+ const avg=ids.every(j=>qe(qm(qa(ev[j],od[j]),Q(1,2)),pi[j]));
+ const twice=ids.every(j=>qe((j%2?od:ev)[j],qm(pi[j],Q(2)))&&qz((j%2?ev:od)[j]));
+ const rows=[[pi,'π','f-m'],[ev,'чётные','f-lb'],[od,'нечётные','f-lb']],x0=76,slot=46,H=96,b0=80,dy=84;
+ let s='';
+ rows.forEach(([v,lab,c],r)=>{const base=b0+r*dy;
+  s+=bars({x0,slot,base,H,vals:v,role,label:T(x0-8,base,lab=='π'?lab:`${lab} <tspan class="f-m">n</tspan>`,c,'end')})});
+ ids.forEach(j=>s+=T(x0+(j+.5)*slot,b0+2*dy+20,j,'f-st '+role(j)));
+ s+=T(x0+7*slot+4,b0+2*dy+20,mt('j'),'f-m','start');
+ root.innerHTML=side(svg(400,b0+2*dy+28,s),`<p class="f-ttl">Старт в 0, <i>N</i> = ${N}</p>`+
+  `<b>π</b> — стационарное распределение Bin(${N}, 1/2): π<sub><i>j</i></sub> — число способов выбрать <i>j</i> шаров из ${N}, делённое на ${2**N}.<br><br>`+
+  `При чётных <i>n</i> цепь стоит на чётном <i>j</i>, при нечётных — на нечётном${twice?': предел вдоль каждой чётности равен 2π<sub><i>j</i></sub> на своих <i>j</i> и 0 на чужих':''}.<br><br>`+
+  `Пределы живут на разных чётностях и не равны π, ${avg?'но их среднее — <b>π</b>':'и их среднее не равно π'}.`);
+}
+</script>

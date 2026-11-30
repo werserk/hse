@@ -1,0 +1,246 @@
+<!doctype html><meta charset="utf-8">
+<!-- Graphs and matrices of «Цепи Маркова: от условия к ответу»; the figure is chosen by data-mode on the iframe.
+     queue   (Рис. 1.1, stepper): queue of at most 3 people, arrival 1/3 (lost when full), else one leaves; steps
+             states · the two outcomes from 1 · row 1 of P · the other rows (loops at 0 and 3).
+     signals (Рис. 1.2): 0 помеха f-b, 1 чистый f-a, P = [[2/5, 3/5], [2/5, 3/5]]: equal rows.
+     five    (Рис. 4.1): five-state chain; {1, 2} inessential (dashed), {3, 4} essential class f-a, {5} absorbing f-b.
+     bip     (Рис. 4.3): irreducible period-2 chain on 0..3; cyclic classes C₀ f-a, C₁ f-b; π computed exactly.
+     ehr     (Рис. 6.1): Ehrenfest chain N = 6 and two urns for k = 2; even k f-a, odd k f-b.
+     Every probability, class and fraction is computed here from the matrices. Style «Роли», kit/fig.css. -->
+<style>
+.cnt{min-width:64px}
+.thk{stroke-width:2.5px}
+.dsh{stroke-dasharray:5 4}
+.nw{animation:fi .6s ease both}
+@keyframes fi{from{opacity:0}}
+</style>
+<div id="root"></div>
+<script>
+const root=document.getElementById('root');
+// ---- exact fractions [p, q]
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const Q=(p,q=1)=>{if(q<0){p=-p;q=-q}const g=gcd(p,q)||1;return [p/g,q/g]};
+const qa=(a,b)=>Q(a[0]*b[1]+b[0]*a[1],a[1]*b[1]),qm=(a,b)=>Q(a[0]*b[0],a[1]*b[1]);
+const qs=(a,b)=>qa(a,[-b[0],b[1]]),qd=(a,b)=>Q(a[0]*b[1],a[1]*b[0]);
+const qz=a=>a[0]==0,qe=(a,b)=>a[0]==b[0]&&a[1]==b[1],qn=a=>a[0]/a[1],qsum=v=>v.reduce(qa,Q(0));
+// a fraction as a/b (glyphs like ⅓ render too small in the figure font)
+const fr=a=>a[1]==1?String(a[0]).replace('-','−'):`${a[0]<0?'−':''}${Math.abs(a[0])}/${a[1]}`,fp=fr;
+const mmul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>qa(s,qm(a,B[k][j])),Q(0))));
+const vmul=(v,P)=>P[0].map((_,j)=>v.reduce((s,a,k)=>qa(s,qm(a,P[k][j])),Q(0)));
+// exact Gauss–Jordan elimination: x with A x = b
+function solve(A,b){const n=b.length;let M=A.map((r,i)=>[...r,b[i]]);
+ for(let c=0;c<n;c++){const p=M.findIndex((r,i)=>i>=c&&!qz(r[c]));[M[c],M[p]]=[M[p],M[c]];
+  for(let r=0;r<n;r++)if(r!=c&&!qz(M[r][c])){const f=qd(M[r][c],M[c][c]);M[r]=M[r].map((v,j)=>qs(v,qm(f,M[c][j])))}}
+ return M.map((r,i)=>qd(r[n],r[i]))}
+// stationary distribution: π(P − I) = 0 with one equation replaced by Σπ = 1
+function stat(P){const n=P.length,A=P[0].map((_,j)=>P.map((r,i)=>qs(r[j],Q(+(i==j)))));
+ A[n-1]=A[n-1].map(()=>Q(1));return solve(A,A.map((_,i)=>Q(+(i==n-1))))}
+// a float that is a fraction with a small denominator (|error| < 1e-9), else null
+const rat=(x,maxd=1000)=>{for(let d=1;d<=maxd;d++){const p=Math.round(x*d);if(Math.abs(x-p/d)<1e-9)return Q(p,d)}return null};
+const fpow=(v,P,n)=>{const F=P.map(r=>r.map(qn));for(let t=0;t<n;t++)v=F[0].map((_,j)=>v.reduce((s,a,k)=>s+a*F[k][j],0));return v};
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+// math text for a <text class="f-m">: Latin letters italic, the rest upright; _{…} is a subscript
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-z]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+// HTML math: hm('P',null,'1,2') = P_{1,2}
+const hm=(b,sp,sb)=>`<i>${b}</i>${sp!=null?`<sup>${sp}</sup>`:''}${sb!=null?`<sub>${sb}</sub>`:''}`;
+const f2=(x,y)=>`${x.toFixed(1)} ${y.toFixed(1)}`;
+let R=16;
+// node: role '' = neutral outline; o.ring = extra outline (f-ans: asked; f-ink: marked); o.fade; o.cls (fade-in)
+function node([x,y],lab,role='',o={}){
+ let s=`<g class="${o.cls||''}"${o.fade?' opacity=".3"':''}>`;
+ if(role)s+=`<circle class="${role} f-given" cx="${x}" cy="${y}" r="${R}"/><circle class="${role} f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ else s+=`<circle class="f-ink f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ if(o.dbl)s+=`<circle class="f-axis" cx="${x}" cy="${y}" r="${R-4}"/>`;
+ s+=T(x,y+4,lab,'f-st');
+ if(o.ring)s+=`<circle class="${o.ring}${o.ring=='f-ink'||o.ring=='f-a'||o.ring=='f-b'?' f-edge thk':''}" cx="${x}" cy="${y}" r="${R+4.5}"/>`;
+ return s+'</g>';
+}
+const head=(x,y,ux,uy,role)=>{const L=8,W=4.2,bx=x-ux*L,by=y-uy*L;
+ return `<path class="${role} f-obs" d="M${f2(x,y)}L${f2(bx-uy*W,by+ux*W)}L${f2(bx+uy*W,by-ux*W)}Z"/>`};
+// arrow a → b; bend > 0 bulges to the left of the direction (up for a rightward arrow); label beside the middle
+function arc(A,B,o={}){
+ const {bend=0,lab='',role='',thk=false,fade=false,dash=false,lo=11,lx=0,ly=0,sg=0,eg=0,lcls='',cls=''}=o;
+ const [x1,y1]=A,[x2,y2]=B,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L;
+ const cx=(x1+x2)/2+nx*bend,cy=(y1+y2)/2+ny*bend;
+ const u=(px,py,qx,qy)=>{const l=Math.hypot(qx-px,qy-py);return [(qx-px)/l,(qy-py)/l]};
+ const [ax,ay]=u(x1,y1,cx,cy),[bx,by]=u(x2,y2,cx,cy);
+ const sx=x1+ax*(R+sg),sy=y1+ay*(R+sg),ex=x2+bx*(R+1+eg),ey=y2+by*(R+1+eg);
+ const [tx,ty]=u(cx,cy,ex,ey),px=ex-tx*7,py=ey-ty*7;
+ const st=role?`${role} f-edge`:(thk?'f-ink f-edge':'f-axis');
+ let s=`<g class="${cls}"${fade?' opacity=".3"':''}><path class="${st}${thk?' thk':''}${dash?' dsh':''}" d="M${f2(sx,sy)}Q${f2(cx,cy)} ${f2(px,py)}"/>`;
+ s+=head(ex,ey,tx,ty,role||'f-ink');
+ if(lab){const sg=bend<0?-1:1,mx=.25*sx+.5*cx+.25*ex+nx*sg*lo+lx,my=.25*sy+.5*cy+.25*ey+ny*sg*lo+ly;s+=T(mx,my+4,lab,'f-num '+lcls)}
+ return s+'</g>';
+}
+// loop at a node; th = direction in degrees (−90 above, 0 right, 90 below, 180 left); label at distance ld along th
+function loop([x,y],lab,o={}){
+ const {th=-90,thk=false,fade=false,dash=false,ld=R+40,lx=0,ly=0,lcls='',cls=''}=o,d=Math.PI/180,t=th*d;
+ const P=(r,a)=>[x+r*Math.cos(a),y+r*Math.sin(a)];
+ const [sx,sy]=P(R,t-25*d),[ex,ey]=P(R+1,t+25*d),[c1x,c1y]=P(R+49,t-27*d),[c2x,c2y]=P(R+49,t+27*d);
+ const l=Math.hypot(ex-c2x,ey-c2y),tx=(ex-c2x)/l,ty=(ey-c2y)/l,[lpx,lpy]=P(ld,t);
+ return `<g class="${cls}"${fade?' opacity=".3"':''}><path class="${thk?'f-ink f-edge thk':'f-axis'}${dash?' dsh':''}" d="M${f2(sx,sy)}C${f2(c1x,c1y)} ${f2(c2x,c2y)} ${f2(ex-tx*7,ey-ty*7)}"/>`+
+  head(ex,ey,tx,ty,'f-ink')+(lab?T(lpx+lx,lpy+4+ly,lab,'f-num '+lcls):'')+'</g>';
+}
+const rect=(x,y,w,h,cls,rx=0)=>`<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"${rx?` rx="${rx}"`:''}/>`;
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+// ---- stepper (assets/stepper.html of the konspekt skill): S[i] = {t, d, n, ms}; fig(k, m, anim) draws step k with
+// its first m of n elements; moving one step forward reveals them one per ms, a jump or a move back is immediate
+function stepper(S,fig){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ const $=id=>document.getElementById(id);let k=0,m=0,timer=null;window.stepperBusy=false;
+ function draw(anim){
+  $('fig').innerHTML=fig(k,m,anim);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){
+  clearInterval(timer);timer=null;window.stepperBusy=false;i=Math.max(0,Math.min(S.length-1,i));
+  const fwd=i==k+1,s=S[i];k=i;
+  if(fwd&&s.n&&s.ms){
+   window.stepperBusy=true;m=0;draw();
+   const t=timer=setInterval(()=>{m++;draw(true);if(m>=s.n){clearInterval(t);setTimeout(()=>{if(timer===t)window.stepperBusy=false},700)}},s.ms);
+   return;
+  }
+  m=s.n||0;draw();
+ }
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ // reserve the tallest step list, so the frame does not resize between steps
+ let hmax=0;for(k=0;k<S.length;k++){m=S[k].n||0;draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;m=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'queue';
+const z=Q(0),M=rows=>rows.map(r=>r.map(v=>Array.isArray(v)?Q(...v):Q(v)));
+const edges=P=>{const o=[];P.forEach((r,i)=>r.forEach((v,j)=>{if(!qz(v))o.push([i,j,v])}));return o};
+const rowsum=r=>qsum(r);
+// reachability in ≥ 1 step
+function reach(P){const n=P.length,Rm=P.map(r=>r.map(v=>!qz(v)));
+ for(let k=0;k<n;k++)for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(Rm[i][k]&&Rm[k][j])Rm[i][j]=true;return Rm}
+// parity classes of an irreducible chain: BFS levels from state 0; ok = every arrow changes parity
+function parity(P){const lev=P.map(()=>null);lev[0]=0;const q=[0];
+ while(q.length){const i=q.shift();P[i].forEach((v,j)=>{if(!qz(v)&&lev[j]==null){lev[j]=lev[i]+1;q.push(j)}})}
+ return {lev,ok:edges(P).every(([i,j])=>(lev[i]+lev[j])%2==1)}}
+const set=a=>`{${a.join(', ')}}`;
+// matrix as SVG cells: o = {x0, y0, show(i,j), tint(j) → role, rl(i), cl(j) → label role, names: [rows, cols]}
+const CW=44,CH=26,CG=4,MX=(o,j)=>o.x0+j*(CW+CG),MY=(o,i)=>o.y0+i*(CH+CG);
+function cell(x,y,v,cls,show,extra=''){
+ return show?`<g class="${extra}">${rect(x,y,CW,CH,cls)}${T(x+CW/2,y+CH/2+4,v,'f-num')}</g>`:rect(x+.5,y+.5,CW-1,CH-1,'f-guide');
+}
+function matrix(P,o){
+ const n=P.length,lab=o.lab||(i=>String(i));let s='';
+ P[0].forEach((_,j)=>s+=T(MX(o,j)+CW/2,o.y0-8,lab(j),'f-st '+(o.cl?o.cl(j):'')));
+ P.forEach((r,i)=>{s+=T(o.x0-10,MY(o,i)+CH/2+4,lab(i),'f-st '+(o.cl?o.cl(i):''),'end');
+  r.forEach((v,j)=>s+=cell(MX(o,j),MY(o,i),fr(v),o.tint?`${o.tint(j)} f-given`:'f-frame',o.show?o.show(i,j):true,o.nw?o.nw(i,j):''))});
+ return s;
+}
+
+if(mode=='queue'){
+ const N=3,n=N+1,a=Q(1,3),d=qs(Q(1),a);
+ // a person arrives with probability a (lost when the queue is full), else one served person leaves (none when empty)
+ const P=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>{let v=z;if(j==Math.min(i+1,N))v=qa(v,a);if(j==Math.max(i-1,0))v=qa(v,d);return v}));
+ const G=[...Array(n).keys()].map(i=>[84+80*i,60]),E=edges(P),rest=[...Array(n).keys()].filter(i=>i!=1);
+ const out1=E.filter(([i])=>i==1).sort((p,q)=>q[1]-p[1]);           // 1 → 2 first, then 1 → 0
+ const mo={x0:116,y0:160},sumX=MX(mo,n)+4;
+ // element (step, index) of each part of the figure
+ const elEdge=(i,j)=>i==1?[1,out1.findIndex(e=>e[1]==j)]:[3,rest.indexOf(i)];
+ const elCell=(i,j)=>i==1?[2,j]:[3,rest.indexOf(i)];
+ function fig(k,m,anim){
+  const vis=([st,e])=>st<k||(st==k&&e<m),nw=([st,e])=>anim&&st==k&&e==m-1?'nw':'';
+  let s='';
+  for(const [i,j,v] of E){const el=elEdge(i,j);if(!vis(el))continue;
+   const o={thk:i==1&&(k==1||k==2),cls:nw(el)};
+   s+=i==j?loop(G[i],fr(v),{th:i==0?180:0,ld:R+30,ly:-26,...o}):arc(G[i],G[j],{bend:18,lab:fr(v),...o});}
+  G.forEach((g,i)=>s+=node(g,String(i)));
+  s+=T(G[0][0],G[0][1]+R+30,'пусто','f-lb')+T(G[N][0],G[N][1]+R+30,'полно','f-lb');
+  s+=T(MX(mo,n-1)+CW,mo.y0-28,'куда →','f-sm','end')+T(mo.x0-10,mo.y0-8,'откуда','f-sm','end')+T(sumX+CW/2,mo.y0-8,'сумма','f-sm');
+  s+=matrix(P,{...mo,show:(i,j)=>vis(elCell(i,j)),nw:(i,j)=>nw(elCell(i,j))});
+  P.forEach((r,i)=>{const el=i==1?[2,n]:elCell(i,0);if(vis(el))s+=`<g class="${nw(el)}">`+T(sumX+CW/2,MY(mo,i)+CH/2+4,`= ${fr(rowsum(r))}`,'f-num')+'</g>'});
+  if(k==2)s+=rect(mo.x0-4,MY(mo,1)-4,n*(CW+CG)+4,CH+8,'f-ink f-edge thk',4);
+  return svg(400,MY(mo,n)+2,s);
+ }
+ const p1=j=>fr(P[1][j]),loops=rest.filter(i=>!qz(P[i][i]));
+ stepper([
+  {t:'Состояния',d:`Состояние — число людей в очереди: ${[...Array(n).keys()].join(', ')}. Больше ${N} не помещается: 0 — пусто, ${N} — полно.`},
+  {t:'Исходы шага из 1',n:out1.length,ms:900,d:`За такт из 1 два исхода: пришёл человек (${p1(2)}) — в очереди 2; ушёл обслуженный (${p1(0)}) — в очереди 0. Вместе ${fr(qa(P[1][2],P[1][0]))}.`},
+  {t:'Строка 1 матрицы',n:n+1,ms:700,d:`Эти исходы — строка 1 матрицы <i>P</i>: строка — откуда, столбец — куда. В столбцах 0 и 2 стоят ${p1(0)} и ${p1(2)}, в остальных 0. Сумма строки ${fr(rowsum(P[1]))}.`},
+  {t:'Остальные строки',n:rest.length,ms:900,d:`Так же для ${rest.join(', ')}. На границе исход упирается в само состояние: в 0 уход ничего не меняет (петля ${fr(P[0][0])}), в ${N} приход теряется (петля ${fr(P[N][N])}). Каждая строка в сумме ${[...new Set(P.map(r=>fr(rowsum(r))))].join(', ')}.`}],fig);
+}
+
+if(mode=='signals'){
+ const P=M([[[2,5],[3,5]],[[2,5],[3,5]]]),RL=['f-b','f-a'],NM=['помеха','чистый'],G=[[64,96],[204,96]];
+ let s=loop(G[0],fr(P[0][0]))+loop(G[1],fr(P[1][1]));
+ s+=arc(G[0],G[1],{bend:22,lab:fr(P[0][1])})+arc(G[1],G[0],{bend:22,lab:fr(P[1][0])});
+ G.forEach((g,i)=>s+=node(g,String(i),RL[i])+T(g[0],g[1]+R+20,NM[i],'f-sm '+RL[i]));
+ const mo={x0:296,y0:80};
+ s+=T(MX(mo,1)+CW,mo.y0-28,'куда →','f-sm','end');
+ s+=matrix(P,{...mo,cl:j=>RL[j],tint:j=>RL[j]});
+ const same=P.every(r=>r.every((v,j)=>qe(v,P[0][j])));
+ root.innerHTML=side(svg(400,140,s),`<p class="f-ttl">Строки ${same?'совпадают':'различаются'}</p>`+
+  `Из помехи и из чистого сигнала одинаково: следующий — помеха с вероятностью ${fr(P[0][0])}, чистый — ${fr(P[0][1])}.<br><br>`+
+  `Следующий сигнал <b>не зависит</b> от текущего.`);
+}
+
+if(mode=='five'){
+ const P=M([[[1,4],[1,4],[1,4],0,[1,4]],[[1,2],0,0,[1,2],0],[0,0,[2,3],[1,3],0],[0,0,[1,2],[1,2],0],[0,0,0,0,1]]),n=P.length;
+ const Rm=reach(P),ids=[...Array(n).keys()];
+ const essential=i=>ids.every(j=>!Rm[i][j]||Rm[j][i]);
+ const ine=ids.filter(i=>!essential(i)).map(i=>i+1);
+ const cls=[];ids.filter(essential).forEach(i=>{if(!cls.some(c=>c.includes(i+1)))cls.push(ids.filter(j=>Rm[i][j]&&Rm[j][i]).map(j=>j+1))});
+ cls.sort((a,b)=>b.length-a.length);                            // {3, 4} first (f-a), then {5} (f-b)
+ const role=i=>{const c=cls.findIndex(c=>c.includes(i));return c<0?'':['f-a','f-b'][c]};
+ const G={2:[92,68],1:[92,172],4:[300,68],3:[300,172],5:[300,264]};
+ const LP={1:180,3:0,4:0,5:0},BEND={'1-2':16,'2-1':16,'3-4':16,'4-3':16};
+ let s='';
+ // class frames
+ const frame=(x,y,w,h,role)=>role?rect(x,y,w,h,role+' f-given',14)+rect(x,y,w,h,role+' f-edge',14):rect(x,y,w,h,'f-guide',14);
+ s+=frame(8,28,128,180,'')+T(16,20,'несущественные','f-sm','start');
+ s+=frame(248,28,144,180,'f-a')+T(256,20,'существенный класс','f-sm f-a','start');
+ s+=frame(248,228,144,72,'f-b')+T(256,316,'поглощающее','f-sm f-b','start');
+ for(const [i,j,v] of edges(P)){const a=i+1,b=j+1,key=`${a}-${b}`;
+  s+=a==b?loop(G[a],fr(v),{th:LP[a],ld:R+48}):arc(G[a],G[b],{bend:BEND[key]||0,lab:fr(v)})}
+ ids.forEach(i=>s+=node(G[i+1],String(i+1),role(i+1)));
+ const out=c=>edges(P).some(([i,j])=>c.includes(i+1)&&!c.includes(j+1));
+ const absorbing=c=>c.length==1&&qe(P[c[0]-1][c[0]-1],Q(1));
+ root.innerHTML=side(svg(400,320,s),`<p class="f-ttl">Классы</p>`+
+  `<b>${set(ine)}</b> — несущественные: цепь уходит из них ${out(ine)?'и не возвращается':''}.<br>`+
+  cls.map(c=>`<b>${set(c)}</b> — ${absorbing(c)?'поглощающее':'существенный класс'}: ${out(c)?'цепь его покидает':'цепь остаётся в нём навсегда'}.`).join('<br>'));
+}
+
+if(mode=='bip'){
+ const P=M([[0,[1,3],0,[2,3]],[[1,2],0,[1,2],0],[0,[3,4],0,[1,4]],[[1,5],0,[4,5],0]]),n=P.length,ids=[...Array(n).keys()];
+ const {lev,ok}=parity(P),C=[0,1].map(r=>ids.filter(i=>lev[i]%2==r)),RL=['f-a','f-b'],role=i=>RL[lev[i]%2];
+ const pi=stat(P),piC=C.map(c=>qsum(c.map(i=>pi[i])));
+ const G={0:[112,84],1:[288,84],2:[288,228],3:[112,228]};
+ let s=`<text class="f-m" x="200" y="20" text-anchor="middle"><tspan class="f-a">${mt(`C_{0} = ${set(C[0])}`)}</tspan><tspan dx="24" class="f-b">${mt(`C_{1} = ${set(C[1])}`)}</tspan></text>`;
+ for(const [i,j,v] of edges(P))s+=arc(G[i],G[j],{bend:16,lab:fr(v),lo:10});
+ ids.forEach(i=>s+=node(G[i],String(i),role(i)));
+ const sub=(b,i)=>`<i>${b}</i><sub>${i}</sub>`;
+ root.innerHTML=side(svg(400,256,s),`<p class="f-ttl">Период 2</p>`+
+  `${ok?'Каждая стрелка соединяет':'Не каждая стрелка соединяет'} ${sub('C',0)} и ${sub('C',1)}: за шаг цепь меняет цвет, в своё состояние она возвращается только за чётное число шагов.<br><br>`+
+  `Стационарное распределение: <b>π = (${pi.map(fp).join(', ')})</b>.<br>`+
+  C.map((c,r)=>`π(${sub('C',r)}) = ${c.map(i=>fp(pi[i])).join(' + ')} = <b>${fr(piC[r])}</b>`).join(', ')+`: каждый класс получает половину времени.`);
+}
+
+if(mode=='ehr'){
+ const N=6,n=N+1,ids=[...Array(n).keys()];
+ const P=ids.map(i=>ids.map(j=>j==i+1?Q(N-i,N):j==i-1?Q(i,N):z));
+ const {lev,ok}=parity(P),role=i=>['f-a','f-b'][lev[i]%2],k0=2;
+ R=14;const G=ids.map(i=>[32+56*i,172]);
+ let s='';
+ // two urns for k = k0: urn 1 holds k0 balls, urn 2 holds N − k0
+ const urn=(x,cnt,lab)=>{let u=`<path class="f-axis" d="M${x} 16V68H${x+76}V16"/>`;
+  for(let b=0;b<cnt;b++)u+=`<circle class="f-ink f-obs" cx="${x+16+(b%3)*22}" cy="${56-Math.floor(b/3)*20}" r="6"/>`;
+  return u+T(x+38,88,lab,'f-lb')};
+ s+=urn(104,k0,'урна 1')+urn(220,N-k0,'урна 2');
+ for(const [i,j,v] of edges(P))s+=arc(G[i],G[j],{bend:14,lab:fr(v),lo:10});
+ ids.forEach(i=>s+=node(G[i],String(i),role(i),{ring:i==k0?'f-ink':''}));
+ s+=T(G[0][0]-R-6,G[0][1]+4,mt('k'),'f-m','end');
+ root.innerHTML=side(svg(400,216,s),`<p class="f-ttl">Модель Эренфеста, <i>N</i> = ${N}</p>`+
+  `За шаг из ${N} шаров выбирают один равновероятно и перекладывают в другую урну. <i>k</i> — число шаров в урне 1 (на рисунке <i>k</i> = ${k0}).<br><br>`+
+  `Из <i>k</i> в <i>k</i> − 1 с вероятностью <i>k</i>/${N}, в <i>k</i> + 1 — (${N} − <i>k</i>)/${N}. ${ok?'Каждый шаг меняет чётность':'Не каждый шаг меняет чётность'} <i>k</i>: чётные и нечётные состояния чередуются.`);
+}
+</script>

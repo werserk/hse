@@ -1,126 +1,193 @@
-
-<meta charset="utf-8">
+<!doctype html><meta charset="utf-8">
+<!-- Lumping states into blocks, «Цепи Маркова: от условия к ответу»; the figure is chosen by data-mode on the iframe.
+     good (Рис. 5.1, stepper): 4 states, A = {1, 2} f-a, B = {3, 4} f-b; the sums into A are equal inside each block,
+          so Y is a chain with matrix Q (the answer, red outline). Steps: blocks · row 1 · the other rows · Q.
+     bad  (Рис. 5.2, stepper): 3 states, A = {1, 2}, B = {3}, X₀ uniform; the sums into B differ (1/4 vs 2/3), and two
+          histories with Y₁ = A give different P(Y₂ = B | history): Y is not a chain.
+     Every sum and probability is computed here with exact fractions. Style «Роли», kit/fig.css. -->
 <style>
-*{box-sizing:border-box}
-.w{font-family:var(--font-sans);color:var(--foreground)}
-.top{display:flex;align-items:center;gap:6px;margin:0 0 14px}
-.top button{font:13px var(--font-sans);height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);cursor:pointer}
-.top button:disabled{opacity:.35;cursor:default}
-.top span{font-size:12px;color:var(--muted-foreground);margin-left:6px}
-.g{display:grid;grid-template-columns:auto 1fr;column-gap:28px;align-items:start}
-.side{border-left:2px solid var(--border);padding-left:14px;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
-.side b{color:var(--foreground)}
-.ttl{font-size:14px;font-weight:600;color:var(--foreground);margin:0 0 8px}
-.note{font-size:13px;line-height:1.55;color:var(--muted-foreground)}
-.lab{font:12px var(--font-mono);color:var(--muted-foreground)}
-.idx{font-size:10px;color:var(--subtle-foreground)}
-.txt{padding:9px 6px 9px 0;border-top:1px solid var(--border);font-size:13px;line-height:1.5;color:var(--subtle-foreground);cursor:pointer;display:grid;grid-template-columns:22px 1fr;gap:8px}
-.txt:first-child{border-top:0;padding-top:0}
-.txt .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px}
-.txt b{display:block;color:inherit}
-.txt .d{display:none}
-.txt.done{color:var(--muted-foreground)}
-.txt.on{color:var(--foreground)}
-.txt.on .d{display:block}
-.txt.on .n{background:var(--brand);border-color:var(--brand);color:var(--background)}
-.txt.on b{color:var(--brand)}
-[data-s]{opacity:0;transition:opacity var(--dur,0ms) ease}
-[data-s].on{opacity:1}
-svg text{font-family:var(--font-sans)}
-.mono{font-family:var(--font-mono)}
-.ok{color:var(--success)}.bad{color:var(--destructive)}
-@media(max-width:560px){.g{grid-template-columns:1fr}.side{border-left:0;border-top:2px solid var(--border);padding:8px 0 0;margin-top:10px}}
+.cnt{min-width:64px}
+.thk{stroke-width:2.5px}
+.nw{animation:fi .6s ease both}
+@keyframes fi{from{opacity:0}}
 </style>
-
-<div class="w">
-<div class="top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span id="cnt"></span></div>
-<div class="g"><div id="fig" style="position:relative"></div><div id="steps"></div></div>
-</div>
-
-<style>
-.mx{border-collapse:separate;border-spacing:3px;font:13px var(--font-mono);margin-top:6px}
-.mx td,.mx th{box-sizing:border-box;width:44px;height:26px;text-align:center;border-radius:4px;padding:0}
-.mx th{font-weight:400;font-size:11px;color:var(--subtle-foreground)}
-.mx td.a{background:color-mix(in srgb,var(--chart-1) 22%,transparent)}
-.mx td.b{background:color-mix(in srgb,var(--chart-2) 22%,transparent)}
-.mx td.hl{outline:2px solid var(--brand);outline-offset:-2px;font-weight:600}
-.mx td.sm{width:64px;background:none;color:var(--brand);font-weight:600}
-.mx td.sm.x{color:var(--destructive)}
-.his{font-size:13px;line-height:1.6;min-height:70px;position:relative}
-.his div{position:absolute;left:0;white-space:nowrap}
-</style>
+<div id="root"></div>
 <script>
-
-const $=id=>document.getElementById(id);
+const root=document.getElementById('root');
+// ---- exact fractions [p, q]
 const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
-function frac(x,maxd=400){ // continued-fraction reconstruction of a rational from a float
- if(Math.abs(x-Math.round(x))<1e-9)return String(Math.round(x));
- let h1=1,h0=0,k1=0,k0=1,b=x;
- for(let i=0;i<30;i++){const a=Math.floor(b);[h1,h0]=[a*h1+h0,h1];[k1,k0]=[a*k1+k0,k1];
-  if(Math.abs(x-h1/k1)<1e-10||k1>maxd)break;b=1/(b-a)}
- return h1+'/'+k1}
-function solve(A,b){const n=b.length,M=A.map((r,i)=>[...r,b[i]]);
- for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];
-  for(let r=0;r<n;r++)if(r!==c){const f=M[r][c]/M[c][c];for(let j=c;j<=n;j++)M[r][j]-=f*M[c][j]}}
- return M.map((r,i)=>r[n]/r[i])}
-function arrowQ(x1,y1,cx,cy,x2,y2,col,w=1.6,dash=''){
- const dx=x2-cx,dy=y2-cy,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,s=7;
- const bx=x2-ux*s,by=y2-uy*s,px=-uy*s*.5,py=ux*s*.5;
- return `<path d="M${x1} ${y1}Q${cx} ${cy} ${bx} ${by}" fill="none" stroke="${col}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''}/><polygon points="${x2},${y2} ${bx+px},${by+py} ${bx-px},${by-py}" fill="${col}"/>`}
-
-const MODE=(window.frameElement&&window.frameElement.dataset.mode)||'good';
-const F=(n,d)=>n/d;
-const P=MODE=='good'?
- [[1/2,1/6,1/6,1/6],[1/3,1/3,1/6,1/6],[1/4,1/12,1/3,1/3],[1/12,1/4,1/2,1/6]]:
- [[1/2,1/4,1/4],[1/6,1/6,2/3],[1/3,1/3,1/3]];
-const blk=MODE=='good'?['a','a','b','b']:['a','a','b'];
-const n=P.length,tgt=MODE=='good'?'a':'b'; // we sum the entries of each row that lead into block `tgt`
-const sums=P.map(r=>r.reduce((s,v,j)=>s+(blk[j]==tgt?v:0),0));
-let mx='<table class="mx"><tr><th></th>'+blk.map((c,j)=>`<th>${j+1}</th>`).join('')+`<th>в ${tgt=='a'?'A':'B'}</th></tr>`;
-for(let i=0;i<n;i++){
- mx+=`<tr><th>${i+1}</th>`+P[i].map((v,j)=>`<td class="${blk[j]} ${(blk[j]==tgt&&i<(MODE=='good'?1:2))?'hl':''}">${frac(v)}</td>`).join('')+
- `<td class="sm ${MODE=='good'?'':'x'}" data-s="${MODE=='good'?(i==0?1:2):(i<2?1:9)}">${i==0||i==1||MODE=='good'?'= '+frac(sums[i]):''}</td></tr>`}
-mx+='</table>';
-let extra='';
-if(MODE=='good'){
- const Q=[[sums[0],1-sums[0]],[sums[2],1-sums[2]]];
- extra=`<div class="ttl" data-s="3" style="margin-top:12px">Матрица Q для Y: вход в блок = общая сумма</div><div class="mono" data-s="3" style="font-size:14px">A → A ${frac(Q[0][0])}, A → B ${frac(Q[0][1])}<br>B → A ${frac(Q[1][0])}, B → B ${frac(Q[1][1])}</div>`;
-}else{
- const q0=[1/3,1/3,1/3];
- const hid=(from)=>{const w=[0,1].map(j=>from.reduce((s,i)=>s+q0[i]*P[i][j],0));const t=w[0]+w[1];return w.map(x=>x/t)};
- const hAA=hid([0,1]),hBA=hid([2]);
- const pAA=hAA[0]*P[0][2]+hAA[1]*P[1][2],pBA=hBA[0]*P[0][2]+hBA[1]*P[1][2];
- extra=`<div class="ttl" data-s="2" style="margin-top:12px">Две истории с одним Y<sub>1</sub> = A</div><div class="his mono"><div data-s="2">(A, A): X₁ ~ (${frac(hAA[0])}, ${frac(hAA[1])}) ⇒ P(Y₂ = B) = ${frac(pAA)}</div><div data-s="2" style="top:24px">(B, A): X₁ ~ (${frac(hBA[0])}, ${frac(hBA[1])}) ⇒ P(Y₂ = B) = ${frac(pBA)}</div><div data-s="3" style="top:52px" class="${pAA!=pBA?'bad':''}">${frac(pAA)} ≠ ${frac(pBA)} ⇒ Y не цепь при этом старте</div></div>`;
+const Q=(p,q=1)=>{if(q<0){p=-p;q=-q}const g=gcd(p,q)||1;return [p/g,q/g]};
+const qa=(a,b)=>Q(a[0]*b[1]+b[0]*a[1],a[1]*b[1]),qm=(a,b)=>Q(a[0]*b[0],a[1]*b[1]);
+const qs=(a,b)=>qa(a,[-b[0],b[1]]),qd=(a,b)=>Q(a[0]*b[1],a[1]*b[0]);
+const qz=a=>a[0]==0,qe=(a,b)=>a[0]==b[0]&&a[1]==b[1],qn=a=>a[0]/a[1],qsum=v=>v.reduce(qa,Q(0));
+// a fraction as a/b (glyphs like ⅓ render too small in the figure font)
+const fr=a=>a[1]==1?String(a[0]).replace('-','−'):`${a[0]<0?'−':''}${Math.abs(a[0])}/${a[1]}`,fp=fr;
+const mmul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>qa(s,qm(a,B[k][j])),Q(0))));
+const vmul=(v,P)=>P[0].map((_,j)=>v.reduce((s,a,k)=>qa(s,qm(a,P[k][j])),Q(0)));
+// exact Gauss–Jordan elimination: x with A x = b
+function solve(A,b){const n=b.length;let M=A.map((r,i)=>[...r,b[i]]);
+ for(let c=0;c<n;c++){const p=M.findIndex((r,i)=>i>=c&&!qz(r[c]));[M[c],M[p]]=[M[p],M[c]];
+  for(let r=0;r<n;r++)if(r!=c&&!qz(M[r][c])){const f=qd(M[r][c],M[c][c]);M[r]=M[r].map((v,j)=>qs(v,qm(f,M[c][j])))}}
+ return M.map((r,i)=>qd(r[n],r[i]))}
+// stationary distribution: π(P − I) = 0 with one equation replaced by Σπ = 1
+function stat(P){const n=P.length,A=P[0].map((_,j)=>P.map((r,i)=>qs(r[j],Q(+(i==j)))));
+ A[n-1]=A[n-1].map(()=>Q(1));return solve(A,A.map((_,i)=>Q(+(i==n-1))))}
+// a float that is a fraction with a small denominator (|error| < 1e-9), else null
+const rat=(x,maxd=1000)=>{for(let d=1;d<=maxd;d++){const p=Math.round(x*d);if(Math.abs(x-p/d)<1e-9)return Q(p,d)}return null};
+const fpow=(v,P,n)=>{const F=P.map(r=>r.map(qn));for(let t=0;t<n;t++)v=F[0].map((_,j)=>v.reduce((s,a,k)=>s+a*F[k][j],0));return v};
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+// math text for a <text class="f-m">: Latin letters italic, the rest upright; _{…} is a subscript
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-z]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+// HTML math: hm('P',null,'1,2') = P_{1,2}
+const hm=(b,sp,sb)=>`<i>${b}</i>${sp!=null?`<sup>${sp}</sup>`:''}${sb!=null?`<sub>${sb}</sub>`:''}`;
+const f2=(x,y)=>`${x.toFixed(1)} ${y.toFixed(1)}`;
+let R=16;
+// node: role '' = neutral outline; o.ring = extra outline (f-ans: asked; f-ink: marked); o.fade; o.cls (fade-in)
+function node([x,y],lab,role='',o={}){
+ let s=`<g class="${o.cls||''}"${o.fade?' opacity=".3"':''}>`;
+ if(role)s+=`<circle class="${role} f-given" cx="${x}" cy="${y}" r="${R}"/><circle class="${role} f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ else s+=`<circle class="f-ink f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ if(o.dbl)s+=`<circle class="f-axis" cx="${x}" cy="${y}" r="${R-4}"/>`;
+ s+=T(x,y+4,lab,'f-st');
+ if(o.ring)s+=`<circle class="${o.ring}${o.ring=='f-ink'||o.ring=='f-a'||o.ring=='f-b'?' f-edge thk':''}" cx="${x}" cy="${y}" r="${R+4.5}"/>`;
+ return s+'</g>';
 }
-const ttl=MODE=='good'?'Блоки A = {1, 2}, B = {3, 4}: суммы по строке':'Блоки A = {1, 2}, B = {3}: суммы по строке';
-$('fig').innerHTML=`<div class="ttl">${ttl}</div>${mx}${extra}`;
-const S=MODE=='good'?[
- {t:'Матрица и блоки',stage:0,ms:900,d:'Состояния склеены в блоки A = {1, 2} и B = {3, 4}. Столбцы покрашены по блокам.'},
- {t:'Строка 1: сколько уходит в A',stage:1,ms:900,d:'Складываем клетки строки 1 в столбцах блока A: ½ + ⅙ = ⅔. Это вероятность следующего Y = A, если сейчас X = 1.'},
- {t:'Остальные строки',stage:2,ms:500,d:'Строка 2 даёт ⅓ + ⅓ = ⅔. Строки 3 и 4 дают ¼ + 1/12 = ⅓ и 1/12 + ¼ = ⅓. Внутри каждого блока суммы равны.'},
- {t:'Вывод',stage:3,ms:700,d:'Равенство внутри блока значит, что вероятность следующего Y зависит только от текущего Y, при любом старте. Матрица Q внизу — это и есть цепь Y.'}]:[
- {t:'Матрица и блоки',stage:0,ms:900,d:'Блок B состоит из одного состояния 3, блок A = {1, 2}. Смотрим, сколько вероятности уходит в B из строк блока A.'},
- {t:'Суммы в B не совпадают',stage:1,ms:900,d:'Из 1 в B уходит ¼, из 2 — ⅔. Значит, общей матрицы Q для всех стартов нет. Но это ещё не доказывает, что Y — не цепь: нужны две конкретные истории.'},
- {t:'Две истории, один Y₁',stage:2,ms:500,d:'Распределение скрытого X₁ зависит от того, как мы пришли в A. Если Y₀ = A, X₁ чаще 1; если Y₀ = B, то X₀ = 3 и X₁ делится поровну.'},
- {t:'Разные продолжения',stage:3,ms:700,d:'Для (A, A) вероятность P(Y₂ = B) одна, для (B, A) другая. Одно и то же настоящее Y₁ = A даёт разное будущее в зависимости от прошлого: Y не марковская.'}];
-
-// stepper engine: every element of the figure exists from the start; steps only fade them in (data-s = first stage shown, data-u = stage at which it hides)
-let k=0;window.stepperBusy=false;let busyT=null;
-function stageApply(i,anim){
- const s=S[i],f=$('fig');k=i;
- f.style.setProperty('--dur',(anim?(s.ms||600):0)+'ms');
- f.querySelectorAll('[data-s]').forEach(e=>{const on=+e.dataset.s<=s.stage&&(e.dataset.u===undefined||s.stage<+e.dataset.u);e.classList.toggle('on',on)});
- if(window.onStage)window.onStage(s.stage);
- $('steps').innerHTML=S.map((q,j)=>`<div class="txt ${j==i?'on':j<i?'done':''}" data-i="${j}"><span class="n">${j+1}</span><span><b>${q.t}</b><span class="d">${q.d}</span></span></div>`).join('');
- $('prev').disabled=i==0;$('next').disabled=i==S.length-1;$('cnt').textContent=`шаг ${i+1} из ${S.length}`;
- clearTimeout(busyT);if(anim){window.stepperBusy=true;busyT=setTimeout(()=>{window.stepperBusy=false},(s.ms||600)+80)}else window.stepperBusy=false;
+const head=(x,y,ux,uy,role)=>{const L=8,W=4.2,bx=x-ux*L,by=y-uy*L;
+ return `<path class="${role} f-obs" d="M${f2(x,y)}L${f2(bx-uy*W,by+ux*W)}L${f2(bx+uy*W,by-ux*W)}Z"/>`};
+// arrow a → b; bend > 0 bulges to the left of the direction (up for a rightward arrow); label beside the middle
+function arc(A,B,o={}){
+ const {bend=0,lab='',role='',thk=false,fade=false,dash=false,lo=11,lx=0,ly=0,sg=0,eg=0,lcls='',cls=''}=o;
+ const [x1,y1]=A,[x2,y2]=B,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L;
+ const cx=(x1+x2)/2+nx*bend,cy=(y1+y2)/2+ny*bend;
+ const u=(px,py,qx,qy)=>{const l=Math.hypot(qx-px,qy-py);return [(qx-px)/l,(qy-py)/l]};
+ const [ax,ay]=u(x1,y1,cx,cy),[bx,by]=u(x2,y2,cx,cy);
+ const sx=x1+ax*(R+sg),sy=y1+ay*(R+sg),ex=x2+bx*(R+1+eg),ey=y2+by*(R+1+eg);
+ const [tx,ty]=u(cx,cy,ex,ey),px=ex-tx*7,py=ey-ty*7;
+ const st=role?`${role} f-edge`:(thk?'f-ink f-edge':'f-axis');
+ let s=`<g class="${cls}"${fade?' opacity=".3"':''}><path class="${st}${thk?' thk':''}${dash?' dsh':''}" d="M${f2(sx,sy)}Q${f2(cx,cy)} ${f2(px,py)}"/>`;
+ s+=head(ex,ey,tx,ty,role||'f-ink');
+ if(lab){const sg=bend<0?-1:1,mx=.25*sx+.5*cx+.25*ex+nx*sg*lo+lx,my=.25*sy+.5*cy+.25*ey+ny*sg*lo+ly;s+=T(mx,my+4,lab,'f-num '+lcls)}
+ return s+'</g>';
 }
-function go(i){i=Math.max(0,Math.min(S.length-1,i));stageApply(i,i==k+1)}
-$('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
-document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
-function initStepper(){let hmax=0;for(let i=0;i<S.length;i++){stageApply(i,false);hmax=Math.max(hmax,$('steps').offsetHeight)}
- $('steps').style.minHeight=hmax+'px';stageApply(0,false)}
+// loop at a node; th = direction in degrees (−90 above, 0 right, 90 below, 180 left); label at distance ld along th
+function loop([x,y],lab,o={}){
+ const {th=-90,thk=false,fade=false,dash=false,ld=R+40,lx=0,ly=0,lcls='',cls=''}=o,d=Math.PI/180,t=th*d;
+ const P=(r,a)=>[x+r*Math.cos(a),y+r*Math.sin(a)];
+ const [sx,sy]=P(R,t-25*d),[ex,ey]=P(R+1,t+25*d),[c1x,c1y]=P(R+49,t-27*d),[c2x,c2y]=P(R+49,t+27*d);
+ const l=Math.hypot(ex-c2x,ey-c2y),tx=(ex-c2x)/l,ty=(ey-c2y)/l,[lpx,lpy]=P(ld,t);
+ return `<g class="${cls}"${fade?' opacity=".3"':''}><path class="${thk?'f-ink f-edge thk':'f-axis'}${dash?' dsh':''}" d="M${f2(sx,sy)}C${f2(c1x,c1y)} ${f2(c2x,c2y)} ${f2(ex-tx*7,ey-ty*7)}"/>`+
+  head(ex,ey,tx,ty,'f-ink')+(lab?T(lpx+lx,lpy+4+ly,lab,'f-num '+lcls):'')+'</g>';
+}
+const rect=(x,y,w,h,cls,rx=0)=>`<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"${rx?` rx="${rx}"`:''}/>`;
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+// ---- stepper (assets/stepper.html of the konspekt skill): S[i] = {t, d, n, ms}; fig(k, m, anim) draws step k with
+// its first m of n elements; moving one step forward reveals them one per ms, a jump or a move back is immediate
+function stepper(S,fig){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ const $=id=>document.getElementById(id);let k=0,m=0,timer=null;window.stepperBusy=false;
+ function draw(anim){
+  $('fig').innerHTML=fig(k,m,anim);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){
+  clearInterval(timer);timer=null;window.stepperBusy=false;i=Math.max(0,Math.min(S.length-1,i));
+  const fwd=i==k+1,s=S[i];k=i;
+  if(fwd&&s.n&&s.ms){
+   window.stepperBusy=true;m=0;draw();
+   const t=timer=setInterval(()=>{m++;draw(true);if(m>=s.n){clearInterval(t);setTimeout(()=>{if(timer===t)window.stepperBusy=false},700)}},s.ms);
+   return;
+  }
+  m=s.n||0;draw();
+ }
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ // reserve the tallest step list, so the frame does not resize between steps
+ let hmax=0;for(k=0;k<S.length;k++){m=S[k].n||0;draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;m=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'good';
+const M=rows=>rows.map(r=>r.map(v=>Array.isArray(v)?Q(...v):Q(v)));
+const GOOD=mode=='good';
+const P=GOOD?M([[[1,2],[1,6],[1,6],[1,6]],[[1,3],[1,3],[1,6],[1,6]],[[1,4],[1,12],[1,3],[1,3]],[[1,12],[1,4],[1,2],[1,6]]])
+ :M([[[1,2],[1,4],[1,4]],[[1,6],[1,6],[2,3]],[[1,3],[1,3],[1,3]]]);
+const n=P.length,ids=[...Array(n).keys()],blk=GOOD?[0,0,1,1]:[0,0,1],BN=['A','B'],RL=['f-a','f-b'];
+const inB=b=>ids.filter(i=>blk[i]==b),set=b=>`{${inB(b).map(i=>i+1).join(', ')}}`;
+const tgt=GOOD?0:1;                                     // we sum each row over the columns of block tgt
+const sums=P.map(r=>qsum(r.filter((_,j)=>blk[j]==tgt)));
+const parts=i=>P[i].filter((_,j)=>blk[j]==tgt).map(fr).join(' + ');
+// label text: Latin letters as math (serif italic), _{…} subscripts
+const lm=s=>s.replace(/([A-Za-z])(?:_\{([^}]*)\})?/g,(_,l,sb)=>`<tspan class="f-m">${l}</tspan>`+(sb?`<tspan style="font-size:11px" dy="4">${sb}</tspan><tspan dy="-4">&#8203;</tspan>`:''));
+const hy=(l,i)=>`<i>${l}</i><sub>${i}</sub>`;
+const CW=44,CH=26,CG=4,x0=44,y0=48,X=j=>x0+j*(CW+CG),Y=i=>y0+i*(CH+CG),sx=X(n)+8;
+// matrix with columns and row labels in the colours of their blocks
+function matrix(){
+ let s='';
+ [0,1].forEach(b=>{const c=inB(b);s+=T((X(c[0])+X(c[c.length-1])+CW)/2,16,BN[b],`f-m ${RL[b]}`)});
+ ids.forEach(j=>s+=T(X(j)+CW/2,y0-8,j+1,`f-st ${RL[blk[j]]}`));
+ ids.forEach(i=>{s+=T(x0-10,Y(i)+CH/2+4,i+1,`f-st ${RL[blk[i]]}`,'end');
+  ids.forEach(j=>s+=rect(X(j),Y(i),CW,CH,`${RL[blk[j]]} f-given`)+T(X(j)+CW/2,Y(i)+CH/2+4,fr(P[i][j]),'f-num'))});
+ s+=T(sx+28,y0-8,`в ${BN[tgt]}`,'f-sm');
+ return s;
+}
+const sumCell=(i,cls='')=>`<g class="${cls}">`+T(sx+28,Y(i)+CH/2+4,`= ${fr(sums[i])}`,'f-num f-st')+'</g>';
+const rowOutline=i=>{const c=inB(tgt);return rect(X(c[0])-4,Y(i)-4,c.length*(CW+CG)+4,CH+8,'f-ink f-edge thk',4)};
 
-initStepper();
+if(GOOD){
+ const eq=[0,1].map(b=>inB(b).every(i=>qe(sums[i],sums[inB(b)[0]])));
+ const q=[0,1].map(b=>{const v=sums[inB(b)[0]];return [v,qs(Q(1),v)]});   // Q = (A → A, A → B; B → A, B → B)
+ const qx=X(1),qy=Y(n)+52;
+ function fig(k,m,anim){
+  const nw=e=>anim&&e==m-1?'nw':'';let s=matrix();
+  if(k==1)s+=rowOutline(0);
+  if(k>=1&&(k>1||m>=1))s+=sumCell(0,k==1?nw(0):'');
+  for(let i=1;i<n;i++)if(k>2||(k==2&&i-1<m))s+=sumCell(i,k==2?nw(i-1):'');
+  // Q: dashed until the last step
+  s+=T(qx-36,qy+CH+CG/2+5,mt('Q ='),'f-m','end');
+  [0,1].forEach(b=>s+=T(qx+b*(CW+CG)+CW/2,qy-8,BN[b],`f-m ${RL[b]}`)+T(qx-10,qy+b*(CH+CG)+CH/2+4,BN[b],`f-m ${RL[b]}`,'end'));
+  [0,1].forEach(a=>[0,1].forEach(b=>{const x=qx+b*(CW+CG),y=qy+a*(CH+CG);
+   s+=k==3&&m>=1?`<g class="${nw(0)}">${rect(x,y,CW,CH,`${RL[b]} f-given`)}${T(x+CW/2,y+CH/2+4,fr(q[a][b]),'f-num f-st')}</g>`:rect(x+.5,y+.5,CW-1,CH-1,'f-guide')}));
+  if(k==3&&m>=1)s+=`<g class="${nw(0)}">`+rect(qx-6,qy-6,2*(CW+CG)+8,2*(CH+CG)+8,'f-ans',4)+'</g>';
+  return svg(400,qy+2*(CH+CG)+8,s);
+ }
+ const A=inB(0),B=inB(1);
+ stepper([
+  {t:'Матрица и блоки',d:`Состояния склеены в блоки <i>A</i> = ${set(0)} и <i>B</i> = ${set(1)}; столбцы покрашены по блокам. ${hy('Y','<i>n</i>')} — блок, в котором ${hy('X','<i>n</i>')}.`},
+  {t:'Строка 1: сколько уходит в A',n:1,ms:900,d:`Складываем клетки строки 1 в столбцах блока <i>A</i>: ${parts(0)} = ${fr(sums[0])}. Это вероятность, что следующий <i>Y</i> = <i>A</i>, если сейчас <i>X</i> = 1.`},
+  {t:'Остальные строки',n:n-1,ms:900,d:`Строка 2 даёт ${parts(1)} = ${fr(sums[1])}, строки 3 и 4 — ${parts(2)} = ${fr(sums[2])} и ${parts(3)} = ${fr(sums[3])}. ${eq.every(x=>x)?'Внутри каждого блока суммы равны.':'Внутри блока суммы различаются.'}`},
+  {t:'Матрица Q',n:1,ms:900,d:`Сумма в <i>A</i> одна на весь блок, поэтому вероятность следующего <i>Y</i> зависит только от текущего <i>Y</i>, при любом старте. <i>Y</i> — цепь с матрицей <i>Q</i>: из <i>A</i> в <i>A</i> ${fr(q[0][0])}, из <i>B</i> в <i>A</i> ${fr(q[1][0])}.`}],fig);
+}
+
+if(!GOOD){
+ const A=inB(0),mu=ids.map(()=>Q(1,n));                  // X₀ uniform on all states
+ // distribution of X₁ on A given the history (Y₀, Y₁) = (b, A), then P(Y₂ = B | history)
+ const hist=b=>{const w=A.map(j=>qsum(inB(b).map(i=>qm(mu[i],P[i][j])))),t=qsum(w),x=w.map(v=>qd(v,t));
+  return {x,p:qsum(A.map((j,r)=>qm(x[r],sums[j])))}};
+ const H=[0,1].map(hist),differ=!qe(H[0].p,H[1].p),hy0=Y(n)+56,hdy=34;
+ function fig(k,m,anim){
+  const nw=e=>anim&&e==m-1?'nw':'';let s=matrix();
+  A.forEach((i,r)=>{if(k>1||(k==1&&r<m))s+=sumCell(i,k==1?nw(r):'')});
+  if(k>1||(k==1&&m>=2))s+=`<g class="${k==1?nw(1):''}"><path class="f-axis" d="M${sx+64} ${Y(0)+6}h6V${Y(1)+CH-6}h-6"/>`+T(sx+80,(Y(0)+Y(1)+CH)/2+5,'≠','f-m f-up','start')+'</g>';
+  s+=T(x0-34,hy0-22,lm('две истории с одним Y_{1} = A'),'f-lb','start');
+  [0,1].forEach(b=>{const y=hy0+b*hdy,h=H[b];
+   s+=T(x0-34,y+5,mt(`(${BN[b]}, A)`),'f-m','start');
+   if(k>=2&&(k>2||b<m))s+=`<g class="${k==2?nw(b):''}">`+T(x0+36,y+5,mt(`X_{1} ~ (${h.x.map(fr).join(', ')})`),'f-m','start')+'</g>';
+   else s+=rect(x0+36,y-10,120,24,'f-guide');
+   s+=T(x0+192,y+5,mt('P(Y_{2} = B) ='),'f-m','start');
+   const vx=x0+300;
+   s+=k==3&&b<m?`<g class="${nw(b)}">${rect(vx,y-10,52,24,'f-ans')}${T(vx+26,y+6,fr(h.p),'f-num f-st')}</g>`:rect(vx+.5,y-9.5,51,23,'f-guide');
+  });
+  return svg(400,hy0+hdy+20,s);
+ }
+ const xa=(h)=>`(${h.x.map(fr).join(', ')})`;
+ stepper([
+  {t:'Матрица и блоки',d:`Блок <i>B</i> = ${set(1)} — одно состояние, блок <i>A</i> = ${set(0)}. ${hy('X',0)} равновероятно на ${ids.map(i=>i+1).join(', ')}. Смотрим, сколько вероятности уходит в <i>B</i> из строк блока <i>A</i>.`},
+  {t:'Суммы в B не совпадают',n:2,ms:900,d:`Из 1 в <i>B</i> уходит ${fr(sums[0])}, из 2 — ${fr(sums[1])}. Общей матрицы <i>Q</i> для всех стартов нет. Но это ещё не доказывает, что <i>Y</i> — не цепь: нужны две конкретные истории.`},
+  {t:`Две истории, один ${hy('Y',1)}`,n:2,ms:900,d:`Распределение скрытого ${hy('X',1)} зависит от того, как пришли в <i>A</i>. При (<i>A</i>, <i>A</i>) оно ${xa(H[0])} на 1, 2; при (<i>B</i>, <i>A</i>) ${hy('X',0)} = 3, и ${hy('X',1)} делится как ${xa(H[1])}.`},
+  {t:'Разные продолжения',n:2,ms:900,d:`${hm('P')}(${hy('Y',2)} = <i>B</i>) равно ${fr(H[0].p)} после (<i>A</i>, <i>A</i>) и ${fr(H[1].p)} после (<i>B</i>, <i>A</i>). ${differ?'Одно и то же настоящее':'Даже'} ${hy('Y',1)} = <i>A</i> даёт разное будущее в зависимости от прошлого: <i>Y</i> не цепь Маркова.`}],fig);
+}
 </script>
-<script>/*fit-width*/(function(){var d=document.documentElement;function f(){d.style.zoom="";var w=d.clientWidth,s=d.scrollWidth;if(s>w+1)d.style.zoom=Math.max(.5,w/s)}addEventListener("load",f);addEventListener("resize",f);addEventListener("click",function(){setTimeout(f,60)});setTimeout(f,200)})()</script>

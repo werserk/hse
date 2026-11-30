@@ -1,0 +1,180 @@
+<!doctype html><meta charset="utf-8">
+<!-- Path lattices (state × moment) of «Цепи Маркова: от условия к ответу»; figure chosen by data-mode on the iframe.
+     Columns are moments, rows are the queue states 0..3 (3 on top); a path is a polyline left → right.
+     The queue: a person arrives with probability 1/3 (lost when full), else one leaves.
+     two   (Рис. 2.1): X₀ = 0, moments 0..3; the paths through X₁ = 1 into X₃ = 1 (f-a, f-b), the other path into X₃ = 1
+           dashed; P(X₁ = 1, X₃ = 1) is the asked value (f-hi), with P(X₃ = 1) and the conditional probability.
+     first (Рис. 3.3): moments 0..4, the first-entry paths into 3 (T = 3 f-a, T = 4 f-b, ring at the entry); a path
+           that stays in 3 is dashed: not a first entry. P(T ≤ 4) is the asked value.
+     Paths and every number are computed here from the transition matrix. Style «Роли», kit/fig.css. -->
+<style>
+.thk{stroke-width:2.5px}
+.dsh{stroke-dasharray:5 4}
+</style>
+<div id="root"></div>
+<script>
+const root=document.getElementById('root');
+// ---- exact fractions [p, q]
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const Q=(p,q=1)=>{if(q<0){p=-p;q=-q}const g=gcd(p,q)||1;return [p/g,q/g]};
+const qa=(a,b)=>Q(a[0]*b[1]+b[0]*a[1],a[1]*b[1]),qm=(a,b)=>Q(a[0]*b[0],a[1]*b[1]);
+const qs=(a,b)=>qa(a,[-b[0],b[1]]),qd=(a,b)=>Q(a[0]*b[1],a[1]*b[0]);
+const qz=a=>a[0]==0,qe=(a,b)=>a[0]==b[0]&&a[1]==b[1],qn=a=>a[0]/a[1],qsum=v=>v.reduce(qa,Q(0));
+// a fraction as a/b (glyphs like ⅓ render too small in the figure font)
+const fr=a=>a[1]==1?String(a[0]).replace('-','−'):`${a[0]<0?'−':''}${Math.abs(a[0])}/${a[1]}`,fp=fr;
+const mmul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,a,k)=>qa(s,qm(a,B[k][j])),Q(0))));
+const vmul=(v,P)=>P[0].map((_,j)=>v.reduce((s,a,k)=>qa(s,qm(a,P[k][j])),Q(0)));
+// exact Gauss–Jordan elimination: x with A x = b
+function solve(A,b){const n=b.length;let M=A.map((r,i)=>[...r,b[i]]);
+ for(let c=0;c<n;c++){const p=M.findIndex((r,i)=>i>=c&&!qz(r[c]));[M[c],M[p]]=[M[p],M[c]];
+  for(let r=0;r<n;r++)if(r!=c&&!qz(M[r][c])){const f=qd(M[r][c],M[c][c]);M[r]=M[r].map((v,j)=>qs(v,qm(f,M[c][j])))}}
+ return M.map((r,i)=>qd(r[n],r[i]))}
+// stationary distribution: π(P − I) = 0 with one equation replaced by Σπ = 1
+function stat(P){const n=P.length,A=P[0].map((_,j)=>P.map((r,i)=>qs(r[j],Q(+(i==j)))));
+ A[n-1]=A[n-1].map(()=>Q(1));return solve(A,A.map((_,i)=>Q(+(i==n-1))))}
+// a float that is a fraction with a small denominator (|error| < 1e-9), else null
+const rat=(x,maxd=1000)=>{for(let d=1;d<=maxd;d++){const p=Math.round(x*d);if(Math.abs(x-p/d)<1e-9)return Q(p,d)}return null};
+const fpow=(v,P,n)=>{const F=P.map(r=>r.map(qn));for(let t=0;t<n;t++)v=F[0].map((_,j)=>v.reduce((s,a,k)=>s+a*F[k][j],0));return v};
+// ---- SVG helpers
+const svg=(w,h,body)=>`<svg class="f" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const T=(x,y,s,cls='',anc='middle')=>`<text class="${cls}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" text-anchor="${anc}">${s}</text>`;
+// math text for a <text class="f-m">: Latin letters italic, the rest upright; _{…} is a subscript
+const mt=s=>s.split(/(_\{[^}]*\})/).map(p=>p.startsWith('_{')
+ ?`<tspan style="font-size:11px" dy="4">${mt(p.slice(2,-1))}</tspan><tspan dy="-4">&#8203;</tspan>`
+ :p.replace(/[^A-Za-z]+/g,m=>`<tspan class="f-up">${m}</tspan>`)).join('');
+// HTML math: hm('P',null,'1,2') = P_{1,2}
+const hm=(b,sp,sb)=>`<i>${b}</i>${sp!=null?`<sup>${sp}</sup>`:''}${sb!=null?`<sub>${sb}</sub>`:''}`;
+const f2=(x,y)=>`${x.toFixed(1)} ${y.toFixed(1)}`;
+let R=16;
+// node: role '' = neutral outline; o.ring = extra outline (f-ans: asked; f-ink: marked); o.fade; o.cls (fade-in)
+function node([x,y],lab,role='',o={}){
+ let s=`<g class="${o.cls||''}"${o.fade?' opacity=".3"':''}>`;
+ if(role)s+=`<circle class="${role} f-given" cx="${x}" cy="${y}" r="${R}"/><circle class="${role} f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ else s+=`<circle class="f-ink f-edge" cx="${x}" cy="${y}" r="${R}"/>`;
+ if(o.dbl)s+=`<circle class="f-axis" cx="${x}" cy="${y}" r="${R-4}"/>`;
+ s+=T(x,y+4,lab,'f-st');
+ if(o.ring)s+=`<circle class="${o.ring}${o.ring=='f-ink'||o.ring=='f-a'||o.ring=='f-b'?' f-edge thk':''}" cx="${x}" cy="${y}" r="${R+4.5}"/>`;
+ return s+'</g>';
+}
+const head=(x,y,ux,uy,role)=>{const L=8,W=4.2,bx=x-ux*L,by=y-uy*L;
+ return `<path class="${role} f-obs" d="M${f2(x,y)}L${f2(bx-uy*W,by+ux*W)}L${f2(bx+uy*W,by-ux*W)}Z"/>`};
+// arrow a → b; bend > 0 bulges to the left of the direction (up for a rightward arrow); label beside the middle
+function arc(A,B,o={}){
+ const {bend=0,lab='',role='',thk=false,fade=false,dash=false,lo=11,lx=0,ly=0,sg=0,eg=0,lcls='',cls=''}=o;
+ const [x1,y1]=A,[x2,y2]=B,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L;
+ const cx=(x1+x2)/2+nx*bend,cy=(y1+y2)/2+ny*bend;
+ const u=(px,py,qx,qy)=>{const l=Math.hypot(qx-px,qy-py);return [(qx-px)/l,(qy-py)/l]};
+ const [ax,ay]=u(x1,y1,cx,cy),[bx,by]=u(x2,y2,cx,cy);
+ const sx=x1+ax*(R+sg),sy=y1+ay*(R+sg),ex=x2+bx*(R+1+eg),ey=y2+by*(R+1+eg);
+ const [tx,ty]=u(cx,cy,ex,ey),px=ex-tx*7,py=ey-ty*7;
+ const st=role?`${role} f-edge`:(thk?'f-ink f-edge':'f-axis');
+ let s=`<g class="${cls}"${fade?' opacity=".3"':''}><path class="${st}${thk?' thk':''}${dash?' dsh':''}" d="M${f2(sx,sy)}Q${f2(cx,cy)} ${f2(px,py)}"/>`;
+ s+=head(ex,ey,tx,ty,role||'f-ink');
+ if(lab){const sg=bend<0?-1:1,mx=.25*sx+.5*cx+.25*ex+nx*sg*lo+lx,my=.25*sy+.5*cy+.25*ey+ny*sg*lo+ly;s+=T(mx,my+4,lab,'f-num '+lcls)}
+ return s+'</g>';
+}
+// loop at a node; th = direction in degrees (−90 above, 0 right, 90 below, 180 left); label at distance ld along th
+function loop([x,y],lab,o={}){
+ const {th=-90,thk=false,fade=false,dash=false,ld=R+40,lx=0,ly=0,lcls='',cls=''}=o,d=Math.PI/180,t=th*d;
+ const P=(r,a)=>[x+r*Math.cos(a),y+r*Math.sin(a)];
+ const [sx,sy]=P(R,t-25*d),[ex,ey]=P(R+1,t+25*d),[c1x,c1y]=P(R+49,t-27*d),[c2x,c2y]=P(R+49,t+27*d);
+ const l=Math.hypot(ex-c2x,ey-c2y),tx=(ex-c2x)/l,ty=(ey-c2y)/l,[lpx,lpy]=P(ld,t);
+ return `<g class="${cls}"${fade?' opacity=".3"':''}><path class="${thk?'f-ink f-edge thk':'f-axis'}${dash?' dsh':''}" d="M${f2(sx,sy)}C${f2(c1x,c1y)} ${f2(c2x,c2y)} ${f2(ex-tx*7,ey-ty*7)}"/>`+
+  head(ex,ey,tx,ty,'f-ink')+(lab?T(lpx+lx,lpy+4+ly,lab,'f-num '+lcls):'')+'</g>';
+}
+const rect=(x,y,w,h,cls,rx=0)=>`<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"${rx?` rx="${rx}"`:''}/>`;
+const side=(fig,txt)=>`<div class="f-g"><div>${fig}</div><div class="f-side">${txt}</div></div>`;
+// ---- stepper (assets/stepper.html of the konspekt skill): S[i] = {t, d, n, ms}; fig(k, m, anim) draws step k with
+// its first m of n elements; moving one step forward reveals them one per ms, a jump or a move back is immediate
+function stepper(S,fig){
+ root.innerHTML=`<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div><div class="f-g"><div id="fig"></div><div id="steps"></div></div>`;
+ const $=id=>document.getElementById(id);let k=0,m=0,timer=null;window.stepperBusy=false;
+ function draw(anim){
+  $('fig').innerHTML=fig(k,m,anim);
+  $('steps').innerHTML=S.map((s,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${s.t}</span><span class="d">${s.d}</span></span></div>`).join('');
+  $('prev').disabled=k==0;$('next').disabled=k==S.length-1;$('cnt').textContent=`шаг ${k+1} из ${S.length}`;
+ }
+ function go(i){
+  clearInterval(timer);timer=null;window.stepperBusy=false;i=Math.max(0,Math.min(S.length-1,i));
+  const fwd=i==k+1,s=S[i];k=i;
+  if(fwd&&s.n&&s.ms){
+   window.stepperBusy=true;m=0;draw();
+   const t=timer=setInterval(()=>{m++;draw(true);if(m>=s.n){clearInterval(t);setTimeout(()=>{if(timer===t)window.stepperBusy=false},700)}},s.ms);
+   return;
+  }
+  m=s.n||0;draw();
+ }
+ $('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+ document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+ // reserve the tallest step list, so the frame does not resize between steps
+ let hmax=0;for(k=0;k<S.length;k++){m=S[k].n||0;draw();hmax=Math.max(hmax,$('steps').offsetHeight)}
+ k=0;m=0;$('steps').style.minHeight=hmax+'px';draw();
+}
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'two';
+// ---- the queue
+const N=3,S=[...Array(N+1).keys()],a=Q(1,3),d=qs(Q(1),a);
+const P=S.map(i=>S.map(j=>{let v=Q(0);if(j==Math.min(i+1,N))v=qa(v,a);if(j==Math.max(i-1,0))v=qa(v,d);return v}));
+const p=(i,j)=>P[i][j];
+// all paths of length n from s with positive probability; prob = product along the path
+const paths=(s,n)=>{let o=[[s]];for(let t=0;t<n;t++)o=o.flatMap(q=>S.filter(c=>!qz(p(q[t],c))).map(c=>[...q,c]));return o};
+const prob=q=>q.slice(1).reduce((acc,c,t)=>qm(acc,p(q[t],c)),Q(1));
+const chain=q=>q.join(' → '),prod=q=>q.slice(1).map((c,t)=>fr(p(q[t],c))).join(' · ');
+const col=(role,s)=>`<span style="color:var(--fig-${role.slice(2)})">${s}</span>`;
+const red=s=>`<b style="color:var(--fig-hi)">${s}</b>`;
+const Xn=n=>hm('X',null,n);
+R=12;
+// lattice: o = {T, x0, dx, y0, dy, top, links: [{q, role, dash}], rings: [[t, state, cls]]}
+function lattice(o){
+ const X=t=>o.x0+t*o.dx,Y=c=>o.y0+(N-c)*o.dy,used=new Set(),L=new Map();
+ for(const l of o.links)l.q.slice(1).forEach((c,t)=>{const k=`${t}:${l.q[t]}-${c}`,e=L.get(k)||{t,a:l.q[t],b:c,roles:new Set(),dash:true};
+  if(!l.dash)e.roles.add(l.role);e.dash=e.dash&&!!l.dash;L.set(k,e);if(!l.dash){used.add(t+'-'+l.q[t]);used.add(t+1+'-'+c)}});
+ let s='';
+ for(let t=0;t<=o.T;t++)s+=T(X(t),o.top,t,'f-sm f-num');
+ s+=T(o.x0-28,o.top,'<tspan class="f-m">n</tspan>','','start');
+ for(const e of L.values()){
+  const x1=X(e.t),y1=Y(e.a),x2=X(e.t+1),y2=Y(e.b),D=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/D,uy=(y2-y1)/D;
+  const cls=e.dash?'f-guide':e.roles.size>1?'f-ink f-edge thk':`${[...e.roles][0]} f-edge thk`,lc=e.dash?'f-num f-lb':'f-num';
+  s+=`<line class="${cls}" x1="${(x1+ux*R).toFixed(1)}" y1="${(y1+uy*R).toFixed(1)}" x2="${(x2-ux*R).toFixed(1)}" y2="${(y2-uy*R).toFixed(1)}"/>`;
+  // every label above its link: horizontal at the middle, rising left of the middle, falling right of it
+  const mx=(x1+x2)/2,my=(y1+y2)/2,lb=fr(p(e.a,e.b));
+  s+=e.a==e.b?T(mx,my-7,lb,lc):uy<0?T(mx-8,my,lb,lc,'end'):T(mx+8,my-2,lb,lc,'start');
+ }
+ for(let t=0;t<=o.T;t++)for(const c of S)s+=`<g${used.has(t+'-'+c)?'':' opacity=".3"'}><circle class="f-ink f-edge" cx="${X(t)}" cy="${Y(c)}" r="${R}"/>`+T(X(t),Y(c)+4,c,'f-st')+'</g>';
+ for(const [t,c,cls] of o.rings||[])s+=`<circle class="${cls} f-edge thk" cx="${X(t)}" cy="${Y(c)}" r="${R+5}"/>`;
+ return s;
+}
+
+if(mode=='two'){
+ const n=3,i=1,j=1,all=paths(0,n).filter(q=>q[n]==j);
+ const via=all.filter(q=>q[1]==i).sort((u,v)=>u[2]-v[2]),other=all.filter(q=>q[1]!=i),RL=['f-a','f-b'];
+ const pv=via.map(prob),joint=qsum(pv),pj=qsum(all.map(prob)),cond=qd(joint,pj);
+ // P(X₃ = j) also from the matrix power: the lattice and the matrix agree
+ const ok=qe(pj,mmul(mmul(P,P),P)[0][j]);
+ const first=p(0,i),rest=via.map(q=>prob(q.slice(1)));
+ const s=lattice({T:n,x0:44,dx:108,y0:44,dy:52,top:16,links:[...via.map((q,r)=>({q,role:RL[r]})),...other.map(q=>({q,dash:1}))],rings:[[1,i,'f-ink'],[n,j,'f-ink']]});
+ root.innerHTML=side(svg(400,216,s),`<p class="f-ttl">Через 1 в момент 1</p>`+
+  `Шаг 0 → ${i}: ${fr(first)}. Дальше из ${i} в ${j} за два шага:<br>`+
+  via.map((q,r)=>col(RL[r],chain(q.slice(1)))+`: ${prod(q.slice(1))} = ${fr(rest[r])}`).join('<br>')+'<br><br>'+
+  red(`${hm('P')}(${Xn(1)} = ${i}, ${Xn(n)} = ${j}) = ${fr(first)} · (${rest.map(fr).join(' + ')}) = ${fr(joint)}`)+'<br><br>'+
+  `Пунктир — ${other.map(chain).join(', ')} (${other.map(q=>fr(prob(q))).join(', ')}): в момент 1 не в ${i}. `+
+  `Всего ${hm('P')}(${Xn(n)} = ${j}) = ${fr(pj)}${ok?'':' (≠ P³!)'}, и ${hm('P')}(${Xn(1)} = ${i} | ${Xn(n)} = ${j}) = ${fr(joint)} / ${fr(pj)} = <b>${fr(cond)}</b>.`);
+}
+
+if(mode=='first'){
+ const n=4,j=N,RL=['f-a','f-b'];
+ // first entry into j at moment t: a path of length t that ends in j and is not in j before
+ const fe=[];for(let t=1;t<=n;t++)fe.push(...paths(0,t).filter(q=>q[t]==j&&!q.slice(0,t).includes(j)));
+ const pf=fe.map(prob),tot=qsum(pf);
+ // the same from the matrix with j made absorbing: P(T ≤ n) = (P')ⁿ_{0,j}
+ const Pa=P.map((r,i)=>i==j?r.map((_,c)=>Q(+(c==j))):r);let A=Pa;for(let t=1;t<n;t++)A=mmul(A,Pa);
+ const ok=qe(tot,A[0][j]);
+ const early=fe.find(q=>q.length-1<n),stay=[...early,...Array(n-early.length+1).fill(j)];   // reached j earlier, stays there
+ const s=lattice({T:n,x0:44,dx:84,y0:44,dy:52,top:16,
+  links:[...fe.map((q,r)=>({q,role:RL[r]})),{q:stay,dash:1}],rings:fe.map((q,r)=>[q.length-1,j,RL[r]])});
+ const Tn=t=>`<i>T</i> = ${t}`;
+ root.innerHTML=side(svg(400,216,s),`<p class="f-ttl">Первый вход в ${j}</p>`+
+  fe.map((q,r)=>col(RL[r],`${Tn(q.length-1)}: ${chain(q)}`)+`<br>${prod(q)} = ${fr(pf[r])}`).join('<br>')+'<br><br>'+
+  red(`${hm('P')}(<i>T</i> ≤ ${n}) = ${pf.map(fr).join(' + ')} = ${fr(tot)}`)+`${ok?'':' (≠ матрице!)'}<br><br>`+
+  `Пунктир: путь уже вошёл в ${j} в момент ${early.length-1} и остался там. В момент ${n} он снова в ${j}, но это не первый вход: второй раз его не считаем.`);
+}
+</script>
