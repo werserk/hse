@@ -1,7 +1,9 @@
 <!-- Static figures of "Байесовская филогенетика". Mode from the iframe's data-mode:
      ident   — Fig 1.1: two time trees x two clock rates give one substitution tree (non-identifiability);
      relaxed — Fig 3.1: one time tree under a strict and a relaxed clock, with the resulting substitution trees;
-     space   — Fig 4.1: time-tree space of three taxa (three half-planes on the star-tree line) and the height simplex.
+     space   — Fig 4.1: time-tree space of three taxa (three half-planes on the star-tree line) and the height simplex;
+     tip     — Fig 2.2: tip calibration, leaf C sampled earlier, and the root-to-tip distances it produces;
+     rank    — Fig 4.2: ranked topologies of four taxa, a caterpillar (one order) and a balanced tree (two orders).
      Every branch length and root-to-tip distance is computed here from the heights and rates. -->
 <meta charset="utf-8">
 <style>
@@ -17,7 +19,7 @@
 .side{border-left:2px solid var(--border);padding-left:14px;font-size:13px;line-height:1.55;color:var(--muted-foreground)}
 .side b{color:var(--foreground)}
 .side p{margin:0 0 8px}
-.ok{color:var(--success)}.no{color:var(--danger)}
+.ok{color:var(--fig-ok)}.no{color:var(--fig-bad)}
 svg text{font-family:var(--font-sans);font-size:11px;fill:var(--muted-foreground)}
 svg .ax{stroke:var(--border)}
 svg .tk{font-size:10px;fill:var(--subtle-foreground)}
@@ -69,14 +71,14 @@ if(mode==='ident'){
  $('side').innerHTML=`<p><b>Одна топология</b> (((A,B),C),D), все листья взяты сегодня.</p>
  <p>Длина ветви в заменах = μ × длительность. Сверху: ветвь A — ${f(dur('A'),1)} × ${f(0.01,2)} = ${f(subs[0].A,2)}. Снизу: ${f(dur('A')*0.1,1)} × ${f(0.1,2)} = ${f(subs[1].A,2)}.</p>
  <p>Деревья замен ${same?'<b>совпадают</b> ветвь в ветвь':'различаются'}: высоты ${['R','ABC','AB'].map(n=>f(HT[n]*0.01,2)).join(', ')}.</p>
- <p class="ok">✓ Правдоподобие Pr(D | T) одинаково.</p>
+ <p class="ok">✓ Правдоподобие P(D | T) одинаково.</p>
  <p class="no">✗ По данным нельзя выбрать между верхней и нижней парой.</p>`}
 // ---------- Fig 3.1
 if(mode==='relaxed'){
  const S=2.6;
  const strict=Object.fromEntries(NODES.map(n=>[n,0.01]));
  const relax={A:0.02,B:0.01,C:0.005,D:0.01,AB:0.01,ABC:0.02};
- const COL={0.005:'var(--chart-2)',0.01:'var(--muted-foreground)',0.02:'var(--chart-1)'};
+ const COL={0.005:'var(--fig-a)',0.01:'var(--muted-foreground)',0.02:'var(--fig-b)'};
  let rows='';const rtt=[];
  for(const [head,rate] of [['Строгие часы: одна μ',strict],['Расслабленные часы: μᵢ на ветви',relax]]){
   const col=Object.fromEntries(NODES.map(n=>[n,COL[rate[n]]]));
@@ -85,17 +87,17 @@ if(mode==='relaxed'){
   const d=depth(sub);rtt.push(d);
   const left=tree({len:timeLen(1),scale:S,ticks:htTicks(1,0),col,lab})+`<div class="cap">дерево времён g, подписи — μᵢ</div>`;
   const right=tree({len:Object.fromEntries(NODES.map(n=>[n,sub[n]*100])),scale:S,col,lab:Object.fromEntries(NODES.map(n=>[n,f(sub[n],3)])),tips:Object.fromEntries(LEAVES.map(n=>[n,f(d[n],2)]))})+`<div class="cap">дерево замен T, внизу — путь от корня</div>`;
-  rows+=row(head,left,'μᵢ × tᵢ',right)}
+  rows+=row(head,left,'μᵢ × τᵢ',right)}
  $('fig').innerHTML=`<div class="rows">${rows}</div>`;
- $('side').innerHTML=`<p><b>Скорость ветви</b>, замен на сайт за единицу времени:<br><span class="sw" style="background:var(--chart-2)"></span>0,005 &nbsp; <span class="sw" style="background:var(--muted-foreground)"></span>0,01 &nbsp; <span class="sw" style="background:var(--chart-1)"></span>0,02</p>
- <p>Длина ветви в заменах = μᵢ × длительность tᵢ. Ветвь A при расслабленных часах: ${f(relax.A,3)} × ${f(dur('A'),0)} = ${f(relax.A*dur('A'),2)}.</p>
+ $('side').innerHTML=`<p><b>Скорость ветви</b>, замен на сайт за единицу времени:<br><span class="sw" style="background:var(--fig-a)"></span>0,005 &nbsp; <span class="sw" style="background:var(--muted-foreground)"></span>0,01 &nbsp; <span class="sw" style="background:var(--fig-b)"></span>0,02</p>
+ <p>Длина ветви в заменах = μᵢ × длительность τᵢ. Ветвь A при расслабленных часах: ${f(relax.A,3)} × ${f(dur('A'),0)} = ${f(relax.A*dur('A'),2)}.</p>
  <p><b>Путь от корня до листа</b>: при строгих часах у всех ${f(rtt[0].A,2)} — дерево ультраметрическое. При расслабленных ${LEAVES.map(n=>`${n} ${f(rtt[1][n],2)}`).join(', ')}.</p>
  <p>Одинаковые пути у C и D — совпадение скоростей, а не часы.</p>`}
 // ---------- Fig 4.1
 if(mode==='space'){
  // left: three pages glued along the spine (x = 0, star trees); a page's coordinates are (x along page, y along spine)
  const W=330,H=290,sx=160,yb=236,yt=66;
- const pages=[{d:[-128,10],t:'((1,2),3)',c:'var(--chart-1)'},{d:[128,10],t:'((1,3),2)',c:'var(--chart-2)'},{d:[70,-40],t:'((2,3),1)',c:'var(--warning)'}];
+ const pages=[{d:[-128,10],t:'((1,2),3)',c:'var(--fig-a)'},{d:[128,10],t:'((1,3),2)',c:'var(--fig-b)'},{d:[70,-40],t:'((2,3),1)',c:'var(--fig-c)'}];
  let o='';
  for(const p of [pages[2],pages[0],pages[1]]){const [dx,dy]=p.d;
   o+=`<path d="M${sx} ${yb}L${sx} ${yt}L${sx+dx} ${yt+dy}L${sx+dx} ${yb+dy}Z" fill="color-mix(in srgb,${p.c} 13%,transparent)" stroke="${p.c}" stroke-width="1"/>`;
@@ -107,20 +109,53 @@ if(mode==='space'){
  o+=`<text x="${sx}" y="${yb+46}" text-anchor="middle" style="font-size:11px;fill:var(--foreground)">звёздные деревья: x = 0</text>`;
  // one point on page 1 and one star tree on the spine
  const px=sx+pages[0].d[0]*0.45,py=yb+pages[0].d[1]*0.45-70;
- o+=`<circle cx="${px}" cy="${py}" r="4" fill="var(--chart-1)"/><circle cx="${sx}" cy="${yb-110}" r="4" fill="var(--foreground)"/>`;
+ o+=`<circle cx="${px}" cy="${py}" r="4" fill="var(--foreground)"/><circle cx="${sx}" cy="${yb-110}" r="4" fill="var(--foreground)"/>`;
  // right: height simplex 0 <= t1 <= t2 <= H
  const HH=45,t1=10,t2=30,R0=46,B0=236,sc=3.4,X=v=>R0+v*sc,Y=v=>B0-v*sc;
  let q=`<line class="ax" x1="${X(0)}" y1="${Y(0)}" x2="${X(HH)+8}" y2="${Y(0)}"/><line class="ax" x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(HH)-8}"/>`;
- q+=`<path d="M${X(0)} ${Y(0)}L${X(0)} ${Y(HH)}L${X(HH)} ${Y(HH)}Z" fill="color-mix(in srgb,var(--chart-1) 13%,transparent)" stroke="var(--chart-1)"/>`;
+ q+=`<path d="M${X(0)} ${Y(0)}L${X(0)} ${Y(HH)}L${X(HH)} ${Y(HH)}Z" fill="color-mix(in srgb,var(--fig-a) 13%,transparent)" stroke="var(--fig-a)"/>`;
  q+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(HH)}" y2="${Y(HH)}" stroke="var(--foreground)" stroke-width="2.2"/>`;
  for(const v of [0,t1,t2,HH]){q+=`<text class="tk" x="${X(v)}" y="${Y(0)+13}" text-anchor="middle">${v==HH?'H':v}</text><text class="tk" x="${X(0)-5}" y="${Y(v)+3}" text-anchor="end">${v==HH?'H':v}</text>`}
  q+=`<text x="${X(HH)+8}" y="${Y(0)-5}" text-anchor="end">t₁</text><text x="${X(0)+5}" y="${Y(HH)-10}">t₂</text>`;
  q+=`<text x="${X(30)+4}" y="${Y(22)}" style="font-size:11px;fill:var(--foreground)">t₁ = t₂:</text><text x="${X(30)+4}" y="${Y(22)+13}" style="font-size:11px;fill:var(--foreground)">x = 0</text>`;
  q+=`<line x1="${X(t1)}" y1="${Y(t2)}" x2="${X(t1)}" y2="${Y(0)}" stroke="var(--border)" stroke-dasharray="3 3"/><line x1="${X(t1)}" y1="${Y(t2)}" x2="${X(0)}" y2="${Y(t2)}" stroke="var(--border)" stroke-dasharray="3 3"/>`;
- q+=`<circle cx="${X(t1)}" cy="${Y(t2)}" r="4" fill="var(--chart-1)"/>`;
+ q+=`<circle cx="${X(t1)}" cy="${Y(t2)}" r="4" fill="var(--foreground)"/>`;
  $('fig').innerHTML=`<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start"><div><div class="rh">Три топологии</div><svg width="${W}" height="${H}">${o}</svg></div><div><div class="rh">Одна топология в высотах</div><svg width="${X(HH)+20}" height="${H}">${q}</svg></div></div>`;
  $('side').innerHTML=`<p><b>Координаты</b> топологии ((1,2),3): y — от листьев до слияния 1 и 2, x — от него до корня. Каждая страница — квадрант x ≥ 0, y ≥ 0. Точка на ней — дерево с x &gt; 0.</p>
  <p><b>Корешок</b> x = 0 — звёздные деревья, общие у всех трёх страниц (чёрная точка). Смена топологии проходит через него.</p>
  <p><b>Справа</b> та же страница в высотах: t₁ = y, t₂ = x + y. Ограничения 0 ≤ t₁ ≤ t₂ ≤ H дают треугольник. Точка — дерево с t₁ = ${t1}, t₂ = ${t2}: y = ${t1}, x = ${t2-t1}.</p>
  <p>Диагональ t₁ = t₂ — тот же корешок x = 0.</p>`}
+// ---------- Fig 2.2: tip calibration. Leaf C was sampled DT time units before A, B, D; strict clock MU.
+if(mode==='tip'){
+ const S=3.0,MU=0.01,DT=20,H2={...HT,C:DT};
+ const d2=n=>H2[PAR[n]]-H2[n];
+ const col={C:'var(--fig-b)'};
+ const tl=Object.fromEntries(NODES.map(n=>[n,d2(n)]));
+ const sl=Object.fromEntries(NODES.map(n=>[n,d2(n)*MU]));
+ const dS=depth(sl);
+ const left=tree({len:tl,scale:S,ticks:['R','ABC','C','AB','A'].map(n=>[H2.R-H2[n],f(H2[n],1)]),col})+`<div class="cap">дерево времён g</div>`;
+ const right=tree({len:Object.fromEntries(NODES.map(n=>[n,sl[n]*100])),scale:S,col,tips:Object.fromEntries(LEAVES.map(n=>[n,f(dS[n],2)]))})+`<div class="cap">дерево замен T, внизу — путь от корня</div>`;
+ $('fig').innerHTML=`<div class="rows">${row(`Лист C взят на ${DT} ед. времени раньше`,left,`× μ = ${f(MU,2)}`,right)}</div>`;
+ $('side').innerHTML=`<p><b>Даты листьев</b>: A, B, D взяты в момент 0, лист C — в момент ${DT} (охра).</p>
+ <p><b>Путь от корня</b> в заменах: до A ${f(dS.A,2)}, до C ${f(dS.C,2)}. Разница ${f(dS.A-dS.C,2)} — замены, которые линия A накопила за лишние ${DT} ед. времени.</p>
+ <p>Отсюда μ = ${f(dS.A-dS.C,2)} / ${DT} = ${f((dS.A-dS.C)/DT,3)}.</p>`}
+// ---------- Fig 4.2: ranked topologies of four taxa — a caterpillar has one order of its coalescences, a balanced tree two.
+if(mode==='rank'){
+ const XL={1:14,2:46,3:78,4:110},HS=34,base=128;
+ function small(par,ht,ttl){
+  const xs={...XL};const kids={};for(const n in par)if(par[n])(kids[par[n]]=kids[par[n]]||[]).push(n);
+  const xOf=n=>xs[n]!==undefined?xs[n]:(xs[n]=kids[n].map(xOf).reduce((a,b)=>a+b)/kids[n].length);
+  const Y=h=>base-h*HS;let o='';
+  for(const h of [1,2,3])o+=`<line class="f-guide" x1="0" y1="${Y(h)}" x2="132" y2="${Y(h)}"/><text class="f-sm f-num" x="138" y="${Y(h)+4}">${h}</text>`;
+  for(const n in par){const p=par[n];if(!p)continue;o+=`<path class="f-ink" d="M${xOf(n)} ${Y(ht[n]||0)}V${Y(ht[p])}H${xOf(p)}" fill="none" stroke="var(--foreground)" stroke-width="1.5"/>`}
+  for(const n in ht)if(ht[n])o+=`<circle class="f-ink f-obs" cx="${xOf(n)}" cy="${Y(ht[n])}" r="3.5"/>`;
+  for(const l of [1,2,3,4])o+=`<text x="${XL[l]}" y="${base+16}" text-anchor="middle">${l}</text>`;
+  return `<div><div class="rh">${ttl}</div><svg class="f" width="152" height="${base+24}" viewBox="0 0 152 ${base+24}">${o}</svg></div>`}
+ const cat={1:'a',2:'a',a:'b',3:'b',b:'r',4:'r',r:null},catH={a:1,b:2,r:3};
+ const bal={1:'a',2:'a',3:'c',4:'c',a:'r',c:'r',r:null};
+ $('fig').innerHTML=`<div style="display:flex;gap:22px;flex-wrap:wrap">${small(cat,catH,'(((1,2),3),4)')}${small(bal,{a:1,c:2,r:3},'((1,2),(3,4)): сначала 1,2')}${small(bal,{a:2,c:1,r:3},'((1,2),(3,4)): сначала 3,4')}</div>`;
+ $('side').innerHTML=`<p><b>Пунктир</b> — порядковые номера слияний: 1 — самое недавнее, 3 — корень.</p>
+ <p><b>Гусеница</b>: каждое слияние присоединяет один лист к узлу ниже, поэтому порядок слияний задан топологией.</p>
+ <p><b>Две вишни</b> (1,2) и (3,4) лежат по разные стороны от корня, и любая из них может слиться первой: у одной топологии две ранжированные.</p>
+ <p>Корневых топологий 15: гусениц 12, сбалансированных 3. Ранжированных 12·1 + 3·2 = 18.</p>`}
 </script>

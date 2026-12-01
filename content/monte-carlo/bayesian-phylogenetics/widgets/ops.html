@@ -1,0 +1,60 @@
+<!-- Fig 5.1 of "Байесовская филогенетика": four BEAST tree operators applied to one time tree (((A,B),C),D).
+     Each step shows the current tree dashed and the proposed tree solid; the moved part is in the answer colour.
+     Heights are in time units, leaves fixed at 0. Scale and uniform node height animate the heights; the two
+     topology moves are drawn in their final state. -->
+<meta charset="utf-8">
+<style>
+.w{font-family:var(--font-sans);color:var(--foreground)}
+#steps{min-width:0}
+</style>
+<div class="w">
+<div class="f-top"><button id="prev">◀ назад</button><button id="next">дальше ▶</button><span class="cnt" id="cnt"></span></div>
+<div class="f-g"><div><div class="f-ttl" id="ttl"></div><div id="fig"></div></div><div id="steps"></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const f=(x,d=2)=>(+x.toFixed(d)).toString().replace('-','−').replace('.',',');
+const XL={A:30,B:80,C:130,D:180},LEAF=['A','B','C','D'];
+const CUR={A:[0,'AB'],B:[0,'AB'],AB:[10,'ABC'],C:[0,'ABC'],ABC:[30,'R'],D:[0,'R'],R:[45,null]};
+const S_=1.2,L=3;
+const scaled=Object.fromEntries(Object.entries(CUR).map(([n,[h,p]])=>[n,[LEAF.includes(n)?0:h*S_,p]]));
+const uni={...CUR,ABC:[20,'R']};
+const slide={A:[0,'AB'],B:[0,'BC'],C:[0,'BC'],BC:[5,'AB'],AB:[10,'R'],D:[0,'R'],R:[45,null]};
+const wb={A:[0,'AB'],B:[0,'AB'],AB:[10,'R'],C:[0,'CD'],D:[0,'CD'],CD:[20,'R'],R:[45,null]};
+const STEPS=[
+ {t:'Текущее дерево',tree:CUR,hl:[],d:`(((A,B),C),D): узлы AB, ABC и корень на высотах 10, 30, 45; листья закреплены в моменте 0. Каждый оператор предлагает новое дерево, и шаг Метрополиса–Гастингса принимает или отвергает его.`},
+ {t:'Scale',tree:scaled,hl:['AB','ABC','R'],anim:1,d:`Все ${L} высоты внутренних узлов умножены на s = ${f(S_,1)}: ${['AB','ABC','R'].map(n=>f(scaled[n][0],1)).join(', ')}. Топология и порядок узлов те же. Поправка Гастингса s<sup>L−2</sup> = ${f(S_**(L-2),2)} при L = ${L} (утв. 5.2).`},
+ {t:'Uniform node height',tree:uni,hl:['ABC'],anim:1,band:[10,45],d:`Узел ABC получает высоту, равномерную между старшим дочерним узлом (AB, 10) и родительским (корень, 45); выпало 20. Границы не зависят от текущей высоты 30, поэтому предложение симметрично и поправка Гастингса равна 1 (утв. 5.3).`},
+ {t:'Subtree slide',tree:slide,hl:['BC'],d:`Родитель поддерева C сдвигается вниз с 30 до 5. Пройдя узел AB на высоте 10, он выбирает одну из двух ветвей ниже — ветвь B. Получилась новая топология ((A,(B,C)),D).`},
+ {t:'Wilson–Balding',tree:wb,hl:['CD'],d:`Поддерево C отрезано вместе со своим родительским узлом и привито на ветвь D в момент 20 — между D (0) и корнем (45). Новая топология ((A,B),(C,D)).`}];
+const base=230,sc=3.6,Y=h=>base-h*sc;
+function xs(tr){const x={...XL},kids={};for(const n in tr)if(tr[n][1])(kids[tr[n][1]]=kids[tr[n][1]]||[]).push(n);
+ const g=n=>x[n]!==undefined?x[n]:(x[n]=kids[n].map(g).reduce((a,b)=>a+b)/kids[n].length);for(const n in tr)g(n);return x}
+function draw(tr,cls,hl=[]){const x=xs(tr);let o='';
+ for(const n in tr){const [h,p]=tr[n];if(!p)continue;const on=hl.includes(n)||hl.includes(p);
+  o+=`<path class="${cls=='old'?'f-guide':(on?'f-hi f-edge':'f-ink f-edge')}" d="M${x[n]} ${Y(h)}V${Y(tr[p][0])}H${x[p]}" ${cls=='old'?'':'style="stroke-width:'+(on?2.4:1.5)+'px"'}/>`}
+ if(cls!='old')for(const n in tr)if(!LEAF.includes(n))o+=`<circle class="${hl.includes(n)?'f-hi':'f-ink'} f-obs" cx="${x[n]}" cy="${Y(tr[n][0])}" r="3.5"/><text class="f-sm f-num" x="${x[n]+6}" y="${Y(tr[n][0])-5}">${f(tr[n][0],1)}</text>`;
+ return o}
+function lerp(a,b,u){return Object.fromEntries(Object.keys(b).map(n=>[n,[a[n][0]+(b[n][0]-a[n][0])*u,b[n][1]]]))}
+let k=0,raf=null;window.stepperBusy=false;
+function render(u=1){const s=STEPS[k];let o='';
+ o+=`<line class="f-axis" x1="0" y1="${Y(0)}" x2="210" y2="${Y(0)}"/>`;
+ for(const h of [0,10,20,30,40,50,60])o+=`<text class="f-sm f-num" x="236" y="${Y(h)+4}" text-anchor="end">${h}</text><line class="f-frame" x1="200" y1="${Y(h)}" x2="210" y2="${Y(h)}"/>`;
+ if(s.band&&u>=0)o+=`<rect class="f-b f-given" x="${xs(CUR).ABC-7}" y="${Y(s.band[1])}" width="14" height="${Y(s.band[0])-Y(s.band[1])}"/>`;
+ if(k>0)o+=draw(CUR,'old');
+ const tr=s.anim?lerp(CUR,s.tree,u):s.tree;
+ o+=draw(tr,'new',s.hl);
+ for(const l of LEAF)o+=`<text x="${XL[l]}" y="${Y(0)+17}" text-anchor="middle">${l}</text>`;
+ $('fig').innerHTML=`<svg class="f" width="240" height="${base+26}" viewBox="0 0 240 ${base+26}">${o}</svg>`;
+ $('ttl').textContent=k?'Пунктир — текущее дерево, сплошные — предложение':'Дерево времён';
+ $('steps').innerHTML=STEPS.map((x,i)=>`<div class="f-step ${i==k?'on':i<k?'done':''}" data-i="${i}"><span class="n">${i+1}</span><span><span class="tt">${x.t}</span><span class="d">${x.d}</span></span></div>`).join('');
+ $('prev').disabled=k==0;$('next').disabled=k==STEPS.length-1;$('cnt').textContent=`шаг ${k+1} из ${STEPS.length}`}
+function go(i){i=Math.max(0,Math.min(STEPS.length-1,i));cancelAnimationFrame(raf);const fwd=i==k+1;k=i;
+ if(fwd&&STEPS[k].anim){window.stepperBusy=true;const t0=performance.now(),D=900*1.4;
+  const tick=now=>{const u=Math.min(1,(now-t0)/D);render(u<1?0.5-0.5*Math.cos(Math.PI*u):1);if(u<1)raf=requestAnimationFrame(tick);else window.stepperBusy=false};
+  raf=requestAnimationFrame(tick);return}
+ window.stepperBusy=false;render(1)}
+$('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(t)go(+t.dataset.i)});
+let hm=0;for(k=0;k<STEPS.length;k++){render(1);hm=Math.max(hm,$('steps').offsetHeight)}k=0;$('steps').style.minHeight=hm+'px';render(1);
+</script>

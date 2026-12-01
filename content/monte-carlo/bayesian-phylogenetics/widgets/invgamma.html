@@ -1,0 +1,66 @@
+<!-- Figs 7.1 and 7.2 of "Байесовская филогенетика": the conjugate inverse-gamma update on the toy genealogy of Fig 6.1.
+     Epoch statistics a_j, R_j are those of Fig 6.1 (computed there from the tree; repeated here as data):
+     epoch 1: a = 2, R = 1.5, interval (0, 0.9]; epoch 2: a = 2, R = 2.5, interval (0.9, 2.6]. Prior Inv-Gamma(3, 2).
+     data-mode: post — Fig 7.1 (prior, likelihood, posterior of θ_1); sky — Fig 7.2 (skyline: independent vs smoothed).
+     Densities, means and 90% intervals are computed here; the intervals use the closed-form CDF for integer shape. -->
+<meta charset="utf-8">
+<style>
+.w{font-family:var(--font-sans);color:var(--foreground)}
+.f-side p{margin:0 0 8px}
+.sw{display:inline-block;width:20px;height:0;vertical-align:middle;margin-right:6px;border-top:2px solid}
+</style>
+<div class="w"><div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'post';
+const f=(x,d=3)=>(+x.toFixed(d)).toString().replace('-','−').replace('.',',');
+const fact=n=>n<=1?1:n*fact(n-1);
+const dens=(y,a,b)=>y<=0?0:Math.pow(b,a)/fact(a-1)*Math.pow(1/y,a+1)*Math.exp(-b/y);   // integer shape a
+const cdf=(y,a,b)=>{let s=0,z=b/y;for(let k=0;k<a;k++)s+=Math.exp(-z)*Math.pow(z,k)/fact(k);return s}; // P(Y ≤ y)
+const q=(p,a,b)=>{let lo=1e-6,hi=100;for(let i=0;i<100;i++){const m=(lo+hi)/2;cdf(m,a,b)<p?lo=m:hi=m}return (lo+hi)/2};
+const AL=3,BE=2,EP=[{j:1,a:2,R:1.5,lo:0,hi:0.9},{j:2,a:2,R:2.5,lo:0.9,hi:2.6}];
+for(const e of EP){e.mle=e.R/e.a;e.pa=AL+e.a;e.pb=BE+e.R;e.mean=e.pb/(e.pa-1)}
+const m1=EP[0].mean,b2=m1*(AL-1),SM={pa:AL+EP[1].a,pb:b2+EP[1].R};SM.mean=SM.pb/(SM.pa-1);
+if(mode==='post'){
+ const e=EP[0],W=440,H=270,L=40,R=W-12,T=14,B=H-40,XM=3,YM=1.6;
+ const X=v=>L+v/XM*(R-L),Y=v=>B-v/YM*(B-T);
+ const path=(fn)=>{let s='';for(let i=1;i<=400;i++){const v=XM*i/400;s+=(i>1?'L':'M')+X(v).toFixed(1)+' '+Y(Math.min(fn(v),YM)).toFixed(1)}return s};
+ const lik=v=>dens(v,e.a-1,e.R);              // likelihood θ^{-a} e^{-R/θ}, normalised: Inv-Gamma(a − 1, R)
+ let o=`<path class="f-hi f-given" d="${path(v=>dens(v,e.pa,e.pb))}L${X(XM)} ${Y(0)}L${X(0)} ${Y(0)}Z"/>`;
+ o+=`<path class="f-guide" d="${path(v=>dens(v,AL,BE))}" style="stroke-width:1.5px"/>`;
+ o+=`<path class="f-ink f-edge" d="${path(lik)}"/>`;
+ o+=`<path class="f-hi f-edge" d="${path(v=>dens(v,e.pa,e.pb))}" style="stroke-width:2.2px"/>`;
+ o+=`<line class="f-guide" x1="${X(e.mle)}" y1="${Y(0)}" x2="${X(e.mle)}" y2="${Y(lik(e.mle))}"/><text class="f-sm f-num" x="${X(e.mle)-4}" y="${Y(lik(e.mle))-6}" text-anchor="end">R/a = ${f(e.mle,2)}</text>`;
+ o+=`<line class="f-ans" x1="${X(e.mean)}" y1="${Y(0)}" x2="${X(e.mean)}" y2="${Y(0)+8}"/><text class="f-hi f-num" x="${X(e.mean)+5}" y="${Y(0)-6}">среднее ${f(e.mean,3)}</text>`;
+ o+=`<path class="f-axis" d="M${L} ${T}V${B}H${R}"/>`;
+ for(const v of [0,0.5,1,1.5,2,2.5,3])o+=`<line class="f-axis" x1="${X(v)}" y1="${B}" x2="${X(v)}" y2="${B+4}"/><text class="f-sm f-num" x="${X(v)}" y="${B+16}" text-anchor="middle">${f(v,1)}</text>`;
+ o+=`<text x="${R}" y="${B+34}" text-anchor="end"><tspan class="f-lb">размер популяции в эпохе 1, </tspan><tspan class="f-m">θ</tspan><tspan class="f-m" dy="4" style="font-size:11px">1</tspan></text>`;
+ $('fig').innerHTML=`<div class="f-ttl">Эпоха 1: a = ${e.a}, R = ${f(e.R,1)}</div><svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${o}</svg>`;
+ $('side').innerHTML=`<p><span class="sw" style="border-color:var(--muted-foreground);border-top-style:dashed"></span><b>априорное</b> Inv-Gamma(${AL}; ${BE}), среднее ${f(BE/(AL-1),2)}</p>
+ <p><span class="sw" style="border-color:var(--foreground)"></span><b>правдоподобие</b> θ<sup>−${e.a}</sup>e<sup>−${f(e.R,1)}/θ</sup>, нормированное; максимум в R/a = ${f(e.mle,2)}</p>
+ <p><span class="sw" style="border-color:var(--fig-hi)"></span><b>апостериорное</b> Inv-Gamma(${AL} + ${e.a}; ${BE} + ${f(e.R,1)}) = Inv-Gamma(${e.pa}; ${f(e.pb,1)}), среднее ${f(e.pb,1)}/${e.pa-1} = ${f(e.mean,3)}</p>
+ <p>Апостериорное у́же обоих сомножителей и лежит между ними.</p>`}
+if(mode==='sky'){
+ const W=440,H=280,L=40,R=W-12,T=14,B=H-40,XM=2.6,YM=2.5;
+ const X=v=>L+v/XM*(R-L),Y=v=>B-v/YM*(B-T);
+ const ind=EP.map(e=>({...e,m:e.mean,l:q(0.05,e.pa,e.pb),u:q(0.95,e.pa,e.pb)}));
+ const smo=[ind[0],{...EP[1],m:SM.mean,l:q(0.05,SM.pa,SM.pb),u:q(0.95,SM.pa,SM.pb)}];
+ let o='';
+ for(const e of EP)o+=`<rect class="${e.j==1?'f-a':'f-b'} f-given" x="${X(e.lo)}" y="${T}" width="${X(e.hi)-X(e.lo)}" height="${B-T}" style="opacity:.45"/><text class="${e.j==1?'f-a':'f-b'}" x="${(X(e.lo)+X(e.hi))/2}" y="${T+14}" text-anchor="middle">эпоха ${e.j}</text>`;
+ for(const e of smo)o+=`<rect class="f-ink f-given" x="${X(e.lo)}" y="${Y(e.u)}" width="${X(e.hi)-X(e.lo)}" height="${Y(e.l)-Y(e.u)}" style="opacity:.5"/>`;
+ const step=(arr,cls,st)=>{let s='';arr.forEach((e,i)=>{s+=(i?'L':'M')+X(e.lo)+' '+Y(e.m)+'L'+X(e.hi)+' '+Y(e.m)});return `<path class="${cls}" d="${s}" style="${st}"/>`};
+ o+=step(ind,'f-guide','stroke-width:1.5px');
+ o+=step(smo,'f-hi f-edge','stroke-width:2.2px');
+ for(const e of EP)o+=`<circle class="f-ink f-obs" cx="${(X(e.lo)+X(e.hi))/2}" cy="${Y(e.mle)}" r="3.5"/>`;
+ o+=`<text class="f-sm f-num" x="${X(0.45)}" y="${Y(ind[0].m)-6}" text-anchor="middle">${f(ind[0].m,3)}</text>`;
+ o+=`<text class="f-sm f-num" x="${X(2.2)}" y="${Y(ind[1].m)-6}" text-anchor="middle">${f(ind[1].m,3)}</text><text class="f-hi f-num" x="${X(2.2)}" y="${Y(smo[1].m)+15}" text-anchor="middle">${f(smo[1].m,3)}</text>`;
+ o+=`<path class="f-axis" d="M${L} ${T}V${B}H${R}"/>`;
+ for(const v of [0,0.5,1,1.5,2,2.5])o+=`<line class="f-axis" x1="${L-4}" y1="${Y(v)}" x2="${L}" y2="${Y(v)}"/><text class="f-sm f-num" x="${L-7}" y="${Y(v)+4}" text-anchor="end">${f(v,1)}</text>`;
+ for(const v of [0,0.9,1.6,2.6])o+=`<line class="f-axis" x1="${X(v)}" y1="${B}" x2="${X(v)}" y2="${B+4}"/><text class="f-sm f-num" x="${X(v)}" y="${B+16}" text-anchor="middle">${f(v,1)}</text>`;
+ o+=`<text x="${R}" y="${B+34}" text-anchor="end"><tspan class="f-lb">время назад от последнего образца, </tspan><tspan class="f-m">t</tspan></text><text x="${L+6}" y="${T+10}"><tspan class="f-m">θ</tspan></text>`;
+ $('fig').innerHTML=`<div class="f-ttl">Размер популяции по эпохам</div><svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${o}</svg>`;
+ $('side').innerHTML=`<p><span class="sw" style="border-color:var(--muted-foreground);border-top-style:dashed"></span><b>независимые эпохи</b>: средние ${f(ind[0].m,3)} и ${f(ind[1].m,3)}</p>
+ <p><span class="sw" style="border-color:var(--fig-hi)"></span><b>со сглаживанием</b>: априор эпохи 2 — Inv-Gamma(${AL}; ${f(b2,2)}) со средним ${f(m1,3)}; среднее эпохи 2 стало ${f(smo[1].m,3)}</p>
+ <p><b>Серая полоса</b> — 90% апостериорного при сглаживании: эпоха 1 от ${f(smo[0].l,2)} до ${f(smo[0].u,2)}, эпоха 2 от ${f(smo[1].l,2)} до ${f(smo[1].u,2)}.</p>
+ <p><b>Точки</b> — R/a: ${f(EP[0].mle,2)} и ${f(EP[1].mle,2)}.</p>`}
+</script>

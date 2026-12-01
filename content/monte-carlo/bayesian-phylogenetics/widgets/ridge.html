@@ -1,0 +1,60 @@
+<!-- Figs 1.2 and 2.1 of "Байесовская филогенетика": the likelihood of a pair of sequences on the plane (node age t, clock rate μ).
+     Data: sequences A and C, 1000 sites, 413 differ. Under JC the likelihood depends on the pair only through d = 2μt:
+     p(d) = 3/4 (1 − e^{−4d/3}), log L = k log p + (N − k) log(1 − p). The bands are the sets where log L ≥ max − c,
+     solved here by bisection, so the figure and the text cannot disagree.
+     data-mode: ridge — Fig 1.2 (the ridge alone); calib — Fig 2.1 (plus the calibration 25 ≤ t ≤ 35 of node ABC). -->
+<meta charset="utf-8">
+<style>
+.w{font-family:var(--font-sans);color:var(--foreground)}
+.f-side p{margin:0 0 8px}
+.ok{color:var(--fig-ok)}
+</style>
+<div class="w"><div class="f-g"><div id="fig"></div><div class="f-side" id="side"></div></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const mode=(window.frameElement&&window.frameElement.dataset.mode)||'ridge';
+const f=(x,d=3)=>(+x.toFixed(d)).toString().replace('-','−').replace('.',',');
+const N=1000,K=413,CAL=[25,35];
+const p=d=>0.75*(1-Math.exp(-4*d/3));
+const ll=d=>K*Math.log(p(d))+(N-K)*Math.log(1-p(d));
+const dhat=-0.75*Math.log(1-4*(K/N)/3),lmax=ll(dhat);
+function root(c,lo,hi){for(let i=0;i<80;i++){const m=(lo+hi)/2;((ll(m)-lmax+c)>0)===(ll(lo)-lmax+c>0)?lo=m:hi=m}return (lo+hi)/2}
+const band=c=>[root(c,1e-4,dhat),root(c,dhat,0.74*3)];   // d where log L = max − c
+const B1=band(0.5),B2=band(2);                          // ≥ 61% and ≥ 14% of the maximum
+const c0=dhat/2;                                         // ridge: μt = d̂/2
+// plot
+const W=430,H=310,L=52,R=W-14,T=12,Bm=H-42,TX=60,MY=0.12;
+const X=t=>L+t/TX*(R-L),Y=m=>Bm-m/MY*(Bm-T);
+function hyp(c,t0,t1){let s='';for(let i=0;i<=200;i++){const t=t0+(t1-t0)*i/200,m=Math.min(c/t,MY*1.02);s+=(i?'L':'M')+X(t).toFixed(1)+' '+Y(m).toFixed(1)}return s}
+function area(c1,c2){ // region between μ = c1/t and μ = c2/t, clipped to the plot
+ const ta=c1/MY,tb=c2/MY;let s=`M${X(ta)} ${Y(MY)}`;
+ for(let i=0;i<=200;i++){const t=ta+(TX-ta)*i/200;s+=`L${X(t).toFixed(1)} ${Y(c1/t).toFixed(1)}`}
+ for(let i=200;i>=0;i--){const t=tb+(TX-tb)*i/200;s+=`L${X(t).toFixed(1)} ${Y(c2/t).toFixed(1)}`}
+ return s+'Z'}
+let o='';
+if(mode==='calib')o+=`<rect class="f-b f-given" x="${X(CAL[0])}" y="${T}" width="${X(CAL[1])-X(CAL[0])}" height="${Bm-T}"/>`;
+o+=`<path class="f-a f-given" d="${area(B2[0]/2,B2[1]/2)}"/><path class="f-a f-given" d="${area(B1[0]/2,B1[1]/2)}"/>`;
+o+=`<path class="f-a f-edge" d="${hyp(c0,c0/MY*0.98,TX)}"/>`;
+if(mode==='calib'){
+ o+=`<path class="f-ans" d="${hyp(c0,CAL[0],CAL[1])}" stroke-width="4"/>`;
+ for(const t of CAL)o+=`<line class="f-guide" x1="${X(0)}" y1="${Y(c0/t)}" x2="${X(t)}" y2="${Y(c0/t)}"/>`;
+ o+=`<text class="f-hi f-num" x="${X(0)+4}" y="${Y(c0/CAL[0])-4}">${f(c0/CAL[0],3)}</text><text class="f-hi f-num" x="${X(0)+4}" y="${Y(c0/CAL[1])+13}">${f(c0/CAL[1],4)}</text>`;
+ o+=`<text class="f-lb" x="${(X(CAL[0])+X(CAL[1]))/2}" y="${T+14}" text-anchor="middle">калибровка</text>`}
+// axes
+o+=`<path class="f-axis" d="M${L} ${T}V${Bm}H${R}"/>`;
+for(const t of [0,10,20,30,40,50,60])o+=`<line class="f-axis" x1="${X(t)}" y1="${Bm}" x2="${X(t)}" y2="${Bm+4}"/><text class="f-sm f-num" x="${X(t)}" y="${Bm+16}" text-anchor="middle">${t}</text>`;
+for(const m of [0,0.02,0.04,0.06,0.08,0.1,0.12])o+=`<line class="f-axis" x1="${L-4}" y1="${Y(m)}" x2="${L}" y2="${Y(m)}"/><text class="f-sm f-num" x="${L-7}" y="${Y(m)+4}" text-anchor="end">${f(m,2)}</text>`;
+o+=`<text x="${R}" y="${Bm+34}" text-anchor="end"><tspan class="f-lb">возраст узла ABC, </tspan><tspan class="f-m">t</tspan></text>`;
+o+=`<text x="${L+6}" y="${T+10}"><tspan class="f-m">μ</tspan></text>`;
+o+=`<text class="f-a f-num" x="${X(44)}" y="${Y(c0/44)-12}">μt = ${f(c0,2)}</text>`;
+// the two pairs of Fig 1.1
+for(const [t,m] of [[30,0.01],[3,0.1]])o+=`<circle class="f-ink f-obs" cx="${X(t)}" cy="${Y(m)}" r="4"/><text class="f-num" x="${X(t)+7}" y="${Y(m)-6}">(${t}; ${f(m,2)})</text>`;
+$('fig').innerHTML=`<div class="f-ttl">Правдоподобие пары A, C</div><svg class="f" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${o}</svg>`;
+if(mode==='ridge')$('side').innerHTML=`<p><b>Данные</b>: ${N} сайтов, различаются ${K}. Правдоподобие зависит от <i>t</i> и μ только через расстояние <i>d</i> = 2μ<i>t</i>.</p>
+ <p><b>Максимум</b> — при <i>d</i> = ${f(dhat,2)}, то есть на всей гиперболе μ<i>t</i> = ${f(c0,2)} (линия).</p>
+ <p><b>Полосы</b>: тёмная — правдоподобие не ниже ${Math.round(100*Math.exp(-0.5))}% максимума, светлая — не ниже ${Math.round(100*Math.exp(-2))}%.</p>
+ <p><b>Точки</b> — две пары рис. 1.1. Обе на гребне: по данным их не различить.</p>`;
+else $('side').innerHTML=`<p><b>Калибровка</b>: возраст узла ABC от ${CAL[0]} до ${CAL[1]} (охра).</p>
+ <p><b>Пересечение</b> с гребнем — отрезок: μ от ${f(c0/CAL[1],4)} до ${f(c0/CAL[0],3)}.</p>
+ <p>Без калибровки гребень уходит в обе стороны без конца; калибровка оставляет от него конечный кусок.</p>`;
+</script>
